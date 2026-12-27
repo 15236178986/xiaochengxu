@@ -223,9 +223,15 @@ async function validateKnownDemoTagging(db, openid) {
       const row = byId[name].get(id);
       if (!row) {
         errors.push(name + '/' + id + ': 已知种子记录不存在，无法确认是否可标记');
-      } else if (row._openid !== openid && row.isDemo !== false && row.dataOrigin !== 'real') {
+      } else if (name === 'users' && row.role === 'admin') {
+        // Administrator identities are never examples and must never be retagged or deleted.
+        continue;
+      } else if (row._openid === openid) {
+        // Preserve the currently authenticated administrator identity.
+        continue;
+      } else if (row.isDemo !== false && row.dataOrigin !== 'real') {
         safeIds[name].add(id);
-      } else if (row._openid !== openid) {
+      } else {
         errors.push(name + '/' + id + ': 记录已明确标记为真实数据，拒绝覆盖示例标记');
       }
     }
