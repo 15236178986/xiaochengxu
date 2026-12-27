@@ -1,6 +1,12 @@
 {
-  "permissions": { "openapi": [] },
+  "permissions": {
+    "openapi": []
+  },
   "triggers": [
-    { "name": "lessonReceiptCheck", "type": "timer", "config": "0 */5 * * * * *" }
+    {
+      "name": "autoConfirmEvery5Min",
+      "type": "timer",
+      "config": "0 */5 * * * * *"
+    }
   ]
 }
