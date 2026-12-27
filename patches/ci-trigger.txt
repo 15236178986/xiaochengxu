@@ -1,0 +1,1 @@
+Trigger isolated Qingban remediation CI after the workflow is enabled on main.
