@@ -24,4 +24,9 @@ test('teacher receipt editor handler rejects calls for non-editable booking stat
   assert.match(handler, /confirmed/);
   assert.match(handler, /revision_required/);
   assert.match(handler, /当前状态不可提交或修改回执/);
+
+  const submitStart = source.indexOf('async onSubmitLog()');
+  const submitEnd = source.indexOf('goNav(', submitStart);
+  assert.ok(submitStart >= 0 && submitEnd > submitStart, 'onSubmitLog handler must exist');
+  assert.match(source.slice(submitStart, submitEnd), /当前状态不可提交或修改回执/);
 });
