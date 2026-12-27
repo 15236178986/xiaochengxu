@@ -186,3 +186,30 @@ test('voiding a teacher-gift receipt restores its quota exactly once', async () 
   assert.equal(state.teachers[0].teacherGiftUsed, 0);
   assert.equal(state.teachers[0].teacherGiftHistory.length, 1);
 });
+
+test('teacher-gift request id cannot be reused with changed lesson content for the same student', async () => {
+  const { state, cloud } = makeHarness();
+  const teacher = await loadTeacherFunction(cloud);
+  const base = {
+    action: 'createCourtesyLesson',
+    requestId: 'tg_request_0003',
+    studentId: 'student-1',
+    subject: '数学',
+    durationHours: 1,
+    scheduledAt: '2026-12-27T12:00:00.000Z',
+    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+  };
+  const first = await teacher.main(base);
+  const second = await teacher.main({
+    ...base,
+    lessonLog: { ...base.lessonLog, knowledgePoints: '二次函数' }
+  });
+
+  assert.equal(first.ok, true, first.message);
+  assert.equal(second.ok, false);
+  assert.match(second.message, /请求标识已被占用/);
+  assert.equal(state.bookings.size, 1);
+  assert.equal(state.versions.length, 1);
+  assert.equal(state.teachers[0].teacherGiftQuota, 2);
+  assert.equal(state.teachers[0].teacherGiftUsed, 1);
+});
