@@ -47,3 +47,15 @@ test('formal booking records package reservation and booking creation', () => {
   assert.match(action, /action:\s*'student_reserve_formal'/, 'package reservation must be recorded');
   assert.match(action, /action:\s*'student_book_formal'/, 'formal booking creation must be recorded');
 });
+
+
+test('administrator void refunds every nonformal quota with a matching audit history', () => {
+  const source = read('cloudfunctions/admin/lessonFlow.js');
+  const action = block(source, 'async function voidLesson(', 'async function correctCompleted(');
+  for (const field of ['trialQuotaHistory', 'compTrialQuotaHistory', 'managementGiftHistory', 'teacherGiftHistory']) {
+    assert.ok(action.includes(field), field + ' must record administrator void refunds');
+  }
+  for (const code of ['admin_void_trial', 'admin_void_comp_trial', 'admin_void_management_gift', 'admin_void_teacher_gift']) {
+    assert.ok(action.includes(code), code + ' must identify the refund source');
+  }
+});
