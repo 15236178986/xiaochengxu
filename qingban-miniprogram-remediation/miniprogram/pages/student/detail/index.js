@@ -1,4 +1,5 @@
 const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
+const { getDefaultScheduledAt } = require('../../../utils/schedule');
 
 function inferPlatformHint(url) {
   const s = String(url || '').toLowerCase();
@@ -19,7 +20,7 @@ Page({
     quota: { trialUsedCount: 0, trialQuota: 0, managementGiftQuota: 0, trialCap: 6 },
     selectedSubject: '',
     selectedSlot: '',
-    scheduledAt: '2026-12-29T11:00:00.000Z',
+    scheduledAt: '',
     bookingType: 'trial',
     selectedPackageId: '',
     submitting: false,
@@ -29,7 +30,11 @@ Page({
   },
   onLoad(options) {
     if (!ensureRole('student')) return;
-    this.setData({ isRealAdmin: isRealAdmin(), teacherId: options.teacherId || '' });
+    this.setData({
+      isRealAdmin: isRealAdmin(),
+      teacherId: options.teacherId || '',
+      scheduledAt: getDefaultScheduledAt()
+    });
     this.loadDetail();
   },
   async loadDetail() {
