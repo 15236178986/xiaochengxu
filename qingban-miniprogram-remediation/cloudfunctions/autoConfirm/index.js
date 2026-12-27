@@ -4,6 +4,7 @@ const db = cloud.database();
 const _ = db.command;
 const flow = require('./lessonFlow');
 const { isDeadlineExpired } = require('./deadlines');
+const demoMark = require('./demoMark');
 
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
@@ -18,10 +19,7 @@ async function getAllRows(query, pageSize = 100) {
   return rows;
 }
 
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
-}
+function isDemoRecord(row) { return demoMark.isDemoRecord(row); }
 
 async function filterOperationalCandidates(rows) {
   const eligible = [];
