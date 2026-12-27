@@ -46,7 +46,7 @@ async function submit(id, tid, log, now) {
     const booking = result.data;
     if (!booking || booking.teacherId !== tid) throw Error('订单不存在或无权操作');
     await assertOperationalBooking(tx, booking);
-    if (!['confirmed', 'revision_required', 'pending_review', 'pending_parent_confirm', 'pending_confirm'].includes(booking.status)) {
+    if (!['confirmed', 'revision_required'].includes(booking.status)) {
       throw Error('当前状态不允许提交回执');
     }
     if (!log || !String(log.knowledgePoints || '').trim() || !String(log.replayLink || '').trim()) {
