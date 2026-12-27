@@ -147,15 +147,12 @@ exports.main = async (event) => {
           conversionRate: trialCompleted > 0 ? Math.min(100, Math.round((convertedStudents / trialCompleted) * 100)) : 0
         },
         subjects: [...new Set(realBookings.map(b => b.subject).filter(Boolean))].sort(),
-        teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId)).map((t) => {
-          const owner = operational.users.find((u) => u.role === 'teacher' && u.teacherId === t._id) || {};
-          return {
-            ...t,
-            teacherGiftQuota: Number(owner.teacherGiftQuota || 0),
-            teacherGiftHistory: Array.isArray(owner.teacherGiftHistory) ? owner.teacherGiftHistory : [],
-            internal: internals.find((i) => i.teacherId === t._id) || null
-          };
-        }),
+        teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId)).map((t) => ({
+          ...t,
+          teacherGiftQuota: Number(t.teacherGiftQuota || 0),
+          teacherGiftHistory: Array.isArray(t.teacherGiftHistory) ? t.teacherGiftHistory : [],
+          internal: internals.find((i) => i.teacherId === t._id) || null
+        })),
         students: students.map((s) => ({
           _id: s._id,
           name: s.name,
