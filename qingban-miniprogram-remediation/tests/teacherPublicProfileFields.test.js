@@ -59,8 +59,15 @@ test('student teacher detail renders the public education, degree, experience an
 
 test('admin teacher detail modal previews public education and portfolio data separately from internal assessment', () => {
   const wxml = read('miniprogram/pages/admin/teachers/index.wxml');
-  for (const field of ['education', 'degree', 'teachingExperience', 'specialties', 'portfolioImages', 'portfolioVideos']) {
+  const js = read('miniprogram/pages/admin/teachers/index.js');
+  for (const field of ['education', 'degree', 'teachingExperience']) {
     assert.ok(wxml.includes('selected.' + field), 'admin detail modal should show selected.' + field);
   }
+  for (const field of ['specialtiesText', 'publicSubjectsText', 'gradesText', 'portfolioImageCount', 'portfolioVideoCount']) {
+    assert.ok(wxml.includes('selected.' + field), 'admin detail modal should show selected.' + field);
+  }
+  assert.match(js, /specialtiesText:\s*specialties\.join/);
+  assert.match(js, /portfolioImageCount:\s*images\.length/);
+  assert.match(js, /portfolioVideoCount:\s*videos\.length/);
   assert.ok(wxml.includes('内部评估'), 'internal assessment remains a separate admin-only section');
 });
