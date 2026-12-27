@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { isDemoRecord, filterTeacherOperationalData } = require('../cloudfunctions/teacher/dataIsolation');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('teacher operational lists exclude demo students and linked packages and bookings', () => {
+  const result = filterTeacherOperationalData({
+    students: [
+      { _id: 'real-student', role: 'student', dataOrigin: 'real' },
+      { _id: 'demo-student', role: 'student', isDemo: true }
+    ],
+    packages: [
+      { _id: 'real-package', studentId: 'real-student' },
+      { _id: 'demo-linked-package', studentId: 'demo-student' },
+      { _id: 'direct-demo-package', studentId: 'real-student', dataOrigin: 'demo' }
+    ],
+    bookings: [
+      { _id: 'real-booking', studentId: 'real-student', packageId: 'real-package' },
+      { _id: 'demo-student-booking', studentId: 'demo-student', packageId: 'real-package' },
+      { _id: 'demo-package-booking', studentId: 'real-student', packageId: 'demo-linked-package' },
+      { _id: 'direct-demo-booking', studentId: 'real-student', packageId: 'real-package', isDemo: true }
+    ]
+  });
+
+  assert.deepEqual(result.students.map(row => row._id), ['real-student']);
+  assert.deepEqual(result.packages.map(row => row._id), ['real-package']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['real-booking']);
+});
+
+test('teacher demo marker recognizes all supported flags', () => {
+  for (const row of [{isDemo:true}, {isExample:true}, {isTest:true}, {dataOrigin:'demo'}]) {
+    assert.equal(isDemoRecord(row), true);
+  }
+  assert.equal(isDemoRecord({isDemo:false,dataOrigin:'real'}), false);
+});
+
+test('teacher cloud function applies isolation to dashboard, students, packages, bookings and courtesy recipients', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/index.js'), 'utf8');
+  assert.match(source, /if \(action === 'getDashboard'\)[\s\S]*filterTeacherOperationalData/);
+  assert.match(source, /if \(action === 'listStudents'\)[\s\S]*filterTeacherOperationalData/);
+  assert.match(source, /if \(action === 'listPackages'\)[\s\S]*filterTeacherOperationalData/);
+  assert.match(source, /if \(action === 'listBookings'\)[\s\S]*filterTeacherOperationalData/);
+  assert.match(source, /!s \|\| s\.role !== 'student' \|\| isDemoRecord\(s\)/);
+  assert.match(source, /if \(isDemoRecord\(user\)\)/);
+});
