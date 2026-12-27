@@ -65,14 +65,20 @@ exports.main = async (event) => {
       const adminUsers = allUsers.filter(user => user.role === 'admin');
       const adminIds = new Set(adminUsers.map(u => u._id));
       const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
-      const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
-      let list = teachers.filter(t =>
-        !isDemoRecord(t) &&
-        !t.isAdmin &&
-        !demoUserIds.has(t.userId) &&
-        !adminIds.has(t.userId) &&
-        !adminTeacherIds.has(t._id)
-      ).map(sanitizeTeacher);
+      const usersById = new Map(allUsers.map(user => [user._id, user]));
+      let list = teachers.filter(t => {
+        const owner = usersById.get(t.userId);
+        return Boolean(
+          !isDemoRecord(t) &&
+          !t.isAdmin &&
+          owner &&
+          !isDemoRecord(owner) &&
+          owner.role === 'teacher' &&
+          owner.teacherId === t._id &&
+          !adminIds.has(t.userId) &&
+          !adminTeacherIds.has(t._id)
+        );
+      }).map(sanitizeTeacher);
       if (subject && subject !== '全部') {
         list = list.filter((t) => (t.subjects || []).includes(subject));
       }
@@ -109,7 +115,7 @@ exports.main = async (event) => {
       if (!(await isPublicTeacher(t)) || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
         return { ok: false, message: '该老师暂不可预约' };
       }
-      const activePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
+      const activePackages = (await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }))).filter(pkg => !isDemoRecord(pkg));
       return {
         ok: true,
         teacher: sanitizeTeacher(t),
