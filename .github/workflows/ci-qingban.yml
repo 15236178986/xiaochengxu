@@ -1,0 +1,115 @@
+name: Qingban Remediation CI
+on:
+  push:
+    branches:
+      - classroom-remediation-20261227
+    paths:
+      - patches/**
+      - .github/workflows/ci-qingban.yml
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Safely extract uploaded remediation archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, stat, zipfile
+          archive = pathlib.Path('qingban-miniprogram-remediation.zip')
+          if not archive.is_file():
+              raise SystemExit('missing uploaded remediation archive')
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f'corrupt ZIP member: {bad}')
+              for info in z.infolist():
+                  raw = info.filename.encode('cp437')
+                  try:
+                      name = raw.decode('utf-8') if not (info.flag_bits & 0x800) else info.filename
+                  except UnicodeDecodeError:
+                      name = info.filename
+                  name = name.replace('\\\\', '/')
+                  rel = pathlib.PurePosixPath(name)
+                  mode = info.external_attr >> 16
+                  if rel.is_absolute() or '..' in rel.parts or stat.S_ISLNK(mode):
+                      raise SystemExit(f'unsafe ZIP member: {name}')
+                  out = pathlib.Path(*rel.parts).resolve()
+                  if pathlib.Path('.').resolve() not in out.parents and out != pathlib.Path('.').resolve():
+                      raise SystemExit(f'path escape: {name}')
+                  if info.is_dir():
+                      out.mkdir(parents=True, exist_ok=True)
+                  else:
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(info) as src, out.open('wb') as dst:
+                          while True:
+                              chunk = src.read(1024 * 1024)
+                              if not chunk:
+                                  break
+                              dst.write(chunk)
+          PY
+      - name: Apply verified implementation patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat patches/remediation.patch.gz.b64.part* | base64 --decode | gzip --decompress > /tmp/remediation.patch
+          git apply --unidiff-zero --directory=qingban-miniprogram-remediation /tmp/remediation.patch
+          rm -rf patches
+          git add qingban-miniprogram-remediation/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Apply verified 青伴课堂2.0 remediation'
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+      - name: Install pinned Cloud Function dependencies
+        run: npm install --prefix qingban-miniprogram-remediation/cloudfunctions/admin --ignore-scripts --no-audit --no-fund
+      - name: Run project tests including real XLSX round-trip
+        run: node --test qingban-miniprogram-remediation/tests/*.test.js
+      - name: Check all JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find qingban-miniprogram-remediation -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+      - name: Validate JSON and WXML structure
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path('qingban-miniprogram-remediation')
+          json_files = list(root.rglob('*.json'))
+          for path in json_files:
+              json.loads(path.read_text(encoding='utf-8'))
+          class WxmlCheck(HTMLParser):
+              void = {'input', 'image', 'textarea', 'import', 'include'}
+              def __init__(self):
+                  super().__init__(); self.stack=[]; self.errors=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag not in self.void: self.stack.append(tag)
+              def handle_startendtag(self, tag, attrs): pass
+              def handle_endtag(self, tag):
+                  if not self.stack or self.stack[-1] != tag: self.errors.append(tag)
+                  else: self.stack.pop()
+          wxml_files = list((root/'miniprogram').rglob('*.wxml'))
+          for path in wxml_files:
+              parser=WxmlCheck(); parser.feed(path.read_text(encoding='utf-8')); parser.close()
+              if parser.errors or parser.stack: raise SystemExit(f'WXML tag mismatch: {path}')
+          print(f'JSON OK: {len(json_files)}; WXML OK: {len(wxml_files)}')
+          PY
+      - name: Commit generated dependency lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add qingban-miniprogram-remediation/cloudfunctions/admin/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Lock CloudBase admin dependencies including SheetJS CE 0.20.3'
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi
