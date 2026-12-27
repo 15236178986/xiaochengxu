@@ -3,39 +3,67 @@ const assert = require('node:assert/strict');
 const demoData = require('../cloudfunctions/admin/demoData');
 
 function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
+  const state = Object.fromEntries(Object.entries(rows).map(([name, items]) => [name, items.map(row => ({ ...row }))]));
   const removed = [];
   const updated = [];
-  return {
+  const makeCollection = (name, target, updateSink, removeSink) => {
+    let filter = {};
+    let offset = 0;
+    let pageSize = 1000;
+    return {
+      where(value) { filter = value || {}; return this; },
+      skip(value) { offset = Number(value || 0); return this; },
+      limit(value) { pageSize = Number(value || 1000); return this; },
+      async get() {
+        if (failReads.includes(name)) throw new Error(`read failed: ${name}`);
+        const data = (target[name] || []).filter(row => Object.entries(filter).every(([key, value]) => row[key] === value));
+        return { data: data.slice(offset, offset + pageSize) };
+      },
+      doc(id) {
+        return {
+          async get() {
+            if (failReads.includes(`${name}:${id}`)) throw new Error(`read failed: ${name}:${id}`);
+            const row = (target[name] || []).find(x => x._id === id);
+            return { data: row || null };
+          },
+          async update(payload) {
+            if (failUpdates.includes(`${name}:${id}`)) throw new Error(`update failed: ${name}:${id}`);
+            const row = (target[name] || []).find(x => x._id === id);
+            if (!row) throw new Error(`missing row: ${name}:${id}`);
+            Object.assign(row, payload.data || {});
+            updateSink.push({ name, id, payload });
+          },
+          async remove() {
+            removeSink.push({ name, id });
+            target[name] = (target[name] || []).filter(x => x._id !== id);
+          }
+        };
+      }
+    };
+  };
+  const db = {
     removed,
     updated,
-    collection(name) {
-      let filter = {};
-      return {
-        where(value) { filter = value || {}; return this; },
-        skip() { return this; },
-        limit() { return this; },
-        async get() {
-          if (failReads.includes(name)) throw new Error(`read failed: ${name}`);
-          const data = (rows[name] || []).filter(row => Object.entries(filter).every(([key, value]) => row[key] === value));
-          return { data };
-        },
-        doc(id) {
-          return {
-            async get() {
-              if (failReads.includes(`${name}:${id}`)) throw new Error(`read failed: ${name}:${id}`);
-              const row = (rows[name] || []).find(x => x._id === id);
-              return { data: row || null };
-            },
-            async update(payload) {
-              if (failUpdates.includes(`${name}:${id}`)) throw new Error(`update failed: ${name}:${id}`);
-              updated.push({ name, id, payload });
-            },
-            async remove() { removed.push({ name, id }); }
-          };
-        }
-      };
+    collection(name) { return makeCollection(name, state, updated, removed); },
+    async runTransaction(callback) {
+      const snapshot = Object.fromEntries(Object.entries(state).map(([name, items]) => [name, items.map(row => ({ ...row }))]));
+      const stagedUpdates = [];
+      const stagedRemovals = [];
+      const tx = { collection(name) { return makeCollection(name, snapshot, stagedUpdates, stagedRemovals); } };
+      const result = await callback(tx);
+      for (const item of stagedUpdates) {
+        const row = (state[item.name] || []).find(x => x._id === item.id);
+        if (row) Object.assign(row, item.payload.data || {});
+        updated.push(item);
+      }
+      for (const item of stagedRemovals) {
+        state[item.name] = (state[item.name] || []).filter(x => x._id !== item.id);
+        removed.push(item);
+      }
+      return result;
     }
   };
+  return db;
 }
 
 test('demo listing fails closed when any collection cannot be read', async () => {
@@ -185,6 +213,18 @@ test('known demo tagging reports missing seed IDs instead of silently skipping t
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(x => x.includes('users/user_student_001') && x.includes('不存在')));
   assert.deepEqual(db.updated, []);
+});
+
+test('known demo tagging performs no partial writes when preflight finds missing seed IDs', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'user_student_001', _openid: 'seed-student-openid', role: 'student' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('teachers/teacher_001') && x.includes('不存在')));
+  assert.deepEqual(db.updated, [], 'preflight errors must prevent every write');
 });
 
 
@@ -422,13 +462,15 @@ test('demo cleanup never deletes administrator accounts or their linked teacher 
 });
 
 
-test('known demo tagging skips every administrator account even when its seed id is listed', async () => {
+test('known demo tagging skips administrator seed identities and reports unrelated missing seeds', async () => {
   const db = fakeDb({
     rows: {
       users: [{ _id: 'user_admin_demo', _openid: 'old-admin-openid', role: 'admin' }]
     }
   });
   const result = await demoData.tagKnownDemoRecords(db, 'current-admin-openid');
-  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(item => item.includes('user_student_001') && item.includes('不存在')));
+  assert.equal(result.errors.some(item => item.includes('user_admin_demo')), false);
   assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'), false);
 });
