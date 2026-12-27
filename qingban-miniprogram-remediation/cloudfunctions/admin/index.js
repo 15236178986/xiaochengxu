@@ -294,6 +294,8 @@ exports.main = async (event) => {
         note: note || '',
         usedByOpenid: '',
         usedAt: '',
+        createdBy: openid,
+        operationHistory: [{ action: 'admin_generate_invite_code', by: openid, at: nowIso, role: role === 'teacher' ? 'teacher' : 'student' }],
         createdAt: nowIso
       };
       await db.collection('invite_codes').add({ data: doc });
@@ -313,7 +315,20 @@ exports.main = async (event) => {
         const current = Number(s.trialQuota || 0);
         const next = current + delta;
         if (used + next > 6) throw Error('试课总次数最多6次，当前已用' + used + '次，剩余' + current + '次');
-        await ref.update({ data: { trialQuota: next, updatedAt: nowIso, trialQuotaUpdatedAt: nowIso } });
+        await ref.update({ data: {
+          trialQuota: next,
+          trialQuotaUpdatedAt: nowIso,
+          trialQuotaHistory: [...(s.trialQuotaHistory || []).slice(-49), {
+            action: 'admin_adjust_trial_quota',
+            delta,
+            before: current,
+            after: next,
+            used,
+            by: openid,
+            at: nowIso
+          }],
+          updatedAt: nowIso
+        } });
         return { used, remaining: next, total: used + next };
       });
       return { ok: true, ...result, message: '试课次数已增加，当前已用' + result.used + '次，剩余' + result.remaining + '次' };
