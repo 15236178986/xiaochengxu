@@ -1,5 +1,5 @@
 const cloud = require('wx-server-sdk');
-const { isDemoRecord, isRealAdminUser, isLoginAllowed } = require('./accessPolicy');
+const { isRealAdminUser, isLoginAllowed } = require('./accessPolicy');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
