@@ -52,3 +52,19 @@ test('package closure requires real student, real teacher and matching teacher a
     pkg, student, teacher, { ...owner, teacherId: 'another-teacher' }
   ), /账号关联不匹配/);
 });
+
+test('user binding reset rejects demo/admin targets and records an admin audit event', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/index.js'), 'utf8');
+  const start = source.indexOf("if (action === 'resetUserBinding')");
+  const end = source.indexOf("if (action === 'assignOrRenewPackage')", start);
+  assert.ok(start >= 0 && end > start, 'binding reset handler must exist');
+  const handler = source.slice(start, end);
+  assert.match(handler, /isDemoRecord\(target\)/);
+  assert.match(handler, /target\.role === 'admin'/);
+  assert.match(handler, /assertOperationalStudent\(target\)/);
+  assert.match(handler, /assertOperationalTeacher\(teacher, target\)/);
+  assert.match(handler, /action: 'admin_reset_user_binding'/);
+  assert.match(handler, /by: openid/);
+});
