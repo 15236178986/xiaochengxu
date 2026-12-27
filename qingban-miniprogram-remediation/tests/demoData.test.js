@@ -65,6 +65,45 @@ function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
   };
   return db;
 }
+function completeSeedRows() {
+  const demo = row => ({ ...row, isDemo: true, dataOrigin: 'demo' });
+  return {
+    users: [
+      demo({ _id: 'user_admin_demo', _openid: 'seed-admin-openid', role: 'admin' }),
+      demo({ _id: 'user_student_001', _openid: 'demo_openid_student_001', role: 'student' }),
+      demo({ _id: 'user_student_002', _openid: 'demo_openid_student_002', role: 'student' }),
+      demo({ _id: 'user_teacher_001', _openid: 'demo_openid_teacher_001', role: 'teacher', teacherId: 'teacher_001' }),
+      demo({ _id: 'user_teacher_002', _openid: 'demo_openid_teacher_002', role: 'teacher', teacherId: 'teacher_002' }),
+      demo({ _id: 'user_teacher_003', _openid: 'demo_openid_teacher_003', role: 'teacher', teacherId: 'teacher_003' })
+    ],
+    teachers: [
+      demo({ _id: 'teacher_001', userId: 'user_teacher_001' }),
+      demo({ _id: 'teacher_002', userId: 'user_teacher_002' }),
+      demo({ _id: 'teacher_003', userId: 'user_teacher_003' })
+    ],
+    packages: [
+      demo({ _id: 'pkg_001', studentId: 'user_student_001', teacherId: 'teacher_001', status: 'active' }),
+      demo({ _id: 'pkg_002', studentId: 'user_student_002', teacherId: 'teacher_002', status: 'active' }),
+      demo({ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001', status: 'active' })
+    ],
+    bookings: [
+      demo({ _id: 'bkg_001', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: 'pkg_001', type: 'formal' }),
+      demo({ _id: 'bkg_002', studentId: 'user_student_002', teacherId: 'teacher_002', packageId: 'pkg_002', type: 'formal' }),
+      demo({ _id: 'bkg_003', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: '', type: 'courtesy' })
+    ],
+    invite_codes: [
+      demo({ _id: 'code_demo_001', usedByOpenid: '' }),
+      demo({ _id: 'code_demo_003', usedByOpenid: 'demo_openid_student_001' })
+    ],
+    teacher_internal: [
+      demo({ _id: 'ti_teacher_001', teacherId: 'teacher_001' }),
+      demo({ _id: 'ti_teacher_002', teacherId: 'teacher_002' }),
+      demo({ _id: 'ti_teacher_003', teacherId: 'teacher_003' })
+    ],
+    lesson_log_versions: []
+  };
+}
+
 
 test('demo listing fails closed when any collection cannot be read', async () => {
   const db = fakeDb({ failReads: ['teachers'] });
@@ -80,14 +119,15 @@ test('demo cleanup performs no deletion when any collection scan fails', async (
   assert.deepEqual(db.removed, []);
 });
 
-test('known demo tagging reports failure instead of claiming success', async () => {
+test('known demo tagging reports failure and commits no partial updates when a write fails', async () => {
   const db = fakeDb({
-    rows: { users: [{ _id: 'user_student_001', _openid: 'student-openid' }] },
+    rows: completeSeedRows(),
     failUpdates: ['users:user_student_001']
   });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(x => x.includes('users/user_student_001')));
+  assert.deepEqual(db.updated, [], 'a failed transaction must not commit earlier demo markers');
 });
 
 test('demo cleanup preview reports planned deletions without mutating data', async () => {
@@ -243,22 +283,9 @@ test('demo cleanup blocks unmarked lesson-log versions linked to demo bookings',
 });
 
 test('verified package linked to known demo student and teacher is included in exact seed tagging', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [
-        { _id: 'user_student_001', role: 'student', isDemo: true, dataOrigin: 'demo' },
-        { _id: 'user_teacher_001', role: 'teacher', teacherId: 'teacher_001', isDemo: true, dataOrigin: 'demo' }
-      ],
-      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001', isDemo: true, dataOrigin: 'demo' }],
-      packages: [{
-        _id: '7a5dc1ed6b2f84300097796a3bfa1e8c',
-        studentId: 'user_student_001',
-        teacherId: 'teacher_001',
-        status: 'active'
-      }]
-    }
-  });
-  await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  const db = fakeDb({ rows: completeSeedRows() });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.ok(db.updated.some(item =>
     item.name === 'packages' &&
     item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c' &&
@@ -268,31 +295,28 @@ test('verified package linked to known demo student and teacher is included in e
 });
 
 test('known demo tagging refuses to mark a package linked to an explicitly real student', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [
-        { _id: 'user_student_001', _openid: 'real-openid', role: 'student', isDemo: false, dataOrigin: 'real' },
-        { _id: 'user_teacher_001', _openid: 'demo-teacher-openid', role: 'teacher' }
-      ],
-      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
-      packages: [{ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001' }]
-    }
-  });
+  const rows = completeSeedRows();
+  const student = rows.users.find(row => row._id === 'user_student_001');
+  student.isDemo = false;
+  student.dataOrigin = 'real';
+  const db = fakeDb({ rows });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('user_student_001') && x.includes('真实数据')));
   assert.equal(db.updated.some(item => item.name === 'packages' && item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c'), false);
 });
 
-test('known demo tagging refuses to mark an invite code used by a real account', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [{ _id: 'real-user', _openid: 'real-openid', role: 'teacher', isDemo: false, dataOrigin: 'real' }],
-      invite_codes: [{ _id: 'code_demo_002', usedByOpenid: 'real-openid', status: 'used' }]
-    }
-  });
+test('known demo tagging refuses to mark a known invite code used by a real account', async () => {
+  const rows = completeSeedRows();
+  rows.users.push({ _id: 'real-user', _openid: 'real-openid', role: 'teacher', isDemo: false, dataOrigin: 'real' });
+  const code = rows.invite_codes.find(row => row._id === 'code_demo_003');
+  code.usedByOpenid = 'real-openid';
+  code.status = 'used';
+  const db = fakeDb({ rows });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
-  assert.equal(db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'), false);
+  assert.ok(result.errors.some(x => x.includes('code_demo_003')));
+  assert.equal(db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_003'), false);
 });
 
 test('explicit real-data markers take precedence over contradictory demo flags', () => {
@@ -303,20 +327,17 @@ test('explicit real-data markers take precedence over contradictory demo flags',
 
 
 test('known demo tagging refuses an unmarked seed student linked to a real package', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [{ _id: 'user_student_001', _openid: 'student-openid', role: 'student' }],
-      packages: [{
-        _id: 'real-package',
-        studentId: 'user_student_001',
-        teacherId: 'real-teacher',
-        isDemo: false,
-        dataOrigin: 'real'
-      }]
-    }
-  });
+  const rows = completeSeedRows();
+  const student = rows.users.find(row => row._id === 'user_student_001');
+  delete student.isDemo;
+  delete student.dataOrigin;
+  const pkg = rows.packages.find(row => row._id === '7a5dc1ed6b2f84300097796a3bfa1e8c');
+  pkg.isDemo = false;
+  pkg.dataOrigin = 'real';
+  const db = fakeDb({ rows });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('user_student_001') || x.includes('7a5dc1ed6b2f84300097796a3bfa1e8c')));
   assert.equal(
     db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'),
     false,
