@@ -89,6 +89,10 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
   const result = await handler.main({
     action: 'updateProfile',
     schoolTag: '新学校',
+    education: '硕士研究生',
+    degree: '教育学硕士',
+    teachingExperience: '五年中小学数学教学经验',
+    specialties: ['初中数学', '函数专题'],
     portfolioImages: [
       { id: 'img-1', url: 'cloud://env/image-1', title: '课堂照片', sortOrder: 0 },
       { id: 'img-2', url: 'https://cdn.example/image-2.jpg', title: '板书', sortOrder: 1 }
@@ -106,6 +110,10 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
   assert.equal(result.ok, true, result.message);
   assert.equal(fixture.updates.length, 1);
   const saved = fixture.updates[0];
+  assert.equal(saved.education, '硕士研究生');
+  assert.equal(saved.degree, '教育学硕士');
+  assert.equal(saved.teachingExperience, '五年中小学数学教学经验');
+  assert.deepEqual(saved.specialties, ['初中数学', '函数专题']);
   assert.equal(saved.portfolioImages.length, 2);
   assert.equal(saved.portfolioVideos.length, 2);
   assert.equal(saved.photoUrl, 'cloud://env/image-1');
