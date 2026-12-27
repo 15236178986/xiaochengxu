@@ -105,10 +105,20 @@ async function inspectForDeletion(db, openid) {
     }
   }
   for (const item of data.invite_codes) {
-    if (userOpenids.has(item.usedByOpenid) && !isDemo(item)) blockers.push(`真实邀请码 ${item._id} 已被示例账号使用`);
+    if (userOpenids.has(item.usedByOpenid) && !isDemo(item)) {
+      blockers.push(`真实邀请码 ${item._id} 已被示例账号使用`);
+    }
+    if (isDemo(item) && item.usedByOpenid && !userOpenids.has(item.usedByOpenid)) {
+      blockers.push(`示例邀请码 ${item._id} 已被非示例账号或未知账号使用`);
+    }
   }
   for (const item of data.teacher_internal) {
-    if (teacherIds.has(item.teacherId) && !isDemo(item)) blockers.push(`教师内部档案 ${item._id} 未标记为示例`);
+    if (teacherIds.has(item.teacherId) && !isDemo(item)) {
+      blockers.push(`教师内部档案 ${item._id} 未标记为示例`);
+    }
+    if (isDemo(item) && item.teacherId && !teacherIds.has(item.teacherId)) {
+      blockers.push(`示例教师内部档案 ${item._id} 关联非示例教师或未知教师`);
+    }
   }
 
   const versionRows = data.lesson_log_versions.filter(row => bookingIds.has(row.bookingId));
