@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
+const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -20,16 +21,17 @@ async function requireTeacher(openid, previewTeacherId) {
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
   if (!user) throw new Error('无权限：仅老师账号可访问');
+  if (isDemoRecord(user)) throw new Error('示例账号不可访问真实教师工作台');
   if (user.role === 'admin') {
     if (!previewTeacherId) throw new Error('请先在管理总览选择要预览的真实教师');
     const tRes = await db.collection('teachers').doc(previewTeacherId).get();
     const target = tRes.data;
-    if (!target || target.isDemo || target.isExample || target.isTest || target.isAdmin || !target.userId) throw new Error('所选教师资料不存在或不可预览'); const ownerRes = await db.collection('users').doc(target.userId).get(); if (!ownerRes.data || ownerRes.data.role !== 'teacher' || ownerRes.data.teacherId !== target._id) throw new Error('所选教师未绑定真实教师账号，无法预览');
+    if (!target || isDemoRecord(target) || target.isAdmin || !target.userId) throw new Error('所选教师资料不存在或不可预览'); const ownerRes = await db.collection('users').doc(target.userId).get(); if (!ownerRes.data || isDemoRecord(ownerRes.data) || ownerRes.data.role !== 'teacher' || ownerRes.data.teacherId !== target._id) throw new Error('所选教师未绑定真实教师账号，无法预览');
     return { user, teacher: target, isPreviewAdmin: true };
   }
   if (user.role !== 'teacher' || !user.teacherId) throw new Error('无权限：仅老师账号可访问');
   const tRes = await db.collection('teachers').doc(user.teacherId).get();
-  if (!tRes.data) throw new Error('老师档案不存在');
+  if (!tRes.data || isDemoRecord(tRes.data)) throw new Error('老师档案不存在或属于示例数据');
   return { user, teacher: tRes.data, isPreviewAdmin: false };
 }
 
@@ -54,11 +56,15 @@ exports.main = async (event) => {
     const { teacher, isPreviewAdmin } = await requireTeacher(openid, event.previewTeacherId);
 
     if (action === 'getDashboard') {
-      const [packages, bookings, cfgRes] = await Promise.all([
+      const [rawPackages, rawBookings, students, cfgRes] = await Promise.all([
         getAllRows(db.collection('packages').where({ teacherId: teacher._id })),
         getAllRows(db.collection('bookings').where({ teacherId: teacher._id }).orderBy('createdAt', 'desc')),
+        getAllRows(db.collection('users').where({ role: 'student' })),
         db.collection('app_config').doc('global_config').get().catch(() => ({ data: {} }))
       ]);
+      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
+      const packages = operational.packages;
+      const bookings = operational.bookings;
       const cfg = cfgRes.data || {};
 
       // Exclude courtesy from trial conversion rate
@@ -156,12 +162,23 @@ exports.main = async (event) => {
     }
 
     if (action === 'listStudents') {
-      const [packages, bookings, allStudents] = await Promise.all([getAllRows(db.collection('packages').where({teacherId:teacher._id})),getAllRows(db.collection('bookings').where({teacherId:teacher._id})),getAllRows(db.collection('users').where({role:'student'}))]); const linkedIds = new Set([...packages,...bookings].map(x=>x.studentId).filter(Boolean)); const students = allStudents.filter(s=>linkedIds.has(s._id));
-      return { ok: true, students: students.map(s => ({ _id: s._id, name: s.name || '未命名学员', grade: s.grade || '' })) };
+      const [rawPackages, rawBookings, allStudents] = await Promise.all([
+        getAllRows(db.collection('packages').where({ teacherId: teacher._id })),
+        getAllRows(db.collection('bookings').where({ teacherId: teacher._id })),
+        getAllRows(db.collection('users').where({ role: 'student' }))
+      ]);
+      const operational = filterTeacherOperationalData({ students: allStudents, packages: rawPackages, bookings: rawBookings });
+      const linkedIds = new Set([...operational.packages, ...operational.bookings].map(row => row.studentId).filter(Boolean));
+      const students = operational.students.filter(student => linkedIds.has(student._id));
+      return { ok: true, students: students.map(student => ({ _id: student._id, name: student.name || '未命名学员', grade: student.grade || '' })) };
     }
     if (action === 'listPackages') {
-      const packages = await getAllRows(db.collection('packages').where({ teacherId: teacher._id }).orderBy('updatedAt', 'desc'));
-      return { ok: true, packages };
+      const [rawPackages, students] = await Promise.all([
+        getAllRows(db.collection('packages').where({ teacherId: teacher._id }).orderBy('updatedAt', 'desc')),
+        getAllRows(db.collection('users').where({ role: 'student' }))
+      ]);
+      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: [] });
+      return { ok: true, packages: operational.packages };
     }
 
     if (action === 'requestClosePackage') {
@@ -178,8 +195,16 @@ exports.main = async (event) => {
     }
 
     if (action === 'listBookings') {
-      const bookings = await getAllRows(db.collection('bookings').where({ teacherId: teacher._id }).orderBy('createdAt', 'desc'));
-      return { ok: true, bookings: bookings.map(b => { const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b; return safe; }) };
+      const [rawBookings, rawPackages, students] = await Promise.all([
+        getAllRows(db.collection('bookings').where({ teacherId: teacher._id }).orderBy('createdAt', 'desc')),
+        getAllRows(db.collection('packages').where({ teacherId: teacher._id })),
+        getAllRows(db.collection('users').where({ role: 'student' }))
+      ]);
+      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
+      return { ok: true, bookings: operational.bookings.map(booking => {
+        const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = booking;
+        return safe;
+      }) };
     }
 
     if (action === 'respondBooking') {
@@ -242,7 +267,7 @@ exports.main = async (event) => {
       const lessonType = 'teacher_gift';
       if (!studentId) return { ok: false, message: '非正课回执必须绑定真实学员' };
       const sRes = await db.collection('users').doc(studentId).get(), s = sRes.data;
-      if (!s || s.role !== 'student') return { ok: false, message: '所选学员不存在或账号类型不正确' };
+      if (!s || s.role !== 'student' || isDemoRecord(s)) return { ok: false, message: '所选学员不存在、属于示例数据或账号类型不正确' };
       const hrs = Number(durationHours || 1); if (!(hrs > 0)) return { ok: false, message: '课时长度无效' };
       if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
       const due = new Date(Date.parse(nowIso) + 86400000).toISOString(); let bookingId = '';
