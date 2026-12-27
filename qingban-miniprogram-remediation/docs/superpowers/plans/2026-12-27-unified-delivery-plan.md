@@ -11,6 +11,10 @@
 **Spec:** `docs/superpowers/specs/2026-12-27-unified-delivery-design.md`
 
 ## Global Constraints
+- 正式 GitHub 仓库为 `15236178986/xiaochengxu`；`qingbanxiaochengxu` 当前为空，不作为本轮交付目标。
+- 交付完整项目结构，不得只上传页面文件；保留 cloudfunctions、管理端、教师端、学员端、project.config、脚本、测试和配置。
+- 不触碰 `qingban` 的腾讯云 TKE 工作流，不清空或迁移 `qingban`；不影响 `qingban-2` / `qingban-3` Pages 部署及 `qingban.runs-at.dev`。
+
 
 - 不修改 main，不合并 PR #2，不删除现有分支。
 - 不对真实业务数据执行标记、删除、重置或其他破坏性操作。
