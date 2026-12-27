@@ -148,10 +148,11 @@ async function complete(id, source, now, studentId) {
     if (!booking || !['pending_parent_confirm', 'pending_confirm'].includes(booking.status)) return false;
     await assertOperationalBooking(tx, booking);
     if (source === 'parent' && booking.studentId !== studentId) throw Error('订单不存在或无权操作');
-    if (source === 'auto') {
-      const deadline = Date.parse(booking.parentDeadlineAt || new Date(Date.parse(booking.submittedAt) + 172800000).toISOString());
-      if (!Number.isFinite(deadline) || deadline > Date.parse(now)) return false;
+    const deadline = Date.parse(booking.parentDeadlineAt || new Date(Date.parse(booking.submittedAt) + 172800000).toISOString());
+    if (source === 'parent' && (!Number.isFinite(deadline) || deadline <= Date.parse(now))) {
+      throw Error('家长确认期限已过或无效，不能手动确认消课');
     }
+    if (source === 'auto' && (!Number.isFinite(deadline) || deadline > Date.parse(now))) return false;
     if (booking.type === 'formal' && booking.packageId) {
       const packageRef = tx.collection('packages').doc(booking.packageId);
       const packageResult = await packageRef.get();
