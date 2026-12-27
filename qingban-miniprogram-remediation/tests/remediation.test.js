@@ -77,6 +77,8 @@ test('student confirmation displays backend errors such as an expired 48-hour de
   const end = page.indexOf('onCancel(e)', start);
   assert.ok(start >= 0 && end > start, 'student confirmation handler must exist');
   const handler = page.slice(start, end);
-  has(handler, /else\\s*wx\\.showToast\\(\\{title:r\\.message\\|\\|'确认失败',icon:'none'\\}\\)/,
-    'confirmation failures must be visible to the student');
+  assert.ok(
+    handler.includes("else{wx.showToast({title:r.message||'确认失败',icon:'none'});"),
+    'confirmation failures must be visible to the student'
+  );
 });
