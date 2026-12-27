@@ -151,3 +151,15 @@ test('demo cleanup blocks demo internal records linked to real teachers', async 
   assert.ok(result.blockers.some(x => x.includes('内部档案')));
   assert.deepEqual(db.removed, []);
 });
+
+test('known demo tagging refuses to overwrite explicit real-data markers', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'user_student_001', _openid: 'real-openid', role: 'student', isDemo: false, dataOrigin: 'real' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('明确标记为真实数据')));
+  assert.deepEqual(db.updated, []);
+});
