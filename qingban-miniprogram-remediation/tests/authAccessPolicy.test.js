@@ -7,7 +7,8 @@ const policy = require('../cloudfunctions/auth/accessPolicy');
 test('only a non-demo admin account receives real administrator status', () => {
   assert.equal(policy.isRealAdminUser({ _id: 'admin-real', role: 'admin', isDemo: false, dataOrigin: 'real' }), true);
   assert.equal(policy.isRealAdminUser({ _id: 'admin-demo', role: 'admin', isDemo: true, dataOrigin: 'demo' }), false);
-  assert.equal(policy.isRealAdminUser({ _id: 'admin-stale-flag', role: 'admin', isDemo: true, dataOrigin: 'real' }), true);
+  assert.equal(policy.isRealAdminUser({ _id: 'admin-stale-flag', role: 'admin', isDemo: true, dataOrigin: 'real' }), false);
+  assert.equal(policy.isRealAdminUser({ _id: 'admin-unmarked', role: 'admin' }), false);
   assert.equal(policy.isRealAdminUser({ _id: 'student-real', role: 'student', isDemo: false, dataOrigin: 'real' }), false);
 });
 
@@ -30,6 +31,8 @@ test('admin cloud function rejects demo administrator identities at its entry gu
   const start = source.indexOf('async function requireAdmin');
   const end = source.indexOf('\n}', start);
   assert.ok(start >= 0 && end > start, 'requireAdmin guard must exist');
-  assert.match(source.slice(start, end), /isDemoRecord\(user\)/,
-    'every admin cloud action must reject a demo administrator account');
+  assert.match(source.slice(start, end), /user\.isDemo !== false/,
+    'every admin cloud action must require an explicit non-demo marker');
+  assert.match(source.slice(start, end), /user\.dataOrigin !== 'real'/,
+    'every admin cloud action must require an explicit real-data marker');
 });

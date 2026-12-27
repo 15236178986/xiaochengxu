@@ -94,3 +94,6 @@ test('first real administrator setup explicitly converts the seeded admin identi
   has(section, /isDemo.{0,30}false/, 'admin seed must be explicitly changed to isDemo:false');
   has(section, /dataOrigin.{0,30}real/, 'admin seed must be explicitly changed to dataOrigin:real');
 });
+
+
+test('admin example manager supports separate demo, real, and unclassified views',()=>{const j=read('miniprogram/pages/admin/examples/index.js');const w=read('miniprogram/pages/admin/examples/index.wxml');has(j,/viewMode/,'data origin view state missing');has(j,/realItems/,'real data list missing');has(j,/unclassifiedItems/,'unclassified data list missing');has(w,/data-mode="demo"/,'demo switch missing');has(w,/data-mode="real"/,'real switch missing');has(w,/data-mode="unclassified"/,'unclassified switch missing');});

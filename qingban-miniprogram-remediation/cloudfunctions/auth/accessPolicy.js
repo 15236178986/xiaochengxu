@@ -4,7 +4,7 @@ function isDemoRecord(user) {
 }
 
 function isRealAdminUser(user) {
-  return Boolean(user && user.role === 'admin' && !isDemoRecord(user));
+  return Boolean(user && user.role === 'admin' && user.isDemo === false && user.dataOrigin === 'real');
 }
 
 function isLoginAllowed(user) {

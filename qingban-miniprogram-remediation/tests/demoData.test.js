@@ -464,3 +464,22 @@ test('seed account whose WeChat identity changed is protected from demo tagging 
   assert.equal(db.updated.some(item => item.name === 'packages' && item.id === 'pkg_002'), false);
   assert.equal(db.updated.some(item => item.name === 'bookings' && item.id === 'bkg_001'), false);
 });
+
+
+test('demo manager lists demo, explicitly real, and unclassified records separately', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [
+        { _id: 'demo-user', role: 'student', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'real-user', role: 'student', isDemo: false, dataOrigin: 'real' },
+        { _id: 'unclassified-user', role: 'student' },
+        { _id: 'conflicting-user', role: 'student', isDemo: true, dataOrigin: 'real' }
+      ]
+    }
+  });
+  const result = await demoData.list(db);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.items.users.map(row => row._id), ['demo-user']);
+  assert.deepEqual(result.realItems.users.map(row => row._id), ['real-user']);
+  assert.deepEqual(result.unclassifiedItems.users.map(row => row._id).sort(), ['conflicting-user', 'unclassified-user']);
+});

@@ -12,8 +12,8 @@ const _ = db.command;
 async function requireAdmin(openid) {
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
-  if (!user || user.role !== 'admin' || isDemoRecord(user)) {
-    throw new Error('无权限：仅管理员可执行此操作');
+  if (!user || user.role !== 'admin' || user.isDemo !== false || user.dataOrigin !== 'real') {
+    throw new Error('无权限：仅明确标记为真实数据的管理员可执行此操作');
   }
   return user;
 }

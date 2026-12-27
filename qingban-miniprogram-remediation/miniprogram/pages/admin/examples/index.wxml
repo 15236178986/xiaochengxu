@@ -1,6 +1,31 @@
 <view class="page-wrap">
-  <view class="card card-mint"><view class="section-title">示例数据管理</view><view class="section-sub">示例记录与真实业务隔离。清理前检查关联关系，存在真实数据关联时自动阻止删除。</view><view class="demo-actions"><button class="btn btn-outline btn-sm" loading="{{busy}}" disabled="{{busy}}" bindtap="onTagKnown">识别并标记旧示例</button><button class="btn btn-danger btn-sm" loading="{{busy}}" disabled="{{busy}}" bindtap="onDeleteAll">安全清理示例</button></view></view>
-  <view class="demo-summary"><view class="demo-count" wx:for="{{groups}}" wx:key="key"><text>{{summary[item.key] || 0}}</text><view>{{item.title}}</view></view></view>
-  <view class="card" wx:for="{{groups}}" wx:key="key"><view class="section-title">{{item.title}} <text class="tag tag-warn">示例</text></view><view wx:if="{{item.items.length}}"><view class="demo-row" wx:for="{{item.items}}" wx:for-item="record" wx:key="_id"><view class="demo-name">{{record.name}}</view><view class="demo-meta">{{record._id}} <text wx:if="{{record.status}}">· {{record.status}}</text></view></view></view><view class="section-sub" wx:else>暂无示例记录</view></view>
+  <view class="card card-mint">
+    <view class="section-title">示例与真实数据管理</view>
+    <view class="section-sub">按数据来源分开展示。未明确标记的记录进入待核验，不会自动归类或清理。</view>
+    <view class="view-switch">
+      <button class="btn btn-sm {{viewMode === 'demo' ? 'btn-primary' : 'btn-outline'}}" data-mode="demo" bindtap="onSwitchMode">示例数据</button>
+      <button class="btn btn-sm {{viewMode === 'real' ? 'btn-primary' : 'btn-outline'}}" data-mode="real" bindtap="onSwitchMode">真实数据</button>
+      <button class="btn btn-sm {{viewMode === 'unclassified' ? 'btn-primary' : 'btn-outline'}}" data-mode="unclassified" bindtap="onSwitchMode">待核验</button>
+    </view>
+    <view class="section-sub" wx:if="{{viewMode === 'real'}}">仅显示同时具有 isDemo=false、dataOrigin=real 标记的记录。</view>
+    <view class="section-sub" wx:if="{{viewMode === 'unclassified'}}">这些记录缺少完整来源标记，或存在标记冲突。核验前不得批量清理。</view>
+    <view class="demo-actions" wx:if="{{viewMode !== 'real'}}">
+      <button class="btn btn-outline btn-sm" loading="{{busy}}" disabled="{{busy}}" bindtap="onTagKnown">识别并标记旧示例</button>
+      <button wx:if="{{viewMode === 'demo'}}" class="btn btn-danger btn-sm" loading="{{busy}}" disabled="{{busy}}" bindtap="onDeleteAll">安全清理示例</button>
+    </view>
+  </view>
+  <view class="demo-summary">
+    <view class="demo-count" wx:for="{{groups}}" wx:key="key"><text>{{summary[item.key] || 0}}</text><view>{{item.title}}</view></view>
+  </view>
+  <view class="card" wx:for="{{groups}}" wx:key="key">
+    <view class="section-title">{{item.title}} <text class="tag tag-warn">{{viewMode === 'demo' ? '示例' : (viewMode === 'real' ? '真实' : '待核验')}}</text></view>
+    <view wx:if="{{item.items.length}}">
+      <view class="demo-row" wx:for="{{item.items}}" wx:for-item="record" wx:key="_id">
+        <view class="demo-name">{{record.name}}</view>
+        <view class="demo-meta">{{record._id}} · {{record.origin}} <text wx:if="{{record.status}}">· {{record.status}}</text></view>
+      </view>
+    </view>
+    <view class="section-sub" wx:else>暂无记录</view>
+  </view>
   <button class="btn btn-outline" style="width:100%;margin:20rpx 0 130rpx;" bindtap="goBack">返回管理总览</button>
 </view>

@@ -1,17 +1,17 @@
 const { callCloud, ensureRole } = require('../../../utils/api');
 
 const LABELS = {
-  users: '示例账号',
-  teachers: '示例教师',
-  packages: '示例课时包',
-  bookings: '示例课程记录',
-  invite_codes: '示例邀请码',
-  teacher_internal: '示例教师内部档案',
-  lesson_log_versions: '示例回执版本'
+  users: '账号',
+  teachers: '教师资料',
+  packages: '课时包',
+  bookings: '课程记录',
+  invite_codes: '邀请码',
+  teacher_internal: '教师内部档案',
+  lesson_log_versions: '回执版本'
 };
 
 Page({
-  data: { groups: [], summary: {}, loading: false, busy: false },
+  data: { groups: [], summary: {}, loading: false, busy: false, viewMode: 'demo' },
 
   onShow() {
     if (!ensureRole('admin')) return;
@@ -26,12 +26,15 @@ Page({
         wx.showModal({ title: '读取失败', content: (result && result.message) || '示例数据读取失败，未执行任何修改。', showCancel: false });
         return;
       }
+      const dataKey = this.data.viewMode === 'real' ? 'realItems' : (this.data.viewMode === 'unclassified' ? 'unclassifiedItems' : 'items');
+      const summaryKey = this.data.viewMode === 'real' ? 'realSummary' : (this.data.viewMode === 'unclassified' ? 'unclassifiedSummary' : 'summary');
+      const selected = result[dataKey] || {};
       const groups = Object.keys(LABELS).map(key => ({
         key,
         title: LABELS[key],
-        items: (result.items && result.items[key]) || []
+        items: selected[key] || []
       }));
-      this.setData({ groups, summary: result.summary || {} });
+      this.setData({ groups, summary: result[summaryKey] || {} });
     } catch (error) {
       wx.showModal({ title: '读取失败', content: error.message || '示例数据读取失败，未执行任何修改。', showCancel: false });
     } finally {
@@ -39,10 +42,16 @@ Page({
     }
   },
 
+  onSwitchMode(e) {
+    const mode = e.currentTarget.dataset.mode;
+    if (!['demo', 'real', 'unclassified'].includes(mode) || mode === this.data.viewMode) return;
+    this.setData({ viewMode: mode }, () => this.loadData());
+  },
+
   onTagKnown() {
     wx.showModal({
       title: '识别旧示例数据',
-      content: '仅按已知示例记录 ID 标记，不按姓名猜测；当前管理员账号会跳过。继续吗？',
+      content: '仅按已知示例记录 ID 和关联关系标记；管理员、身份已变化或关联真实数据的记录会保留为待核验，不按姓名猜测。继续吗？',
       success: async result => {
         if (!result.confirm) return;
         this.setData({ busy: true });
@@ -64,6 +73,7 @@ Page({
   },
 
   async onDeleteAll() {
+    if (this.data.viewMode !== 'demo') return;
     this.setData({ busy: true });
     let preview;
     try {

@@ -52,20 +52,32 @@ async function all(db, name) {
 }
 
 async function list(db) {
-  const result = {};
+  const items = {};
+  const realItems = {};
+  const unclassifiedItems = {};
+  const toItem = row => ({
+    _id: row._id,
+    name: row.name || row.studentName || row.teacherName || row.code || row.subject || row._id,
+    role: row.role || '',
+    status: row.status || '',
+    origin: row.dataOrigin || '未标记'
+  });
   for (const name of NAMES) {
     const rows = await all(db, name);
-    result[name] = rows.filter(isDemo).map(row => ({
-      _id: row._id,
-      name: row.name || row.studentName || row.teacherName || row.code || row.subject || row._id,
-      role: row.role || '',
-      status: row.status || ''
-    }));
+    const explicitlyReal = row => row.isDemo === false && row.dataOrigin === 'real';
+    items[name] = rows.filter(isDemo).map(toItem);
+    realItems[name] = rows.filter(explicitlyReal).map(toItem);
+    unclassifiedItems[name] = rows.filter(row => !isDemo(row) && !explicitlyReal(row)).map(toItem);
   }
+  const count = groups => Object.fromEntries(Object.entries(groups).map(([key, rows]) => [key, rows.length]));
   return {
     ok: true,
-    items: result,
-    summary: Object.fromEntries(Object.entries(result).map(([key, rows]) => [key, rows.length]))
+    items,
+    realItems,
+    unclassifiedItems,
+    summary: count(items),
+    realSummary: count(realItems),
+    unclassifiedSummary: count(unclassifiedItems)
   };
 }
 
