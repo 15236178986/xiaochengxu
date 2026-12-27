@@ -3,6 +3,7 @@ const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
 const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
+const { getAllRows } = require('./paginatedRows');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -58,12 +59,12 @@ exports.main = async (event) => {
     if (action === 'getDashboard') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
       const [uRes, tRes, tiRes, pRes, bRes, cRes, cfgRes] = await Promise.all([
-        getAllRows('users'),
-        getAllRows('teachers'),
-        getAllRows('teacher_internal'),
-        getAllRows('packages'),
-        getAllRows('bookings'),
-        getAllRows('invite_codes'),
+        getAllRows(db, 'users'),
+        getAllRows(db, 'teachers'),
+        getAllRows(db, 'teacher_internal'),
+        getAllRows(db, 'packages'),
+        getAllRows(db, 'bookings'),
+        getAllRows(db, 'invite_codes'),
         db.collection('app_config').doc('global_config').get().catch(() => ({ data: {} }))
       ]);
 
@@ -441,7 +442,7 @@ exports.main = async (event) => {
 
     if (action === 'listLessonBookings') {
       const [bRes, uRes, tRes, pRes] = await Promise.all([
-        getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
+        getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
       const operational = demoData.filterOperationalData({
         users: uRes.data || [],
@@ -455,7 +456,7 @@ exports.main = async (event) => {
       return { ok: true, bookings };
     }
     if (action === 'listLessonLogVersions') {
-      const res = await getAllRows('lesson_log_versions', { bookingId: event.bookingId });
+      const res = await getAllRows(db, 'lesson_log_versions', { bookingId: event.bookingId });
       return { ok: true, versions: (res.data || []).sort((a, b) => Number(b.version) - Number(a.version)) };
     }
     if (action === 'reviewLessonLog') {
@@ -506,7 +507,7 @@ exports.main = async (event) => {
     if (action === 'exportXlsx') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
       const [bookingsRes, usersRes, teachersRes, packagesRes] = await Promise.all([
-        getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
+        getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
       const operational = demoData.filterOperationalData({
         users: usersRes.data || [],
@@ -536,7 +537,7 @@ exports.main = async (event) => {
     if (action === 'exportCsv') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
       const [bRes, uRes, tRes, pRes] = await Promise.all([
-        getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
+        getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
       const operational = demoData.filterOperationalData({
         users: uRes.data || [],
