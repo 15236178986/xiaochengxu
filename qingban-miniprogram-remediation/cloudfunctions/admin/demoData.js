@@ -123,8 +123,10 @@ async function inspectForDeletion(db, openid) {
 
   const versionRows = data.lesson_log_versions.filter(row => bookingIds.has(row.bookingId));
   for (const item of versionRows) {
-    if (item.isDemo === false || item.dataOrigin === 'real') {
-      blockers.push(`真实回执版本 ${item._id} 关联示例课程，拒绝删除`);
+    if (!isDemo(item)) {
+      blockers.push(item.isDemo === false || item.dataOrigin === 'real'
+        ? `真实回执版本 ${item._id} 关联示例课程，拒绝删除`
+        : `回执版本 ${item._id} 未明确标记为示例，拒绝删除`);
     }
   }
   const internalRows = data.teacher_internal.filter(row => teacherIds.has(row.teacherId));
