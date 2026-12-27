@@ -19,12 +19,8 @@ async function getAllRows(query, pageSize = 100) {
 }
 
 function isDemoRecord(row) {
-  return Boolean(row && (
-    row.isDemo === true ||
-    row.isExample === true ||
-    row.isTest === true ||
-    row.dataOrigin === 'demo'
-  ));
+  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
+  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
 async function filterOperationalCandidates(rows) {
