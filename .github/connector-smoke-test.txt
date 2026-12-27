@@ -1,0 +1,2 @@
+GitHub connector smoke test
+stage=create
