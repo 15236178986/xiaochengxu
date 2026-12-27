@@ -25,7 +25,7 @@ test('rejected booking has a safe apology copy message with the teacher reason',
   }, Date.now());
   assert.equal(result.statusLabel, '老师已拒绝');
   assert.match(result.apologyText, /临时身体不适/);
-  assert.match(result.apologyText, /致歉/);
+  assert.match(result.apologyText, /深表歉意/);
 });
 
 test('timeline uses created, accepted, receipt, review release and parent confirmation timestamps', () => {
