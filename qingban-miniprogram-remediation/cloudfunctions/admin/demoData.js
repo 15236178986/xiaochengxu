@@ -185,7 +185,7 @@ async function deleteAll(db, openid) {
 const KNOWN_DEMO_IDS = {
   users: ['user_admin_demo', 'user_student_001', 'user_student_002', 'user_teacher_001', 'user_teacher_002', 'user_teacher_003'],
   teachers: ['teacher_001', 'teacher_002', 'teacher_003'],
-  packages: ['pkg_001', 'pkg_002'],
+  packages: ['pkg_001', 'pkg_002', '7a5dc1ed6b2f84300097796a3bfa1e8c'],
   bookings: ['bkg_001', 'bkg_002', 'bkg_003'],
   invite_codes: ['code_demo_001', 'code_demo_002', 'code_demo_003'],
   teacher_internal: ['ti_teacher_001', 'ti_teacher_002', 'ti_teacher_003']
