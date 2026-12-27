@@ -30,6 +30,14 @@
 
 ## 架构与交付
 
+### GitHub 仓库约束
+
+- 正式仓库为 `15236178986/xiaochengxu`，包含完整项目，不得只提交选定页面或零散补丁。
+- 完整交付必须保留云函数、管理端、教师端、学员端、小程序工程配置、脚本、测试和部署配置。
+- `15236178986/qingbanxiaochengxu` 当前为空仓库，不作为本轮交付目标；`15236178986/qingban` 及其腾讯云 TKE 工作流不作修改。
+- 不清空、不删除、不迁移 `qingban`；不干扰 `qingban-2`、`qingban-3` Pages 部署，尤其不改动 `qingban-3` 的 `qingban.runs-at.dev` 域名。
+
+
 - 前端工程根目录：`qingban-miniprogram-remediation/`；微信开发者工具配置中的 `miniprogramRoot` 为 `miniprogram/`。
 - GitHub 仓库：`15236178986/xiaochengxu`；交付使用独立分支和 PR，不直接写 main。
 - 后端运行环境：腾讯云 CloudBase 环境 `qingban-d7gh55yzicbb4efe6`；当前只有生产环境。
