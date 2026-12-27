@@ -192,7 +192,7 @@ exports.main = async (event) => {
         if(!studentRes.data || isDemoRecord(studentRes.data)) throw Error('关联学员不存在或属于示例数据，不允许提交结单');
         if(pkg.status!=='active') throw Error('该课时包已提交结单或已完结');
         if(Number(pkg.remainingLessons||0)!==0||Number(pkg.pendingLessons||0)!==0) throw Error('仅当剩余未消课与待确认消课均为 0 时才可提交结单');
-        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,updatedAt:nowIso}});
+        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:teacher._id,at:nowIso,fromStatus:pkg.status}],updatedAt:nowIso}});
       });
       return {ok:true,message:'已提交结单申请，等待管理员确认结单'};
     }
@@ -221,12 +221,12 @@ exports.main = async (event) => {
         if(!studentRes.data || isDemoRecord(studentRes.data)) throw Error('关联学员不存在或属于示例数据，不允许操作');
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
-          await ref.update({data:{status:'confirmed',meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',updatedAt:nowIso}});
+          await ref.update({data:{status:'confirmed',meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:teacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
           return 'accepted';
         }
         if(decision==='reschedule'&&newScheduledAt){
           if(!['pending_teacher','confirmed'].includes(b.status)) throw Error('当前订单状态不支持改期');
-          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,updatedAt:nowIso}});
+          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reschedule',by:teacher._id,at:nowIso,fromStatus:b.status,scheduledAt:newScheduledAt}],updatedAt:nowIso}});
           return 'rescheduled';
         }
         return '';
