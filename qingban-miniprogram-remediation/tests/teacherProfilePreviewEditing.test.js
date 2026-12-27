@@ -11,7 +11,7 @@ test('admin teacher preview exposes the same public profile editor and save cont
   const js = read('miniprogram/pages/teacher/profile/index.js');
   const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
   assert.match(js, /canEditProfile/);
-  assert.match(js, /previewProfileEdit\s*:\s*true/);
+  assert.match(js, /previewProfileEdit:this\.data\.isRealAdmin===true/);
   assert.match(wxml, /canEditProfile/);
   assert.match(wxml, /bindtap="onSave"/);
   assert.match(wxml, /bindtap="onChoosePortfolioImages"/);
