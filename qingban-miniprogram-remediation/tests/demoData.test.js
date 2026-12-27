@@ -206,10 +206,10 @@ test('verified package linked to known demo student and teacher is included in e
   const db = fakeDb({
     rows: {
       users: [
-        { _id: 'user_student_001', role: 'student' },
-        { _id: 'user_teacher_001', role: 'teacher', teacherId: 'teacher_001' }
+        { _id: 'user_student_001', role: 'student', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'user_teacher_001', role: 'teacher', teacherId: 'teacher_001', isDemo: true, dataOrigin: 'demo' }
       ],
-      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
+      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001', isDemo: true, dataOrigin: 'demo' }],
       packages: [{
         _id: '7a5dc1ed6b2f84300097796a3bfa1e8c',
         studentId: 'user_student_001',
