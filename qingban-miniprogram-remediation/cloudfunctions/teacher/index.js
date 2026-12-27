@@ -103,7 +103,7 @@ exports.main = async (event) => {
         return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
       }
       const {
-        schoolTag, gradeYear, subjects, grades, mode, tagline, bio,
+        schoolTag, gradeYear, education, degree, teachingExperience, specialties, subjects, grades, mode, tagline, bio,
         availableSlots, highlights, themeColor,
         photoUrl, videoTitle, videoUrl, videoCode, videoDuration, videoCoverUrl, portfolioImages, portfolioVideos
       } = event;
@@ -130,6 +130,10 @@ exports.main = async (event) => {
       const updateData = {
         schoolTag: schoolTag !== undefined ? cleanStr(schoolTag, 60) : teacher.schoolTag,
         gradeYear: gradeYear !== undefined ? cleanStr(gradeYear, 30) : teacher.gradeYear,
+        education: education !== undefined ? cleanStr(education, 80) : teacher.education,
+        degree: degree !== undefined ? cleanStr(degree, 80) : teacher.degree,
+        teachingExperience: teachingExperience !== undefined ? cleanStr(teachingExperience, 1200) : teacher.teachingExperience,
+        specialties: Array.isArray(specialties) ? specialties.slice(0, 20).map(s => cleanStr(s, 40)).filter(Boolean) : teacher.specialties,
         subjects: Array.isArray(subjects) ? subjects.map((s) => cleanStr(s, 20)).filter(Boolean) : teacher.subjects,
         grades: Array.isArray(grades) ? grades.map((s) => cleanStr(s, 20)).filter(Boolean) : teacher.grades,
         mode: cleanStr(mode, 40) || teacher.mode || '线上腾讯会议',
