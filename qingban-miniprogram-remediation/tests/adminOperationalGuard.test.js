@@ -68,3 +68,15 @@ test('user binding reset rejects demo/admin targets and records an admin audit e
   assert.match(handler, /action: 'admin_reset_user_binding'/);
   assert.match(handler, /by: openid/);
 });
+
+
+test('explicit real-data markers override stale demo flags in administrator guards', () => {
+  const student = { _id: 'student-real', role: 'student', isDemo: true, dataOrigin: 'real' };
+  const teacher = { _id: 'teacher-real', userId: 'teacher-user', isDemo: true, dataOrigin: 'real' };
+  const owner = { _id: 'teacher-user', role: 'teacher', teacherId: 'teacher-real', isDemo: true, dataOrigin: 'real' };
+  const pkg = { _id: 'package-real', studentId: 'student-real', teacherId: 'teacher-real', isDemo: true, dataOrigin: 'real' };
+
+  assert.equal(guard.assertOperationalStudent(student)._id, 'student-real');
+  assert.equal(guard.assertOperationalTeacher(teacher, owner)._id, 'teacher-real');
+  assert.equal(guard.assertOperationalPackage(pkg)._id, 'package-real');
+});
