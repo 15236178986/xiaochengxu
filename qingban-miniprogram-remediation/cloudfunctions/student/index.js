@@ -1,6 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
+const demoMark = require('./demoMark');
 const { filterStudentOperationalPackages, filterStudentOperationalBookings } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -9,10 +10,7 @@ const _ = db.command;
 const TRIAL_CAP = 6;
 const CANCEL_THRESHOLD_HOURS = 2;
 
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
-}
+function isDemoRecord(row) { return demoMark.isDemoRecord(row); }
 
 async function requireStudent(openid, previewStudentId) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
