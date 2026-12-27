@@ -7,7 +7,11 @@
   <view class="card" wx:if="{{isRealAdmin}}">
     <view class="section-title">教师档案（只读预览）</view>
     <view class="section-sub">院校背景：{{schoolTag || '未填写'}}</view>
+    <view class="section-sub">最高学历：{{education || '未填写'}}</view>
+    <view class="section-sub">学位：{{degree || '未填写'}}</view>
     <view class="section-sub">年级阶段：{{gradeYear || '未填写'}}</view>
+    <view class="section-sub">教学经历：{{teachingExperience || '未填写'}}</view>
+    <view class="section-sub">教学特长：{{specialtiesText || '未填写'}}</view>
     <view class="section-sub">可授科目：{{subjectsText || '未填写'}}</view>
     <view class="section-sub">覆盖年级：{{gradesText || '未填写'}}</view>
     <view class="section-sub">教学亮点：{{tagline || '未填写'}}</view>
@@ -98,6 +102,14 @@
     <input class="input" data-field="schoolTag" value="{{schoolTag}}" bindinput="onInput" placeholder="如：华东重点师范 · 数学系" />
     <text class="field-label">年级阶段</text>
     <input class="input" data-field="gradeYear" value="{{gradeYear}}" bindinput="onInput" placeholder="如：大三 / 研一" />
+    <text class="field-label">最高学历</text>
+    <input class="input" data-field="education" value="{{education}}" bindinput="onInput" placeholder="如：本科 / 硕士研究生 / 博士" />
+    <text class="field-label">学位</text>
+    <input class="input" data-field="degree" value="{{degree}}" bindinput="onInput" placeholder="如：学士 / 教育学硕士" />
+    <text class="field-label">教学经历</text>
+    <textarea class="textarea" data-field="teachingExperience" value="{{teachingExperience}}" bindinput="onInput" placeholder="填写任教年限、学段、教学经验等" />
+    <text class="field-label">教学特长（逗号分隔）</text>
+    <input class="input" data-field="specialtiesText" value="{{specialtiesText}}" bindinput="onInput" placeholder="如：初中数学，函数专题，学习习惯培养" />
     <text class="field-label">可授科目（逗号分隔）</text>
     <input class="input" data-field="subjectsText" value="{{subjectsText}}" bindinput="onInput" placeholder="如：数学，物理" />
     <text class="field-label">覆盖年级（逗号分隔）</text>
