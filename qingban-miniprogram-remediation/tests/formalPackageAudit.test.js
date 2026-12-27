@@ -1,0 +1,26 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('every parent or automatic formal lesson completion audits the package balance mutation', () => {
+  for (const fn of ['student', 'teacher', 'autoConfirm']) {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../cloudfunctions', fn, 'lessonFlow.js'),
+      'utf8'
+    );
+    const start = source.indexOf('async function complete(');
+    assert.ok(start >= 0, fn + ' completion handler must exist');
+    const next = source.indexOf('async function voidLesson(', start);
+    const complete = source.slice(start, next < 0 ? source.length : next);
+    const packageUpdate = complete.match(/await p\.update\(\{data:\{([\s\S]*?)\}\}\)/);
+    assert.ok(packageUpdate, fn + ' formal completion must update its package in the transaction');
+    assert.match(
+      packageUpdate[1],
+      /operationHistory:\s*\[\.\.\.\(pkg\.operationHistory\s*\|\|\s*\[\]\),/,
+      fn + ' package balance changes must append an audit entry'
+    );
+    assert.match(packageUpdate[1], /action:\s*['"](?:auto_complete_formal|parent_confirm_formal)['"]/,
+      fn + ' audit entry must identify the completion source');
+  }
+});
