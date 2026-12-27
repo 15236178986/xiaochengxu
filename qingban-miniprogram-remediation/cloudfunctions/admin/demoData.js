@@ -122,6 +122,11 @@ async function inspectForDeletion(db, openid) {
   }
 
   const versionRows = data.lesson_log_versions.filter(row => bookingIds.has(row.bookingId));
+  for (const item of versionRows) {
+    if (item.isDemo === false || item.dataOrigin === 'real') {
+      blockers.push(`真实回执版本 ${item._id} 关联示例课程，拒绝删除`);
+    }
+  }
   const internalRows = data.teacher_internal.filter(row => teacherIds.has(row.teacherId));
   const planned = {
     users: demos.users.filter(row => row._openid !== openid),
@@ -186,14 +191,27 @@ const KNOWN_DEMO_IDS = {
 
 async function tagKnownDemoRecords(db, openid) {
   const counts = {};
+  const skipped = {};
   const errors = [];
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     let count = 0;
+    let skippedCurrentAdmin = 0;
     for (const id of ids) {
       try {
         const result = await db.collection(name).where({ _id: id }).limit(1).get();
-        const record = result && Array.isArray(result.data) ? result.data[0] : null;
-        if (!record || record._openid === openid) continue;
+        if (!result || !Array.isArray(result.data)) {
+          errors.push(`${name}/${id}: 查询返回无效结果，无法核验记录`);
+          continue;
+        }
+        const record = result.data[0];
+        if (!record) {
+          errors.push(`${name}/${id}: 已知种子记录不存在，无法确认是否可标记`);
+          continue;
+        }
+        if (record._openid === openid) {
+          skippedCurrentAdmin++;
+          continue;
+        }
         if (record.isDemo === false || record.dataOrigin === 'real') {
           errors.push(`${name}/${id}: 记录已明确标记为真实数据，拒绝覆盖示例标记`);
           continue;
@@ -207,11 +225,12 @@ async function tagKnownDemoRecords(db, openid) {
       }
     }
     counts[name] = count;
+    if (skippedCurrentAdmin) skipped[name] = skippedCurrentAdmin;
   }
   if (errors.length) {
-    return { ok: false, tagged: counts, errors, message: '部分示例记录未能标记，请检查失败清单；不得据此清理数据。' };
+    return { ok: false, tagged: counts, skipped, errors, message: '部分示例记录未能标记，请检查失败清单；不得据此清理数据。' };
   }
-  return { ok: true, tagged: counts, message: '已标记已知示例记录；当前管理员账号已跳过' };
+  return { ok: true, tagged: counts, skipped, message: '已核验并标记已知示例记录；当前管理员账号已跳过' };
 }
 
 module.exports = { isDemo, filterOperationalData, list, previewDelete, deleteAll, tagKnownDemoRecords };
