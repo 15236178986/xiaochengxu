@@ -104,15 +104,16 @@
         <text class="tag">{{videoPlatformHint}}</text>
         <text class="tag tag-muted" wx:if="{{selectedVideo.duration}}">{{selectedVideo.duration}}</text>
       </view>
+      <video wx:if="{{selectedVideo.playable}}" class="video-player" src="{{selectedVideo.playUrl}}" controls show-fullscreen-btn enable-progress-gesture object-fit="contain" />
+      <view class="sheet-hint" wx:if="{{!selectedVideo.playable}}">该地址属于第三方平台或暂不支持小程序内播放，可复制链接前往对应应用观看。</view>
       <view class="code-box" wx:if="{{selectedVideo.code}}">
         <text class="code-label">提取码</text>
         <text class="code-value">{{selectedVideo.code}}</text>
       </view>
-      <view class="sheet-hint">点击下方按钮复制观看地址，前往浏览器或对应应用打开即可观看。</view>
       <button class="btn btn-primary sheet-primary" bindtap="onCopyVideoLink">
-        {{selectedVideo.code ? '复制链接与提取码' : '一键复制链接'}}
+        {{selectedVideo.code ? '复制观看链接与提取码' : '复制观看链接'}}
       </button>
-      <button class="btn btn-outline sheet-cancel" bindtap="onCloseVideoModal">暂不观看</button>
+      <button class="btn btn-outline sheet-cancel" bindtap="onCloseVideoModal">关闭</button>
     </view>
   </view>
 </view>
