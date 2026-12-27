@@ -192,7 +192,103 @@ const KNOWN_DEMO_IDS = {
   teacher_internal: ['ti_teacher_001', 'ti_teacher_002', 'ti_teacher_003']
 };
 
+
+async function validateKnownDemoTagging(db, openid) {
+  const data = {};
+  for (const name of NAMES) data[name] = await all(db, name);
+  const knownIds = Object.fromEntries(NAMES.map(name => [
+    name, new Set(KNOWN_DEMO_IDS[name] || [])
+  ]));
+  const byId = Object.fromEntries(NAMES.map(name => [
+    name, new Map(data[name].map(row => [row._id, row]))
+  ]));
+  const errors = [];
+
+  const canBeDemo = (name, row) => {
+    if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
+    if (isDemo(row)) return true;
+    if (name === 'users' && row._openid === openid) return false;
+    return Boolean(knownIds[name] && knownIds[name].has(row._id));
+  };
+  const requireLink = (name, id, description) => {
+    const row = id ? byId[name].get(id) : null;
+    if (!row || !canBeDemo(name, row)) {
+      errors.push(description + '不存在、属于真实数据或无法确认是示例');
+      return null;
+    }
+    return row;
+  };
+  const checkDependents = (parentId, collection, field, description) => {
+    for (const row of data[collection]) {
+      if (row[field] === parentId && !canBeDemo(collection, row)) {
+        errors.push(description + '关联非示例记录 ' + row._id);
+      }
+    }
+  };
+
+  for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
+    for (const id of ids) {
+      const row = byId[name].get(id);
+      if (!row) {
+        errors.push(name + '/' + id + ': 已知种子记录不存在，无法确认是否可标记');
+        continue;
+      }
+      if (row._openid === openid) continue;
+      if (row.isDemo === false || row.dataOrigin === 'real') {
+        errors.push(name + '/' + id + ': 记录已明确标记为真实数据，拒绝覆盖示例标记');
+        continue;
+      }
+
+      if (name === 'users') {
+        checkDependents(id, 'teachers', 'userId', '账号 ' + id + ' 的教师档案');
+        checkDependents(id, 'packages', 'studentId', '学员账号 ' + id + ' 的课时包');
+        checkDependents(id, 'bookings', 'studentId', '学员账号 ' + id + ' 的课程');
+        if (row._openid) checkDependents(row._openid, 'invite_codes', 'usedByOpenid', '账号 ' + id + ' 使用的邀请码');
+      } else if (name === 'teachers') {
+        requireLink('users', row.userId, '教师所属账号');
+        checkDependents(id, 'teacher_internal', 'teacherId', '教师 ' + id + ' 的内部档案');
+        checkDependents(id, 'packages', 'teacherId', '教师 ' + id + ' 的课时包');
+        checkDependents(id, 'bookings', 'teacherId', '教师 ' + id + ' 的课程');
+      } else if (name === 'packages') {
+        requireLink('users', row.studentId, '课时包所属学员');
+        const teacher = requireLink('teachers', row.teacherId, '课时包所属教师');
+        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
+        checkDependents(id, 'bookings', 'packageId', '课时包 ' + id + ' 的课程');
+      } else if (name === 'bookings') {
+        requireLink('users', row.studentId, '课程所属学员');
+        const teacher = requireLink('teachers', row.teacherId, '课程所属教师');
+        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
+        if (row.packageId) {
+          const pkg = requireLink('packages', row.packageId, '课程关联课时包');
+          if (pkg && (pkg.studentId !== row.studentId || pkg.teacherId !== row.teacherId)) {
+            errors.push('课程 ' + id + ' 与课时包归属不匹配');
+          }
+        } else if (row.type === 'formal') {
+          errors.push('正课课程 ' + id + ' 缺少关联课时包');
+        }
+        for (const version of data.lesson_log_versions.filter(item => item.bookingId === id)) {
+          if (!isDemo(version)) errors.push('课程 ' + id + ' 关联未明确标记为示例的回执版本 ' + version._id);
+        }
+      } else if (name === 'invite_codes' && row.usedByOpenid) {
+        const linkedUsers = data.users.filter(user => user._openid === row.usedByOpenid);
+        if (!linkedUsers.length || linkedUsers.some(user => !canBeDemo('users', user))) {
+          errors.push('邀请码 ' + id + ' 已被真实账号或未知账号使用');
+        }
+      } else if (name === 'teacher_internal') {
+        const teacher = requireLink('teachers', row.teacherId, '内部档案所属教师');
+        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
+      }
+    }
+  }
+
+  return [...new Set(errors)];
+}
+
 async function tagKnownDemoRecords(db, openid) {
+  const preflightErrors = await validateKnownDemoTagging(db, openid);
+  if (preflightErrors.length) {
+    return { ok: false, tagged: {}, skipped: {}, errors: preflightErrors, message: '预检查发现示例种子与真实数据存在关联，未修改任何记录。' };
+  }
   const counts = {};
   const skipped = {};
   const errors = [];
