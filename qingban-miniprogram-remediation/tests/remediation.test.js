@@ -66,7 +66,7 @@ test('admin quota and package mutations are guarded against demo-linked records'
   has(admin, /assertOperationalStudent\(studentRes\.data\)/, 'package renewal must validate the real student');
   has(admin, /assertOperationalTeacher\(teacher, ownerRes\.data\)/, 'package renewal must validate the real teacher account');
   has(admin, /assertOperationalStudent\(sRes\.data\)/, 'new package assignment must validate the real student');
-  has(admin, /assertOperationalTeacher\(tRes\.data,\\s*ownerRes\.data\)/, 'new package assignment must validate the real teacher account');
+  assert.ok(admin.includes('assertOperationalTeacher(tRes.data, ownerRes.data)'), 'new package assignment must validate the real teacher account');
   has(guard, /dataOrigin === 'demo'/, 'admin guard must recognize demo-origin records');
 });
 
