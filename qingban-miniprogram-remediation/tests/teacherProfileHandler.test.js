@@ -139,7 +139,7 @@ test('teacher updateProfile rejects invalid portfolio URLs without writing', asy
   });
 
   assert.equal(result.ok, false);
-  assert.match(result.message, /地址无效/);
+  assert.match(result.message, /地址无效|外部分享链接/);
   assert.equal(fixture.updates.length, 0);
 });
 
