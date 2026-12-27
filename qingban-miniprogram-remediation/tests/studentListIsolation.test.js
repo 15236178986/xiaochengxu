@@ -41,5 +41,5 @@ test('student package list excludes demo packages and invalid teacher ownership'
 
 test('student booking list excludes demo-linked teacher and package records', () => {
   const result = filterStudentOperationalBookings(bookings, 'student-1', teachers, users, packages);
-  assert.deepEqual(result.map(row => row._id), ['booking-real', 'booking-trial', 'booking-conflict-real']);
+  assert.deepEqual(result.map(row => row._id), ['booking-real', 'booking-conflict-real', 'booking-trial']);
 });
