@@ -1,5 +1,11 @@
 name: Qingban Remediation CI
 on:
+  push:
+    branches:
+      - classroom-remediation-20261227
+    paths:
+      - qingban-miniprogram-remediation/**
+      - .github/workflows/ci-qingban.yml
   pull_request:
     branches:
       - main
@@ -9,7 +15,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: qingban-remediation-pr-${{ github.event.pull_request.number }}
+  group: qingban-remediation-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   validate:
@@ -18,7 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.head_ref || github.ref_name }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -73,7 +79,7 @@ jobs:
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git commit -m 'Apply verified 青伴课堂2.0 remediation'
-            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
+            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
           else
             echo "Source tree already materialized; validating existing branch files."
           fi
@@ -170,5 +176,5 @@ jobs:
           git add qingban-miniprogram-remediation/cloudfunctions/*/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m 'Lock dependencies for all CloudBase functions'
-            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
+            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
           fi
