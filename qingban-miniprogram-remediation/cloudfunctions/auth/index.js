@@ -1,4 +1,5 @@
 const cloud = require('wx-server-sdk');
+const { isDemoRecord, isRealAdminUser, isLoginAllowed } = require('./accessPolicy');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
@@ -19,6 +20,9 @@ exports.main = async (event) => {
       if (!user) {
         return { ok: true, bound: false, openid };
       }
+      if (!isLoginAllowed(user)) {
+        return { ok: false, bound: false, message: '示例账号不可登录真实业务，请使用真实账号或管理员预览功能。' };
+      }
       let teacherInfo = null;
       if (user.role === 'teacher' && user.teacherId) {
         const tRes = await db.collection('teachers').doc(user.teacherId).get().catch(() => ({ data: null }));
@@ -27,7 +31,7 @@ exports.main = async (event) => {
       return {
         ok: true,
         bound: true,
-        isRealAdmin: user.role === 'admin',
+        isRealAdmin: isRealAdminUser(user),
         user: {
           _id: user._id,
           role: user.role,
@@ -79,7 +83,7 @@ exports.main = async (event) => {
 
     if (action === 'resetBinding') {
       const caller = await getUserByOpenid(openid);
-      if (!caller || caller.role !== 'admin') {
+      if (!isRealAdminUser(caller)) {
         return { ok: false, message: '无权限：仅管理员可重置账号绑定' };
       }
       const { userId } = event;
