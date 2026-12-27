@@ -89,4 +89,11 @@ test('admin teacher gift grant UI reuses request id and locks the grant controls
   assert.match(js, /giftGrantRequestId/);
   assert.match(wxml, /disabled="{{giftGrantRequestId \|\| giftGranting}}"/);
   assert.match(wxml, /loading="{{giftGranting}}"/);
+  const start = js.indexOf('async onGrantTeacherGift');
+  const end = js.indexOf('async onViolation', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = js.slice(start, end);
+  assert.match(handler, /const refreshed = await this\.loadData\(\)/);
+  assert.match(handler, /if \(refreshed\)/);
+  assert.match(handler, /giftGrantRequestId: ''/);
 });
