@@ -56,7 +56,9 @@ Page({
         const refreshed = list.find((t) => t._id === this.data.selected._id) || null;
         this.setData({ selected: refreshed });
       }
+      return true;
     }
+    return false;
   },
   applyFilter() {
     const kw = String(this.data.searchText || '').trim().toLowerCase();
@@ -102,13 +104,18 @@ Page({
       gradeInput: (t.internal && t.internal.internalGrade) || 'A',
       scoreInput: String((t.internal && t.internal.internalScore) || 85),
       evalNoteInput: (t.internal && t.internal.trialEvalNote) || '',
-      giftQuotaInput: '1'
+      giftQuotaInput: '1',
+    giftGrantRequestId: '',
+    giftGranting: false
     });
   },
   onCloseDetails() { if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' }); this.setData({ detailModalVisible: false }); },
   noop() {},
   onInput(e) {
-    this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+    const field = e.currentTarget.dataset.field;
+    const patch = { [field]: e.detail.value };
+    if (field === 'giftQuotaInput') patch.giftGrantRequestId = '';
+    this.setData(patch);
   },
   async onAudit(e) {
     const status = e.currentTarget.dataset.status;
