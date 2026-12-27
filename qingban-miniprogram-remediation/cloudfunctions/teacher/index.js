@@ -187,6 +187,9 @@ exports.main = async (event) => {
       await db.runTransaction(async tx=>{
         const ref=tx.collection('packages').doc(packageId),res=await ref.get(),pkg=res.data;
         if(!pkg||pkg.teacherId!==teacher._id) throw Error('课时包不存在或无权操作');
+        if(isDemoRecord(pkg)) throw Error('示例课时包不可提交结单');
+        const studentRes = await tx.collection('users').doc(pkg.studentId).get();
+        if(!studentRes.data || isDemoRecord(studentRes.data)) throw Error('关联学员不存在或属于示例数据，不允许提交结单');
         if(pkg.status!=='active') throw Error('该课时包已提交结单或已完结');
         if(Number(pkg.remainingLessons||0)!==0||Number(pkg.pendingLessons||0)!==0) throw Error('仅当剩余未消课与待确认消课均为 0 时才可提交结单');
         await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,updatedAt:nowIso}});
@@ -213,6 +216,9 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const ref=tx.collection('bookings').doc(bookingId),res=await ref.get(),b=res.data;
         if(!b||b.teacherId!==teacher._id) throw Error('订单不存在或无权操作');
+        if(isDemoRecord(b)) throw Error('示例课程不可由教师工作台操作');
+        const studentRes = await tx.collection('users').doc(b.studentId).get();
+        if(!studentRes.data || isDemoRecord(studentRes.data)) throw Error('关联学员不存在或属于示例数据，不允许操作');
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
           await ref.update({data:{status:'confirmed',meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',updatedAt:nowIso}});
