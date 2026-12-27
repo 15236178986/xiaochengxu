@@ -132,3 +132,57 @@ test('teacher courtesy submission reuses a request id and disables repeat taps w
   assert.match(wxml, /loading="{{submittingLog}}"/);
   assert.match(wxml, /disabled="{{submittingLog}}"/);
 });
+
+
+test('voiding a teacher-gift receipt restores its quota exactly once', async () => {
+  const originalLoad = Module._load;
+  const state = {
+    users: [
+      { _id: 'student-1', role: 'student', isDemo: false, dataOrigin: 'real' },
+      { _id: 'teacher-user', role: 'teacher', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' }
+    ],
+    teachers: [{ _id: 'teacher-1', userId: 'teacher-user', teacherGiftQuota: 2, teacherGiftUsed: 1, teacherGiftHistory: [], isDemo: false, dataOrigin: 'real' }],
+    bookings: [{ _id: 'gift-booking', studentId: 'student-1', teacherId: 'teacher-1', type: 'teacher_gift', status: 'pending_review', operationHistory: [], isDemo: false, dataOrigin: 'real' }]
+  };
+  const collection = name => ({
+    doc(id) {
+      return {
+        async get() { return { data: state[name].find(row => row._id === id) || null }; },
+        async update({ data }) {
+          const row = state[name].find(item => item._id === id);
+          if (!row) throw new Error('missing ' + name + '/' + id);
+          Object.assign(row, data);
+        }
+      };
+    }
+  });
+  const db = { collection, async runTransaction(callback) { return callback({ collection }); } };
+  const cloud = { DYNAMIC_CURRENT_ENV: 'test', init() {}, database() { return db; } };
+  let lessonFlow;
+  Module._load = function(request, parent, isMain) {
+    if (request === 'wx-server-sdk') return cloud;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const file = require.resolve('../cloudfunctions/admin/lessonFlow');
+    delete require.cache[file];
+    lessonFlow = require(file);
+  } finally {
+    Module._load = originalLoad;
+  }
+
+  const first = await lessonFlow.voidLesson('gift-booking', '教师失误，使用赠课补偿', 'admin-openid', '2026-12-27T12:00:00.000Z', false);
+  assert.deepEqual(first, { formalCreditRestored: false });
+  assert.equal(state.teachers[0].teacherGiftQuota, 3);
+  assert.equal(state.teachers[0].teacherGiftUsed, 0);
+  assert.equal(state.teachers[0].teacherGiftHistory.length, 1);
+  assert.equal(state.bookings[0].status, 'voided');
+
+  await assert.rejects(
+    lessonFlow.voidLesson('gift-booking', '重复作废', 'admin-openid', '2026-12-27T12:01:00.000Z', false),
+    /仅未完成回执可作废/
+  );
+  assert.equal(state.teachers[0].teacherGiftQuota, 3);
+  assert.equal(state.teachers[0].teacherGiftUsed, 0);
+  assert.equal(state.teachers[0].teacherGiftHistory.length, 1);
+});
