@@ -34,6 +34,7 @@ test('timeline uses created, accepted, receipt, review release and parent confir
     createdAt: '2026-12-28T08:00:00.000Z',
     acceptedAt: '2026-12-28T08:05:00.000Z',
     submittedAt: '2026-12-28T10:00:00.000Z',
+    lessonLog: { knowledgePoints: '函数' },
     releasedAt: '2026-12-28T11:00:00.000Z',
     confirmedAt: '2026-12-28T12:00:00.000Z'
   }, Date.now());

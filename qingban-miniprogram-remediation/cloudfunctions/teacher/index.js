@@ -63,7 +63,7 @@ exports.main = async (event) => {
   const nowIso = new Date().toISOString();
 
   try {
-    const { teacher, isPreviewAdmin } = await requireTeacher(openid, event.previewTeacherId);
+    const { user, teacher, isPreviewAdmin } = await requireTeacher(openid, event.previewTeacherId);
 
     if (action === 'getDashboard') {
       const [rawPackages, rawBookings, students, cfgRes] = await Promise.all([
@@ -109,8 +109,8 @@ exports.main = async (event) => {
     }
 
     if (action === 'updateProfile') {
-      if (isPreviewAdmin) {
-        return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
+      if (isPreviewAdmin && event.previewProfileEdit !== true) {
+        return { ok: false, message: '管理员预览资料编辑必须通过专用授权入口' };
       }
       const {
         schoolTag, gradeYear, education, degree, teachingExperience, specialties, subjects, grades, mode, tagline, bio,
@@ -213,8 +213,15 @@ exports.main = async (event) => {
       if (videoDuration !== undefined && !rawVideos) updateData.videoDuration = cleanStr(videoDuration, 30);
       if (videoCoverUrl !== undefined && !rawVideos) updateData.videoCoverUrl = cleanUrl(videoCoverUrl);
 
+      if (isPreviewAdmin) {
+        const changedFields = Object.keys(updateData).filter(key => key !== 'updatedAt');
+        updateData.profileEditHistory = [
+          ...(Array.isArray(teacher.profileEditHistory) ? teacher.profileEditHistory : []).slice(-49),
+          { action: 'admin_preview_update_public_profile', by: user._id, role: 'admin', at: nowIso, fields: changedFields }
+        ];
+      }
       await db.collection('teachers').doc(teacher._id).update({ data: updateData });
-      return { ok: true, message: '名片与档案已更新' };
+      return { ok: true, message: isPreviewAdmin ? '教师公开资料已更新，管理员操作已记录' : '名片与档案已更新' };
     }
 
     if (action === 'listStudents') {

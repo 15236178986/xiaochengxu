@@ -4,7 +4,7 @@
     <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
   </view>
 
-  <view class="card" wx:if="{{isRealAdmin}}">
+  <view class="card" wx:if="{{isRealAdmin && !canEditProfile}}">
     <view class="section-title">教师档案（只读预览）</view>
     <view class="section-sub">院校背景：{{schoolTag || '未填写'}}</view>
     <view class="section-sub">最高学历：{{education || '未填写'}}</view>
@@ -25,15 +25,15 @@
     <view class="section-sub">授课视频：{{portfolioVideos.length}} 条</view>
     <view class="section-sub" wx:for="{{portfolioVideos}}" wx:key="id">{{item.title}} · {{item.duration || '未填写时长'}}</view>
   </view>
-  <view class="card" wx:if="{{!isRealAdmin}}">
-    <view class="section-title">名片式封面主题色</view>
+  <view class="card" wx:if="{{canEditProfile}}">
+    <view class="section-title">名片式封面主题色</view><view class="tip-box" wx:if="{{isRealAdmin}}">管理员预览编辑模式：保存将更新当前选中教师的公开展示资料，操作人和修改字段会留存记录；不会修改内部评级、赠课额度或审核状态。</view>
     <view class="row">
       <view wx:for="{{colors}}" wx:key="*this" data-color="{{item}}" bindtap="onPickColor"
         class="color-dot {{themeColor === item ? 'selected' : ''}}" style="background: {{item}};"></view>
     </view>
   </view>
 
-  <view class="card" wx:if="{{!isRealAdmin}}">
+  <view class="card" wx:if="{{canEditProfile}}">
     <view class="section-title">教学形象照片</view>
     <view class="section-sub">最多12张，可修改标题、设定主图和删除；保存后同步展示给学员。</view>
     <view class="portfolio-image-grid" wx:if="{{portfolioImages.length}}">
@@ -50,7 +50,7 @@
     <button class="btn btn-outline" style="width:100%;" loading="{{uploadingPortfolioImages}}" bindtap="onChoosePortfolioImages">添加形象图片</button>
   </view>
 
-  <view class="card" wx:if="{{!isRealAdmin}}">
+  <view class="card" wx:if="{{canEditProfile}}">
     <view class="section-title">多条授课视频</view>
     <view class="section-sub">授课视频使用腾讯会议或网盘外部分享链接，不上传视频文件；平台自动识别，支持从整段分享文案提取链接和提取码。</view>
     <view class="portfolio-video-item" wx:for="{{portfolioVideos}}" wx:key="id">
@@ -95,7 +95,7 @@
     </view>
   </view>
 
-  <view class="card" wx:if="{{!isRealAdmin}}">
+  <view class="card" wx:if="{{canEditProfile}}">
     <view class="section-title">基本教学信息</view>
     <text class="field-label">院校背景标签（脱敏展示）</text>
     <input class="input" data-field="schoolTag" value="{{schoolTag}}" bindinput="onInput" placeholder="如：华东重点师范 · 数学系" />
