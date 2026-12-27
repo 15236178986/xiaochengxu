@@ -398,15 +398,20 @@ exports.main = async (event) => {
           const ownerRes = teacher && teacher.userId ? await tx.collection('users').doc(teacher.userId).get() : { data: null };
           assertOperationalTeacher(teacher, ownerRes.data);
           if (teacher._id !== pkg.teacherId || studentRes.data._id !== pkg.studentId) throw Error('课时包归属不匹配，已停止续课');
-          await ref.update({data:{totalLessons:Number(pkg.totalLessons||0)+qty,remainingLessons:Number(pkg.remainingLessons||0)+qty,operationHistory:[...(pkg.operationHistory||[]),{action:'admin_renew',by:openid,at:nowIso,delta:qty}],updatedAt:nowIso}});
+          const totalBefore=Number(pkg.totalLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
+          const totalAfter=totalBefore+qty,remainingAfter=remainingBefore+qty;
+          await ref.update({data:{totalLessons:totalAfter,remainingLessons:remainingAfter,operationHistory:[...(pkg.operationHistory||[]),{action:'admin_renew',by:openid,at:nowIso,delta:qty,totalBefore,totalAfter,remainingBefore,remainingAfter}],updatedAt:nowIso}});
         });
         return {ok:true,message:`已续课 ${qty} 节`};
       }
-      const [sRes,tRes]=await Promise.all([db.collection('users').doc(studentId).get(),db.collection('teachers').doc(teacherId).get()]);
-      assertOperationalStudent(sRes.data);
-      const ownerRes = tRes.data && tRes.data.userId ? await db.collection('users').doc(tRes.data.userId).get() : { data: null };
-      assertOperationalTeacher(tRes.data, ownerRes.data);
-      await db.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty}],createdAt:nowIso,updatedAt:nowIso}});
+      await db.runTransaction(async tx => {
+        const sRes=await tx.collection('users').doc(studentId).get();
+        const tRes=await tx.collection('teachers').doc(teacherId).get();
+        assertOperationalStudent(sRes.data);
+        const ownerRes=tRes.data&&tRes.data.userId?await tx.collection('users').doc(tRes.data.userId).get():{data:null};
+        assertOperationalTeacher(tRes.data,ownerRes.data);
+        await tx.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0}],createdAt:nowIso,updatedAt:nowIso}});
+      });
       return {ok:true,message:`已分配新正课课时包（${qty} 节）`};
     }
 
