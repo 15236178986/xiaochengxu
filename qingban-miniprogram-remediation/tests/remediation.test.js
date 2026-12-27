@@ -69,3 +69,14 @@ test('admin quota and package mutations are guarded against demo-linked records'
   has(admin, /assertOperationalTeacher\(tRes\.data, ownerRes\.data\)/, 'new package assignment must validate the real teacher account');
   has(guard, /dataOrigin === 'demo'/, 'admin guard must recognize demo-origin records');
 });
+
+
+test('student confirmation displays backend errors such as an expired 48-hour deadline', () => {
+  const page = read('miniprogram/pages/student/bookings/index.js');
+  const start = page.indexOf('onConfirm(e){');
+  const end = page.indexOf('onCancel(e)', start);
+  assert.ok(start >= 0 && end > start, 'student confirmation handler must exist');
+  const handler = page.slice(start, end);
+  has(handler, /else\\s*wx\\.showToast\\(\\{title:r\\.message\\|\\|'确认失败',icon:'none'\\}\\)/,
+    'confirmation failures must be visible to the student');
+});
