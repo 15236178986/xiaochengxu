@@ -151,3 +151,19 @@
 - Artifact 有效期至 2027-01-10。
 
 该 Artifact 是审计候选交付包，不代表微信开发者工具编译、真实 CloudBase 联调、真机验收或生产部署已完成。
+
+## 第四轮：统一家长确认期限与 XLSX 前端下载链路验证
+
+- 新增 miniprogram/utils/parentDeadline.js，统一处理显式 parentDeadlineAt、旧记录 releasedAt + 48h、无 releasedAt 时 submittedAt + 48h，以及无效时间戳 fail-closed。
+- 学员端在显示确认按钮前检查期限；点击后弹窗返回时再次检查，防止用户停留在确认弹窗期间越过截止时间。
+- 学员页 WXML 仅在 canConfirm 为 true 时显示确认按钮；管理员和学员倒计时统一使用共享期限函数。
+- 新增 parentDeadlineConsistency.test.js，覆盖显式期限优先、放行时间基准、旧版回退、无效时间戳、精确截止边界和页面接线。
+- 新增 adminExportUI.test.js，使用模拟 Page/wx 环境实际调用管理员导出处理器，核对当前筛选参数传给 exportXlsx、返回云文件 ID 被下载、临时文件以 xlsx 类型交给 wx.openDocument 打开。
+
+最新 CI Run 52107678413（提交 baf51dc1efa3e713755c025f60d04a90f5a0371c）：
+- 152 项 Node 测试通过，0失败、0跳过。
+- JS语法检查通过；37 JSON、16 WXML检查通过。
+- 五个自包含云函数包构建成功；完整微信项目源码 ZIP 包装成功并验证包含 project.config.json。
+- Artifact ID：17975551245；SHA256：b036bf05ffec1824992da82a65224026bddd59a31692ca4908aa8b311680f296；有效期至2027-01-10。
+
+该轮增加了导出前端的模拟交互测试，但仍未在真实微信客户端验证下载权限、系统文档打开行为或手机端显示。
