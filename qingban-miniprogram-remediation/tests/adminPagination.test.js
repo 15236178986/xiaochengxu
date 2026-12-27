@@ -53,10 +53,25 @@ test('admin cloud function imports and uses the paginated reader for list and ex
 test('admin getDashboard executes with an injected database instead of failing on an undefined reader', async () => {
   const Module = require('node:module');
   const originalLoad = Module._load;
-  const adminUser = { _id: 'admin-1', _openid: 'admin-openid', role: 'admin', name: '测试管理员', isDemo: false, dataOrigin: 'real' };
+  const adminUser = { _id: 'admin-1', _openid: 'admin-openid', role: 'admin', name: '测试管理员', teacherId: 'admin-teacher', isDemo: false, dataOrigin: 'real' };
   const teacherUser = { _id: 'teacher-user-1', _openid: 'teacher-openid', role: 'teacher', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' };
+  const studentUser = { _id: 'student-1', _openid: 'student-openid', role: 'student', name: '学员甲', isDemo: false, dataOrigin: 'real' };
   const teacher = { _id: 'teacher-1', userId: 'teacher-user-1', name: '教师甲', auditStatus: 'approved', teacherGiftQuota: 7, teacherGiftHistory: [{ action: 'grant', delta: 7 }], isDemo: false, dataOrigin: 'real' };
-  const collections = { users: [adminUser, teacherUser], teachers: [teacher], teacher_internal: [], packages: [], bookings: [], invite_codes: [] };
+  const adminTeacher = { _id: 'admin-teacher', userId: 'admin-1', name: '管理员关联档案', auditStatus: 'approved', isDemo: false, dataOrigin: 'real' };
+  const collections = {
+    users: [adminUser, teacherUser, studentUser],
+    teachers: [adminTeacher, teacher],
+    teacher_internal: [],
+    packages: [
+      { _id: 'admin-package', studentId: 'student-1', teacherId: 'admin-teacher', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-package', studentId: 'student-1', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' }
+    ],
+    bookings: [
+      { _id: 'admin-booking', studentId: 'student-1', teacherId: 'admin-teacher', packageId: 'admin-package', type: 'formal', status: 'completed', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-booking', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'real-package', type: 'formal', status: 'completed', isDemo: false, dataOrigin: 'real' }
+    ],
+    invite_codes: []
+  };
   const db = {
     command: {},
     collection(name) {
@@ -109,8 +124,11 @@ test('admin getDashboard executes with an injected database instead of failing o
 
   assert.equal(result.ok, true, result.message || 'admin getDashboard should complete');
   assert.equal(result.adminInfo.name, '测试管理员');
-  assert.equal(result.metrics.totalBookings, 0);
-  assert.equal(result.teachers.length, 1);
+  assert.equal(result.metrics.totalBookings, 1, 'admin-linked bookings must be excluded from operational totals');
+  assert.equal(result.teachers.length, 1, 'admin-linked teacher profile must be excluded from the teacher list');
+  assert.equal(result.teachers[0]._id, 'teacher-1');
+  assert.equal(result.bookings.length, 1);
+  assert.equal(result.bookings[0]._id, 'real-booking');
   assert.equal(result.teachers[0].teacherGiftQuota, 7, 'admin teacher detail must display the quota stored on the teacher profile');
   assert.deepEqual(result.teachers[0].teacherGiftHistory, [{ action: 'grant', delta: 7 }]);
 });
