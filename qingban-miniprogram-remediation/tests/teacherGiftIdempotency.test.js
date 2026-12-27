@@ -120,3 +120,15 @@ test('teacher-gift request id cannot be reused for a different student', async (
   assert.equal(state.bookings.size, 1);
   assert.equal(state.teachers[0].teacherGiftQuota, 2);
 });
+
+test('teacher courtesy submission reuses a request id and disables repeat taps while saving', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const js = fs.readFileSync(path.join(root, 'miniprogram/pages/teacher/bookings/index.js'), 'utf8');
+  const wxml = fs.readFileSync(path.join(root, 'miniprogram/pages/teacher/bookings/index.wxml'), 'utf8');
+  assert.match(js, /requestId:this\.data\.courtesyRequestId/);
+  assert.match(js, /if\(this\.data\.submittingLog\)return/);
+  assert.match(wxml, /loading="{{submittingLog}}"/);
+  assert.match(wxml, /disabled="{{submittingLog}}"/);
+});
