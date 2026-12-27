@@ -38,10 +38,10 @@ jobs:
               if bad:
                   raise SystemExit(f'corrupt ZIP member: {bad}')
               for info in z.infolist():
-                  raw = info.filename.encode('cp437')
                   try:
+                      raw = info.filename.encode('cp437')
                       name = raw.decode('utf-8') if not (info.flag_bits & 0x800) else info.filename
-                  except UnicodeDecodeError:
+                  except (UnicodeEncodeError, UnicodeDecodeError):
                       name = info.filename
                   name = name.replace('\\\\', '/')
                   rel = pathlib.PurePosixPath(name)
