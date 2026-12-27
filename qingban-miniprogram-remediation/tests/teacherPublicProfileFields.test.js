@@ -56,3 +56,11 @@ test('student teacher detail renders the public education, degree, experience an
     assert.ok(wxml.includes('teacher.' + field), 'student detail should render teacher.' + field);
   }
 });
+
+test('admin teacher detail modal previews public education and portfolio data separately from internal assessment', () => {
+  const wxml = read('miniprogram/pages/admin/teachers/index.wxml');
+  for (const field of ['education', 'degree', 'teachingExperience', 'specialties', 'portfolioImages', 'portfolioVideos']) {
+    assert.ok(wxml.includes('selected.' + field), 'admin detail modal should show selected.' + field);
+  }
+  assert.ok(wxml.includes('内部评估'), 'internal assessment remains a separate admin-only section');
+});
