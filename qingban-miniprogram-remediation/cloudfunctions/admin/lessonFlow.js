@@ -1,9 +1,6 @@
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database();
 
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
-}
+const { isDemoRecord } = require('./operationalGuard');
 async function assertOperationalBooking(tx, booking) {
   if (!booking || isDemoRecord(booking)) throw Error('示例课程不可执行业务审核或消课操作');
   if (!booking.studentId) throw Error('课程缺少学员关联，已停止操作');
