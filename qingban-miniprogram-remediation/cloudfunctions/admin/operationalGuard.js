@@ -1,6 +1,21 @@
+const demoMark = require('./demoMark');
+
 function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
+  return demoMark.isDemoRecord(row);
+}
+
+
+function filterOperationalTeachers(teachers = [], users = []) {
+  const usersById = new Map((users || []).map(row => [row._id, row]));
+  const adminUsers = (users || []).filter(row => row && row.role === 'admin');
+  const adminIds = new Set(adminUsers.map(row => row._id));
+  const adminTeacherIds = new Set(adminUsers.map(row => row.teacherId).filter(Boolean));
+  return (Array.isArray(teachers) ? teachers : []).filter(teacher => {
+    if (!teacher || isDemoRecord(teacher) || teacher.isAdmin || !teacher.userId) return false;
+    if (adminIds.has(teacher.userId) || adminTeacherIds.has(teacher._id)) return false;
+    const owner = usersById.get(teacher.userId);
+    return Boolean(owner && !isDemoRecord(owner) && owner.role === 'teacher' && owner.teacherId === teacher._id);
+  });
 }
 
 function assertOperationalStudent(student) {
@@ -44,5 +59,6 @@ module.exports = {
   assertOperationalStudent,
   assertOperationalTeacher,
   assertOperationalPackage,
-  assertOperationalPackageOwnership
+  assertOperationalPackageOwnership,
+  filterOperationalTeachers
 };
