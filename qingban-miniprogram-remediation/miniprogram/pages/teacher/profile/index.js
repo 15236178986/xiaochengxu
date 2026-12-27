@@ -9,10 +9,10 @@ Page({
   if(!ensureRole('teacher'))return;
   const app=getApp();
   if(adminPreview&&!app.globalData.previewTeacherId){
-    wx.showModal({title:'未选择教师',content:'请先在教师管理中选择一位真实教师，再进入资料编辑预览。',showCancel:false,success:()=>wx.reLaunch({url:'/pages/admin/teachers/index'})});
+    wx.showModal({title:'未选择教师',content:'请先在教师管理中选择一位真实教师，再进入资料只读预览。',showCancel:false,success:()=>wx.reLaunch({url:'/pages/admin/teachers/index'})});
     return;
   }
-  this.setData({isRealAdmin:adminPreview,canEditProfile:true,profileLoadError:''});
+  this.setData({isRealAdmin:adminPreview,canEditProfile:!adminPreview,profileLoadError:''});
   this.loadProfile();
  },
  async loadProfile(){const r=await callCloud('teacher',{action:'getDashboard'});if(!r.ok||!r.teacher){this.setData({profileLoadError:r.message||'未能读取当前教师资料，请返回教师管理重新选择教师'});return;}const t=r.teacher;this.setData({profileLoadError:''});const images=Array.isArray(t.portfolioImages)&&t.portfolioImages.length?t.portfolioImages:(t.photoUrl?[{id:'legacy-photo',url:t.photoUrl,title:'形象照',sortOrder:0}]:[]);const videos=Array.isArray(t.portfolioVideos)&&t.portfolioVideos.length?t.portfolioVideos:(t.videoUrl?[{id:'legacy-video',title:t.videoTitle||'原试讲视频',description:'',url:t.videoUrl,code:t.videoCode||'',duration:t.videoDuration||'',coverUrl:t.videoCoverUrl||'',sortOrder:0}]:[]);const [displayImages,displayVideos]=await Promise.all([resolveCloudMedia(images,['url']),resolveCloudMedia(videos,['coverUrl'])]);this.setData({schoolTag:t.schoolTag||'',gradeYear:t.gradeYear||'',education:t.education||'',degree:t.degree||'',teachingExperience:t.teachingExperience||'',specialtiesText:(t.specialties||[]).join('，'),subjectsText:(t.subjects||[]).join('，'),gradesText:(t.grades||[]).join('，'),tagline:t.tagline||'',bio:t.bio||'',slotsText:(t.availableSlots||[]).join('，'),highlightsText:(t.highlights||[]).join('，'),themeColor:t.themeColor||'#0F766E',portfolioImages:displayImages,portfolioVideos:displayVideos,photoUrl:images[0]?.url||t.photoUrl||'',videoTitle:videos[0]?.title||'',videoUrl:videos[0]?.url||'',videoCode:videos[0]?.code||'',videoDuration:videos[0]?.duration||'',videoCoverUrl:videos[0]?.coverUrl||''});},
@@ -44,7 +44,7 @@ Page({
     const images=this.data.portfolioImages.length?this.data.portfolioImages:(this.data.photoUrl?[{id:'main-photo',url:this.data.photoUrl,title:'主形象照',sortOrder:0}]:[]);
     const videos=this.data.portfolioVideos||[];
     const firstImage=images[0]||{},firstVideo=videos[0]||{};
-    const r=await callCloud('teacher',{action:'updateProfile',previewProfileEdit:this.data.isRealAdmin===true,schoolTag:this.data.schoolTag,gradeYear:this.data.gradeYear,education:this.data.education,degree:this.data.degree,teachingExperience:this.data.teachingExperience,specialties:this.splitTags(this.data.specialtiesText),subjects:this.splitTags(this.data.subjectsText),grades:this.splitTags(this.data.gradesText),tagline:this.data.tagline,bio:this.data.bio,availableSlots:this.splitTags(this.data.slotsText),highlights:this.splitTags(this.data.highlightsText),themeColor:this.data.themeColor,portfolioImages:images,portfolioVideos:videos,photoUrl:firstImage.url||'',videoTitle:firstVideo.title||'',videoUrl:firstVideo.url||'',videoCode:firstVideo.code||'',videoDuration:firstVideo.duration||'',videoCoverUrl:firstVideo.coverUrl||''});
+    const r=await callCloud('teacher',{action:'updateProfile',schoolTag:this.data.schoolTag,gradeYear:this.data.gradeYear,education:this.data.education,degree:this.data.degree,teachingExperience:this.data.teachingExperience,specialties:this.splitTags(this.data.specialtiesText),subjects:this.splitTags(this.data.subjectsText),grades:this.splitTags(this.data.gradesText),tagline:this.data.tagline,bio:this.data.bio,availableSlots:this.splitTags(this.data.slotsText),highlights:this.splitTags(this.data.highlightsText),themeColor:this.data.themeColor,portfolioImages:images,portfolioVideos:videos,photoUrl:firstImage.url||'',videoTitle:firstVideo.title||'',videoUrl:firstVideo.url||'',videoCode:firstVideo.code||'',videoDuration:firstVideo.duration||'',videoCoverUrl:firstVideo.coverUrl||''});
     if(r.ok){await this.loadProfile();wx.showToast({title:'名片档案已保存并重新读取确认',icon:'success'});}
     else wx.showModal({title:'保存失败',content:r.message||'服务器未能保存资料，请稍后重试',showCancel:false});
   }catch(error){

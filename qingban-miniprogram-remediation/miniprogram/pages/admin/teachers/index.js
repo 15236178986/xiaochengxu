@@ -178,9 +178,9 @@ Page({
   goNav(e) {
     wx.reLaunch({ url: e.currentTarget.dataset.url });
   },
-  onEditPublicProfile() {
+  onPreviewPublicProfile() {
     const target = this.data.selected;
-    if (!target || !target._id) return wx.showToast({ title: '请先选择要编辑的教师', icon: 'none' });
+    if (!target || !target._id) return wx.showToast({ title: '请先选择要预览的教师', icon: 'none' });
     const app = getApp();
     app.globalData.previewTeacherId = target._id;
     app.globalData.previewRole = 'teacher';
