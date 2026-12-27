@@ -337,8 +337,8 @@ test('known demo tagging retains a seed invite code already used by a real admin
   assert.equal(result.tagged.invite_codes, 1);
   assert.equal(
     db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'),
-    true,
-    'the known seed administrator is explicitly marked as demo and separately protected from deletion'
+    false,
+    'administrator seed identities must remain protected from automatic tagging'
   );
   assert.equal(
     db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
