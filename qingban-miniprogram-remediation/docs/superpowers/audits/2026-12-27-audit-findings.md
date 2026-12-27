@@ -28,7 +28,16 @@
 - 管理端和学员端课程列表倒计时统一使用 `releasedAt || submittedAt`。
 - 增加跨四份流程的边界测试：教师提交后超过 48 小时但管理员刚放行未满 48 小时时，家长仍可确认，自动消课不得提前执行；放行满 48 小时后自动消课才允许执行。
 
-### 3. 管理员云函数缺少分页读取函数
+### 3. 教师端回执编辑入口与后端状态守卫不一致
+
+后端只允许 `confirmed` 和 `revision_required` 状态提交/修改回执，但教师端原页面仍对 `pending_review`、`pending_parent_confirm`、`pending_confirm` 显示“提交/修改回执”按钮。教师会进入编辑器并提交必然被后端拒绝的请求。
+
+**修复：**
+- WXML 仅对 `confirmed` / `revision_required` 显示编辑入口。
+- `onOpenLog` 和 `onSubmitLog` 双重检查状态，阻止过期页面状态或直接调用。
+- 新增 UI 状态与 JS handler 守卫测试。
+
+### 4. 管理员云函数缺少分页读取函数
 `cloudfunctions/admin/index.js` 在总览、课程列表、回执版本和 XLSX/CSV 导出等路径调用 `getAllRows()`，但文件既未定义该函数，也未导入它。该路径会在运行时触发 `ReferenceError`。原测试没有调用云函数入口，未能发现。
 
 **修复：**
@@ -66,10 +75,10 @@
 ## CI 与测试证据
 
 - 已修正 `.github/workflows/ci-qingban.yml`，使审计分支也能触发工作流；此前工作流仅监听旧整改分支。
-- 在提交 `f5b13d1b73380f6f77b45c2077fc19b3f05761de` 上，Actions Run `52107010722` 完成，结论 success。
-- 最新运行：145 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
-- 构建产物：Artifact `17974673011`（五个云函数包）。
-- 测试包含：视频 URL 解析、端内播放器与旧版单视频兼容；前后端 action 名称契约；教师公开资料更新 handler；学员教师详情 handler 的公开字段隔离；管理员分页读取与 getDashboard handler；24/48 小时边界、放行后家长窗口、重复提交回执状态守卫。
+- 在提交 `d9e19f94e25a5fcfc9930de1ed813174c080ad2d` 上，Actions Run `52107456783` 完成，结论 success。
+- 最新运行：147 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 和完整微信项目源码归档均构建并上传成功。
+- 构建产物：Artifact `17975372974`（包含五个云函数包和完整项目源码归档）。
+- 测试包含：视频 URL 解析、端内播放器与旧版单视频兼容；前后端 action 名称契约；教师公开资料更新 handler；学员教师详情 handler 的公开字段隔离；管理员分页读取与 getDashboard handler；24/48 小时边界、放行后家长窗口、重复提交回执状态守卫、教师回执编辑入口与后端状态一致性。
 
 ## 尚未验收
 
