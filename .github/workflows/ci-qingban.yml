@@ -6,6 +6,12 @@ on:
     paths:
       - patches/**
       - .github/workflows/ci-qingban.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - patches/**
+      - .github/workflows/ci-qingban.yml
 permissions:
   contents: write
 jobs:
