@@ -1,0 +1,5 @@
+const fs=require('node:fs');
+function patch(p,fn){let s=fs.readFileSync(p,'utf8');s=fn(s);fs.writeFileSync(p,s);}
+patch('cloudfunctions/auth/index.js',s=>s.replace("{data:{userId:'',name:finalName","{data:{userId:'',isDemo:false,dataOrigin:'real',name:finalName").replace("{data:{teacherId,internalGrade:","{data:{teacherId,isDemo:false,dataOrigin:'real',internalGrade:").replace("const newUser = {_openid:openid,role","const newUser = {_openid:openid,isDemo:false,dataOrigin:'real',role"));
+patch('cloudfunctions/admin/index.js',s=>s.replace("const doc = {","const doc = { isDemo: false, dataOrigin: 'real',").replace("db.collection('packages').add({data:{studentId","db.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId"));
+for(const p of ['cloudfunctions/teacher/index.js','cloudfunctions/student/index.js']) patch(p,s=>s.replace(/collection\(['"]bookings['"]\)\.add\(\{\s*data:\s*\{/g,m=>m+'isDemo:false,dataOrigin:\'real\',').replace(/collection\(['"]lesson_log_versions['"]\)\.add\(\{\s*data:\s*\{/g,m=>m+'isDemo:false,dataOrigin:\'real\','));

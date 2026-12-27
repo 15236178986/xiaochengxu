@@ -1,0 +1,40 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+  <view class="section-title">我的老师（正课课时包）</view>
+  <block wx:if="{{packages.length > 0}}">
+    <view class="card" wx:for="{{packages}}" wx:key="_id">
+      <view class="row-between">
+        <view class="section-title" style="margin-bottom: 0;">{{item.teacherName}} · {{item.subject}}</view>
+        <text class="tag {{item.status === 'closed' ? 'tag-muted' : (item.status === 'pending_close' ? 'tag-warn' : '')}}">{{statusMap[item.status] || item.status}}</text>
+      </view>
+      <view class="grid-3" style="margin-top: 16rpx;">
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.totalLessons}}</view>
+          <view class="stat-label">总课时</view>
+        </view>
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.usedLessons}}</view>
+          <view class="stat-label">已消课</view>
+        </view>
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.remainingLessons}}</view>
+          <view class="stat-label">剩余未消课</view>
+        </view>
+      </view>
+      <view class="row-between" style="margin-top: 14rpx;">
+        <text class="section-sub">待确认消课：{{item.pendingLessons}} 节 ｜ 爽约扣除：{{item.noShowLessons}} 节</text>
+        <button class="btn btn-outline btn-sm" wx:if="{{item.status === 'active'}}" data-id="{{item.teacherId}}" bindtap="goTeacher">去约正课</button>
+      </view>
+    </view>
+  </block>
+  <view class="card empty-box" wx:else>暂无正课课时包</view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view>
+    <view class="nav-item active" data-url="/pages/student/packages/index" bindtap="goNav">我的老师</view>
+    <view class="nav-item" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view>
+  </view>
+</view>

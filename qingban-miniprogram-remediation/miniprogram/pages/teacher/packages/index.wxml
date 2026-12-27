@@ -1,0 +1,43 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+  <view class="section-title">我的学员课时包</view>
+  <block wx:if="{{packages.length > 0}}">
+    <view class="card" wx:for="{{packages}}" wx:key="_id">
+      <view class="row-between">
+        <view style="font-weight: 700;">{{item.studentName}} · {{item.subject}}</view>
+        <text class="tag {{item.status === 'closed' ? 'tag-muted' : (item.status === 'pending_close' ? 'tag-warn' : '')}}">{{statusMap[item.status] || item.status}}</text>
+      </view>
+      <view class="grid-3" style="margin-top: 14rpx;">
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.totalLessons}}</view>
+          <view class="stat-label">总课时</view>
+        </view>
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.usedLessons}}</view>
+          <view class="stat-label">已消课</view>
+        </view>
+        <view class="grid-item stat-box">
+          <view class="stat-num">{{item.remainingLessons}}</view>
+          <view class="stat-label">剩余未消课</view>
+        </view>
+      </view>
+      <view class="row-between" style="margin-top: 14rpx;">
+        <text class="section-sub">待确认消课：{{item.pendingLessons}} ｜ 爽约扣除：{{item.noShowLessons}}</text>
+        <button class="btn btn-primary btn-sm"
+          wx:if="{{!isRealAdmin && item.status === 'active' && item.remainingLessons === 0 && item.pendingLessons === 0}}"
+          data-id="{{item._id}}" bindtap="onRequestClose">提交结单</button>
+      </view>
+    </view>
+  </block>
+  <view class="card empty-box" wx:else>暂无学员课时包</view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/teacher/dashboard/index" bindtap="goNav">工作台</view>
+    <view class="nav-item" data-url="/pages/teacher/profile/index" bindtap="goNav">名片档案</view>
+    <view class="nav-item active" data-url="/pages/teacher/packages/index" bindtap="goNav">学员课时包</view>
+    <view class="nav-item" data-url="/pages/teacher/bookings/index" bindtap="goNav">接课与回执</view>
+  </view>
+</view>

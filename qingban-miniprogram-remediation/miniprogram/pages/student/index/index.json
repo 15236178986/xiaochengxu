@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "老师广场",
+  "usingComponents": {
+    "cover-card": "/components/cover-card/index"
+  }
+}

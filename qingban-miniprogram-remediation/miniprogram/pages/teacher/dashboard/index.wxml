@@ -1,0 +1,64 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+  <view class="card card-mint" wx:if="{{teacher}}">
+    <view class="row-nowrap">
+      <view class="flex-1">
+        <view class="section-title" style="margin-bottom: 4rpx;">你好，{{teacher.name}}</view>
+        <view class="section-sub">{{teacher.schoolTag}} {{teacher.gradeYear}}</view>
+      </view>
+      <text class="tag {{teacher.auditStatus === 'approved' ? '' : 'tag-warn'}}">{{teacher.auditStatus === 'approved' ? '已审核通过' : '待教务审核'}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">核心授课统计</view>
+    <view class="grid-3">
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.pendingTeacher}}</view>
+        <view class="stat-label">待接课</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.pendingConfirm}}</view>
+        <view class="stat-label">待审核/家长确认</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.activePackages}}</view>
+        <view class="stat-label">在读课时包</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.trialCompleted}}</view>
+        <view class="stat-label">已完试课</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.conversionRate}}%</view>
+        <view class="stat-label">试课转化率</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{stats.teacherGiftQuota}}节</view>
+        <view class="stat-label">剩余老师赠课额度</view>
+      </view>
+    </view>
+    <view class="tip-box">
+      提示：老师赠课须绑定真实学员并在管理员发放的额度内使用；只统计课程数量，不扣正课课时、不计入试课转化率。
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{wecom}}">
+    <view class="section-title">已过审专属 · 教务对接企微通道</view>
+    <view class="section-sub" style="margin-bottom: 14rpx;">{{wecom.inviteText}}</view>
+    <image wx:if="{{wecom.qrUrl}}" src="{{wecom.qrUrl}}" mode="aspectFit" class="qr-img" show-menu-by-longpress="true" />
+    <view class="section-sub" wx:if="{{wecom.qrUrl}}" style="text-align: center; margin-top: 8rpx;">长按二维码可识别添加或保存到相册</view>
+    <view class="qr-placeholder" wx:else>企微二维码占位图（管理员后台配置后自动显示）</view>
+    <button class="btn btn-outline btn-sm" style="width: 100%; margin-top: 14rpx;" bindtap="onCopyWecom">复制对接暗号</button>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item active" data-url="/pages/teacher/dashboard/index" bindtap="goNav">工作台</view>
+    <view class="nav-item" data-url="/pages/teacher/profile/index" bindtap="goNav">名片档案</view>
+    <view class="nav-item" data-url="/pages/teacher/packages/index" bindtap="goNav">学员课时包</view>
+    <view class="nav-item" data-url="/pages/teacher/bookings/index" bindtap="goNav">接课与回执</view>
+  </view>
+</view>

@@ -1,0 +1,84 @@
+<view class="page-wrap">
+  <view class="role-switch-bar" wx:if="{{isRealAdmin}}">
+    <view class="role-switch-pill active" data-role="admin" bindtap="onSwitchRole">管理后台</view>
+    <view class="role-switch-pill" data-role="teacher" bindtap="onSwitchRole">老师端</view>
+    <view class="role-switch-pill" data-role="student" bindtap="onSwitchRole">学员端</view>
+  </view>
+  <view class="card admin-identity-card"><view class="section-title">管理员账号</view><view class="admin-identity-name">{{adminInfo.name}}</view><view class="section-sub">管理号：{{adminInfo.adminNo}}</view></view>
+  <view class="card demo-entry-card" data-url="/pages/admin/examples/index" bindtap="goNav"><view><view class="section-title">示例数据管理</view><view class="section-sub">教师 {{demoSummary.teachers||0}} · 学生 {{demoSummary.users||0}} · 课时包 {{demoSummary.packages||0}} · 课程 {{demoSummary.bookings||0}}</view></view><text class="demo-entry-arrow">管理示例数据 ›</text></view>
+  <view class="card card-mint">
+    <view class="section-title">今日待办快捷条</view>
+    <view class="grid-3">
+      <view class="grid-item stat-box" data-url="/pages/admin/teachers/index" bindtap="goNav">
+        <view class="stat-num">{{todos.pendingTeachers}}</view>
+        <view class="stat-label">待审老师</view>
+      </view>
+      <view class="grid-item stat-box" data-url="/pages/admin/bookings/index" bindtap="goNav">
+        <view class="stat-num">{{todos.pendingReview}} / {{todos.pendingParentConfirm}}</view>
+        <view class="stat-label">待审核回执 / 待家长确认</view>
+      </view>
+      <view class="grid-item stat-box" data-url="/pages/admin/packages/index" bindtap="goNav">
+        <view class="stat-num">{{todos.pendingClosePackages}}</view>
+        <view class="stat-label">待确认结单</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">联动筛选与课程记录导出</view>
+    <view class="grid-2" style="margin-top: 14rpx; margin-bottom: 16rpx;">
+      <picker class="grid-item" mode="selector" range="{{teacherNames}}" value="{{teacherIdx}}" bindchange="onTeacherPick">
+        <view class="input">老师：{{teacherNames[teacherIdx]}}</view>
+      </picker>
+      <picker class="grid-item" mode="selector" range="{{studentNames}}" value="{{studentIdx}}" bindchange="onStudentPick">
+        <view class="input">学员：{{studentNames[studentIdx]}}</view>
+      </picker>
+    </view>
+    <view class="grid-2" style="margin-top: 14rpx; margin-bottom: 16rpx;">
+      <picker class="grid-item" mode="date" value="{{startDate}}" data-field="startDate" bindchange="onDateChange">
+        <view class="input">起：{{startDate || '不限'}}</view>
+      </picker>
+      <picker class="grid-item" mode="date" value="{{endDate}}" data-field="endDate" bindchange="onDateChange">
+        <view class="input">止：{{endDate || '不限'}}</view>
+      </picker>
+    </view>
+    <view class="row" style="margin-bottom:12rpx;"><button class="btn btn-outline btn-sm" data-mode="day" bindtap="onDatePreset">今天</button><button class="btn btn-outline btn-sm" data-mode="week" bindtap="onDatePreset">本周</button><button class="btn btn-outline btn-sm" data-mode="month" bindtap="onDatePreset">本月</button></view>
+    <view class="grid-3" style="margin-bottom:12rpx;"><picker class="grid-item" mode="selector" range="{{subjectNames}}" value="{{subjectIdx}}" bindchange="onSubjectPick"><view class="input">科目：{{subjectNames[subjectIdx]}}</view></picker><picker class="grid-item" mode="selector" range="{{tagOptions}}" range-key="label" value="{{tagIdx}}" bindchange="onTagPick"><view class="input">标签：{{tagOptions[tagIdx].label}}</view></picker><picker class="grid-item" mode="selector" range="{{statusOptions}}" range-key="label" value="{{statusIdx}}" bindchange="onStatusPick"><view class="input">状态：{{statusOptions[statusIdx].label}}</view></picker></view><button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:12rpx;" bindtap="onResetFilters">重置筛选</button>
+    <view class="grid-3" style="margin-top: 6rpx; margin-bottom: 14rpx;">
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{metrics.totalBookings}}</view>
+        <view class="stat-label">总订单</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{metrics.completedFormal}}</view>
+        <view class="stat-label">完成正课</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{metrics.conversionRate}}%</view>
+        <view class="stat-label">试课转化率</view>
+      </view>
+    </view>
+    <view class="section-sub" style="margin-bottom: 12rpx;">
+      已完成试课 {{metrics.completedTrial}} ｜ 客情补偿 {{metrics.courtesyCount}} ｜ 赠课总数 {{metrics.giftCount}}（老师 {{metrics.teacherGiftCount}}、管理 {{metrics.managementGiftCount}}） ｜ 其他非正课 {{metrics.otherNonFormalCount}} ｜ 爽约 {{metrics.noShowCount}}
+    </view>
+    <view class="section-sub">已完成 {{metrics.completedCount}} ｜ 进行中 {{metrics.pendingCount}} ｜ 已作废 {{metrics.voidedCount}}（非正课 {{metrics.voidedNonFormalCount}}）</view>
+    <button class="btn btn-primary" style="width: 100%;" loading="{{exporting}}" disabled="{{exporting}}" bindtap="onExportXlsx">导出课程记录 Excel</button>
+  </view>
+
+  <view class="card">
+    <view class="section-title">已过审老师企微邀请配置</view>
+    <text class="field-label">邀请口令文案</text>
+    <textarea class="textarea" data-field="wecomInviteText" value="{{wecomInviteText}}" bindinput="onConfigInput" />
+    <text class="field-label">二维码图片地址或云存储编号</text>
+    <input class="input" data-field="wecomQrUrl" value="{{wecomQrUrl}}" bindinput="onConfigInput" placeholder="请粘贴二维码图片地址" />
+    <button class="btn btn-outline btn-sm" style="width: 100%;" bindtap="onSaveConfig">保存企微配置</button>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item active" data-url="/pages/admin/dashboard/index" bindtap="goNav">总览</view>
+    <view class="nav-item" data-url="/pages/admin/teachers/index" bindtap="goNav">老师</view>
+    <view class="nav-item" data-url="/pages/admin/packages/index" bindtap="goNav">课时包</view>
+    <view class="nav-item" data-url="/pages/admin/codes/index" bindtap="goNav">发号额度</view>
+    <view class="nav-item" data-url="/pages/admin/bookings/index" bindtap="goNav">订单</view>
+  </view>
+</view>

@@ -1,0 +1,112 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const demoData = require('../cloudfunctions/admin/demoData');
+
+function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
+  const removed = [];
+  const updated = [];
+  return {
+    removed,
+    updated,
+    collection(name) {
+      let filter = {};
+      return {
+        where(value) { filter = value || {}; return this; },
+        skip() { return this; },
+        limit() { return this; },
+        async get() {
+          if (failReads.includes(name)) throw new Error(`read failed: ${name}`);
+          const data = (rows[name] || []).filter(row => Object.entries(filter).every(([key, value]) => row[key] === value));
+          return { data };
+        },
+        doc(id) {
+          return {
+            async get() {
+              if (failReads.includes(`${name}:${id}`)) throw new Error(`read failed: ${name}:${id}`);
+              const row = (rows[name] || []).find(x => x._id === id);
+              return { data: row || null };
+            },
+            async update(payload) {
+              if (failUpdates.includes(`${name}:${id}`)) throw new Error(`update failed: ${name}:${id}`);
+              updated.push({ name, id, payload });
+            },
+            async remove() { removed.push({ name, id }); }
+          };
+        }
+      };
+    }
+  };
+}
+
+test('demo listing fails closed when any collection cannot be read', async () => {
+  const db = fakeDb({ failReads: ['teachers'] });
+  await assert.rejects(() => demoData.list(db), /read failed: teachers/);
+});
+
+test('demo cleanup performs no deletion when any collection scan fails', async () => {
+  const db = fakeDb({
+    rows: { users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }] },
+    failReads: ['bookings']
+  });
+  await assert.rejects(() => demoData.deleteAll(db, 'admin-openid'), /read failed: bookings/);
+  assert.deepEqual(db.removed, []);
+});
+
+test('known demo tagging reports failure instead of claiming success', async () => {
+  const db = fakeDb({
+    rows: { users: [{ _id: 'user_student_001', _openid: 'student-openid' }] },
+    failUpdates: ['users:user_student_001']
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('users/user_student_001')));
+});
+
+test('demo cleanup preview reports planned deletions without mutating data', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      teachers: [{ _id: 'demo-teacher', isDemo: true }],
+      packages: [{ _id: 'demo-package', studentId: 'demo-user', teacherId: 'demo-teacher', isDemo: true }],
+      bookings: [{ _id: 'demo-booking', studentId: 'demo-user', teacherId: 'demo-teacher', packageId: 'demo-package', isDemo: true }],
+      invite_codes: [{ _id: 'demo-code', isDemo: true }],
+      teacher_internal: [{ _id: 'demo-internal', teacherId: 'demo-teacher', isDemo: true }],
+      lesson_log_versions: [{ _id: 'demo-version', bookingId: 'demo-booking' }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.ok, true);
+  assert.equal(result.blocked, false);
+  assert.deepEqual(result.summary, {
+    users: 1, teachers: 1, packages: 1, bookings: 1,
+    invite_codes: 1, teacher_internal: 1, lesson_log_versions: 1
+  });
+  assert.deepEqual(db.removed, []);
+});
+
+test('demo cleanup preview blocks real records linked to demo identities', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      bookings: [{ _id: 'real-booking', studentId: 'demo-user', isDemo: false }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.ok, true);
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('真实课程')));
+  assert.deepEqual(db.removed, []);
+});
+
+test('demo cleanup refuses linked real records and leaves every collection untouched', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      bookings: [{ _id: 'real-booking', studentId: 'demo-user', isDemo: false }]
+    }
+  });
+  const result = await demoData.deleteAll(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.equal(result.blocked, true);
+  assert.deepEqual(db.removed, []);
+});

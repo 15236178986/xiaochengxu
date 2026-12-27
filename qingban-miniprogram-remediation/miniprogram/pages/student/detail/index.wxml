@@ -1,0 +1,118 @@
+<view class="page-wrap" wx:if="{{teacher}}">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+
+  <view class="card hero-card">
+    <view class="hero-top">
+      <view class="hero-portrait">
+        <image wx:if="{{teacher.photoUrl}}" class="hero-portrait-img" src="{{teacher.photoUrl}}" mode="aspectFill" />
+        <view wx:else class="hero-portrait-fallback" style="background: linear-gradient(155deg, {{teacher.themeColor || '#0F766E'}} 0%, #0D9488 100%);">
+          {{teacher.avatarInitial || '师'}}
+        </view>
+      </view>
+      <view class="hero-meta">
+        <view class="hero-name-row">
+          <text class="hero-name">{{teacher.name}}</text>
+          <text class="hero-year" wx:if="{{teacher.gradeYear}}">{{teacher.gradeYear}}</text>
+        </view>
+        <view class="school-badge" wx:if="{{teacher.schoolTag}}">{{teacher.schoolTag}}</view>
+        <view class="row" style="margin-top: 12rpx; gap: 8rpx;">
+          <text class="tag" wx:for="{{teacher.subjects}}" wx:key="*this">{{item}}</text>
+          <text class="tag tag-muted" wx:if="{{teacher.mode}}">{{teacher.mode}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="hero-bio">{{teacher.bio || teacher.tagline || '耐心拆解每道思路，稳步建立学科信心'}}</view>
+    <view class="row" style="margin-top: 14rpx; gap: 10rpx;" wx:if="{{teacher.highlights && teacher.highlights.length > 0}}">
+      <text class="highlight-pill" wx:for="{{teacher.highlights}}" wx:key="*this">{{item}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title" style="margin-bottom: 14rpx;">教学形象与授课视频</view>
+    <view class="portfolio-photo-grid" wx:if="{{teacher.portfolioImages && teacher.portfolioImages.length}}">
+      <image wx:for="{{teacher.portfolioImages}}" wx:key="id" class="portfolio-photo" src="{{item.url}}" mode="aspectFill" />
+    </view>
+    <view class="video-portfolio-list" wx:if="{{teacher.portfolioVideos && teacher.portfolioVideos.length}}">
+      <view class="video-portfolio-item" wx:for="{{teacher.portfolioVideos}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenVideoModal">
+        <image wx:if="{{item.coverUrl}}" class="video-portfolio-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+        <view wx:else class="video-portfolio-cover video-portfolio-cover-empty"><text>▶</text></view>
+        <view class="video-portfolio-meta">
+          <view class="video-portfolio-title">{{item.title || '授课视频'}}</view>
+          <view class="section-sub" wx:if="{{item.description}}">{{item.description}}</view>
+          <view class="video-portfolio-duration">{{item.duration || '点击查看视频链接'}}</view>
+        </view>
+      </view>
+    </view>
+    <view class="video-empty" wx:else>
+      <view class="video-empty-icon">▶</view>
+      <view class="video-empty-text">老师暂未上传试讲视频</view>
+      <view class="video-empty-sub">可直接预约试课体验课堂风格</view>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{teacher.availableSlots && teacher.availableSlots.length > 0}}">
+    <view class="section-title" style="margin-bottom: 12rpx;">可授课时间参考</view>
+    <view class="slot-grid">
+      <text wx:for="{{teacher.availableSlots}}" wx:key="*this" data-slot="{{item}}" bindtap="onPickSlot"
+        class="slot-chip {{selectedSlot === item ? 'active' : ''}}">{{item}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">预约试课与正课</view>
+    <view class="section-sub">试课权益：已使用 {{quota.trialUsedCount}} / {{quota.trialCap}} 次，剩余 {{quota.trialQuota}} 次。次数由邀请码初始化，后续由管理员增加。</view>
+    <view class="section-sub" wx:if="{{quota.trialQuota <= 0}}">当前没有剩余试课次数，请联系管理员增加。</view>
+    <view class="row" style="margin-bottom: 18rpx;">
+      <view class="type-pill {{bookingType === 'trial' ? 'active' : ''}}" data-type="trial" bindtap="onTypeChange" wx:if="{{quota.trialQuota > 0}}">试课预约（剩余{{quota.trialQuota}}次）</view>
+      <view class="type-pill" data-type="management_gift" bindtap="onTypeChange" wx:if="{{quota.managementGiftQuota > 0}}">管理赠课预约</view>
+      <view class="type-pill {{bookingType === 'formal' ? 'active' : ''}}" data-type="formal" bindtap="onTypeChange" wx:if="{{activePackages.length > 0}}">正课课时预约</view>
+    </view>
+
+    <view wx:if="{{bookingType === 'formal' && activePackages.length > 0}}" style="margin-bottom: 16rpx;">
+      <text class="field-label">选择正课课时包</text>
+      <view wx:for="{{activePackages}}" wx:key="_id" data-id="{{item._id}}" bindtap="onPackageChange"
+        class="pkg-pick {{selectedPackageId === item._id ? 'active' : ''}}">
+        {{item.subject}} · 剩余未消课 {{item.remainingLessons}} 节
+      </view>
+    </view>
+
+    <text class="field-label">预约科目</text>
+    <picker mode="selector" range="{{teacher.subjects}}" bindchange="onSubjectChange">
+      <view class="input">{{selectedSubject || '请选择科目'}}</view>
+    </picker>
+
+    <text class="field-label">期望上课时间（可参考上方时段）</text>
+    <input class="input" value="{{scheduledAt}}" bindinput="onTimeInput" placeholder="如 2026-12-29T11:00:00.000Z" />
+
+    <view class="tip-box" style="margin-top: 4rpx; margin-bottom: 20rpx;">
+      课前 2 小时及以上取消可退回 1 节正课课时；课前不足 2 小时取消将按爽约规则扣除 1 节正课课时，不自动增加试课次数。
+    </view>
+
+    <button class="btn btn-primary cta-btn" wx:if="{{!isRealAdmin}}" loading="{{submitting}}" bindtap="onSubmitBooking">
+      {{bookingType === 'formal' ? '预约正课' : (bookingType === 'management_gift' ? '预约管理赠课' : '预约试课')}}
+    </button>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showVideoModal}}" bindtap="onCloseVideoModal">
+    <view class="bottom-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-title">{{selectedVideo.title || '教学试讲视频'}}</view>
+      <view class="sheet-meta-row">
+        <text class="tag">{{videoPlatformHint}}</text>
+        <text class="tag tag-muted" wx:if="{{selectedVideo.duration}}">{{selectedVideo.duration}}</text>
+      </view>
+      <view class="code-box" wx:if="{{selectedVideo.code}}">
+        <text class="code-label">提取码</text>
+        <text class="code-value">{{selectedVideo.code}}</text>
+      </view>
+      <view class="sheet-hint">点击下方按钮复制观看地址，前往浏览器或对应应用打开即可观看。</view>
+      <button class="btn btn-primary sheet-primary" bindtap="onCopyVideoLink">
+        {{selectedVideo.code ? '复制链接与提取码' : '一键复制链接'}}
+      </button>
+      <button class="btn btn-outline sheet-cancel" bindtap="onCloseVideoModal">暂不观看</button>
+    </view>
+  </view>
+</view>

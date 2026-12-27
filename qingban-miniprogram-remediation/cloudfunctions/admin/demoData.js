@@ -1,0 +1,165 @@
+const NAMES = ['users', 'teachers', 'packages', 'bookings', 'invite_codes', 'teacher_internal', 'lesson_log_versions'];
+
+function isDemo(row) {
+  return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo'));
+}
+
+async function all(db, name) {
+  const rows = [];
+  let offset = 0;
+  while (true) {
+    const result = await db.collection(name).skip(offset).limit(100).get();
+    if (!result || !Array.isArray(result.data)) {
+      throw new Error(`读取示例数据失败：${name} 返回了无效结果`);
+    }
+    const batch = result.data;
+    rows.push(...batch);
+    if (batch.length < 100) break;
+    offset += batch.length;
+  }
+  return rows;
+}
+
+async function list(db) {
+  const result = {};
+  for (const name of NAMES) {
+    const rows = await all(db, name);
+    result[name] = rows.filter(isDemo).map(row => ({
+      _id: row._id,
+      name: row.name || row.studentName || row.teacherName || row.code || row.subject || row._id,
+      role: row.role || '',
+      status: row.status || ''
+    }));
+  }
+  return {
+    ok: true,
+    items: result,
+    summary: Object.fromEntries(Object.entries(result).map(([key, rows]) => [key, rows.length]))
+  };
+}
+
+async function inspectForDeletion(db, openid) {
+  const data = {};
+  for (const name of NAMES) data[name] = await all(db, name);
+  const demos = {};
+  for (const name of NAMES) demos[name] = data[name].filter(isDemo);
+
+  const ids = name => new Set(demos[name].map(row => row._id));
+  const userIds = ids('users');
+  const teacherIds = ids('teachers');
+  const packageIds = ids('packages');
+  const bookingIds = ids('bookings');
+  const userOpenids = new Set(demos.users.map(row => row._openid).filter(Boolean));
+  const blockers = [];
+
+  for (const item of data.packages) {
+    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId);
+    if (linked && !isDemo(item)) blockers.push(`真实课时包 ${item._id} 关联示例账号`);
+    if (isDemo(item) && ((item.studentId && !userIds.has(item.studentId)) || (item.teacherId && !teacherIds.has(item.teacherId)))) {
+      blockers.push(`示例课时包 ${item._id} 关联非示例账号`);
+    }
+  }
+  for (const item of data.bookings) {
+    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId) || packageIds.has(item.packageId);
+    if (linked && !isDemo(item)) blockers.push(`真实课程 ${item._id} 关联示例数据`);
+    if (isDemo(item) && ((item.studentId && !userIds.has(item.studentId)) || (item.teacherId && !teacherIds.has(item.teacherId)) || (item.packageId && !packageIds.has(item.packageId)))) {
+      blockers.push(`示例课程 ${item._id} 关联非示例数据`);
+    }
+  }
+  for (const item of data.invite_codes) {
+    if (userOpenids.has(item.usedByOpenid) && !isDemo(item)) blockers.push(`真实邀请码 ${item._id} 已被示例账号使用`);
+  }
+  for (const item of data.teacher_internal) {
+    if (teacherIds.has(item.teacherId) && !isDemo(item)) blockers.push(`教师内部档案 ${item._id} 未标记为示例`);
+  }
+
+  const versionRows = data.lesson_log_versions.filter(row => bookingIds.has(row.bookingId));
+  const internalRows = data.teacher_internal.filter(row => teacherIds.has(row.teacherId));
+  const planned = {
+    users: demos.users.filter(row => row._openid !== openid),
+    teachers: demos.teachers,
+    packages: demos.packages,
+    bookings: demos.bookings,
+    invite_codes: demos.invite_codes,
+    teacher_internal: internalRows,
+    lesson_log_versions: versionRows
+  };
+  const summary = Object.fromEntries(NAMES.map(name => [name, planned[name].length]));
+  return { data, demos, bookingIds, blockers: [...new Set(blockers)].slice(0, 30), planned, summary };
+}
+
+async function previewDelete(db, openid) {
+  const inspection = await inspectForDeletion(db, openid);
+  return {
+    ok: true,
+    blocked: inspection.blockers.length > 0,
+    blockers: inspection.blockers,
+    summary: inspection.summary,
+    message: inspection.blockers.length
+      ? '发现示例与非示例数据交叉关联，禁止清理。未修改任何数据。'
+      : '预检查通过；尚未删除任何数据。确认后将重新检查并执行清理。'
+  };
+}
+
+async function deleteAll(db, openid) {
+  const inspection = await inspectForDeletion(db, openid);
+  if (inspection.blockers.length) {
+    return {
+      ok: false,
+      blocked: true,
+      blockers: inspection.blockers,
+      message: '发现示例与非示例数据交叉关联，已停止删除；未修改任何数据。'
+    };
+  }
+
+  const remove = async (name, rows) => {
+    let count = 0;
+    for (const row of rows) {
+      await db.collection(name).doc(row._id).remove();
+      count++;
+    }
+    return count;
+  };
+  const deleted = {};
+  for (const name of ['lesson_log_versions', 'bookings', 'packages', 'teacher_internal', 'invite_codes', 'teachers', 'users']) {
+    deleted[name] = await remove(name, inspection.planned[name]);
+  }
+  return { ok: true, deleted, message: '已安全清理示例数据' };
+}
+
+const KNOWN_DEMO_IDS = {
+  users: ['user_admin_demo', 'user_student_001', 'user_student_002', 'user_teacher_001', 'user_teacher_002', 'user_teacher_003'],
+  teachers: ['teacher_001', 'teacher_002', 'teacher_003'],
+  packages: ['pkg_001', 'pkg_002'],
+  bookings: ['bkg_001', 'bkg_002', 'bkg_003'],
+  invite_codes: ['code_demo_001', 'code_demo_002', 'code_demo_003'],
+  teacher_internal: ['ti_teacher_001', 'ti_teacher_002', 'ti_teacher_003']
+};
+
+async function tagKnownDemoRecords(db, openid) {
+  const counts = {};
+  const errors = [];
+  for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
+    let count = 0;
+    for (const id of ids) {
+      try {
+        const result = await db.collection(name).where({ _id: id }).limit(1).get();
+        const record = result && Array.isArray(result.data) ? result.data[0] : null;
+        if (!record || record._openid === openid) continue;
+        await db.collection(name).doc(id).update({
+          data: { isDemo: true, dataOrigin: 'demo', demoTaggedAt: new Date().toISOString() }
+        });
+        count++;
+      } catch (error) {
+        errors.push(`${name}/${id}: ${error.message || '更新失败'}`);
+      }
+    }
+    counts[name] = count;
+  }
+  if (errors.length) {
+    return { ok: false, tagged: counts, errors, message: '部分示例记录未能标记，请检查失败清单；不得据此清理数据。' };
+  }
+  return { ok: true, tagged: counts, message: '已标记已知示例记录；当前管理员账号已跳过' };
+}
+
+module.exports = { isDemo, list, previewDelete, deleteAll, tagKnownDemoRecords };

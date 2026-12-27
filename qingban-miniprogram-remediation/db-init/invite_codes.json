@@ -1,0 +1,50 @@
+[
+  {
+    "_id": "code_demo_001",
+    "code": "STU-REVIEW-01",
+    "role": "student",
+    "status": "unused",
+    "presetName": "体验学员A",
+    "presetGrade": "初三",
+    "presetTrialQuota": 1,
+    "presetCompTrialQuota": 0,
+    "note": "提审演示学生一次性邀请码",
+    "usedByOpenid": "",
+    "usedAt": "",
+    "createdAt": "2026-12-24T08:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "code_demo_002",
+    "code": "TCH-REVIEW-01",
+    "role": "teacher",
+    "status": "unused",
+    "presetName": "体验老师B",
+    "presetGrade": "",
+    "presetTrialQuota": 0,
+    "presetCompTrialQuota": 0,
+    "note": "提审演示老师一次性邀请码",
+    "usedByOpenid": "",
+    "usedAt": "",
+    "createdAt": "2026-12-24T08:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "code_demo_003",
+    "code": "STU-2026-A1B2",
+    "role": "student",
+    "status": "used",
+    "presetName": "林小满",
+    "presetGrade": "初二",
+    "presetTrialQuota": 6,
+    "presetCompTrialQuota": 0,
+    "note": "已核销示例",
+    "usedByOpenid": "demo_openid_student_001",
+    "usedAt": "2026-12-21T10:00:00.000Z",
+    "createdAt": "2026-12-20T18:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  }
+]

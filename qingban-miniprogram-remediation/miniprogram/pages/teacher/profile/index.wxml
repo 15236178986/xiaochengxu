@@ -1,0 +1,122 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+
+  <view class="card" wx:if="{{isRealAdmin}}">
+    <view class="section-title">教师档案（只读预览）</view>
+    <view class="section-sub">院校背景：{{schoolTag || '未填写'}}</view>
+    <view class="section-sub">年级阶段：{{gradeYear || '未填写'}}</view>
+    <view class="section-sub">可授科目：{{subjectsText || '未填写'}}</view>
+    <view class="section-sub">覆盖年级：{{gradesText || '未填写'}}</view>
+    <view class="section-sub">教学亮点：{{tagline || '未填写'}}</view>
+    <view class="section-sub">教学风格：{{bio || '未填写'}}</view>
+    <view class="section-sub">可授课时间：{{slotsText || '未填写'}}</view>
+    <view class="section-sub">课堂特点：{{highlightsText || '未填写'}}</view>
+    <view class="section-sub">形象图片：{{portfolioImages.length}} 张</view>
+    <view class="portfolio-readonly-media" wx:if="{{portfolioImages.length}}">
+      <image wx:for="{{portfolioImages}}" wx:key="id" src="{{item.url}}" mode="aspectFill" />
+    </view>
+    <view class="section-sub">授课视频：{{portfolioVideos.length}} 条</view>
+    <view class="section-sub" wx:for="{{portfolioVideos}}" wx:key="id">{{item.title}} · {{item.duration || '未填写时长'}}</view>
+  </view>
+  <view class="card" wx:if="{{!isRealAdmin}}">
+    <view class="section-title">名片式封面主题色</view>
+    <view class="row">
+      <view wx:for="{{colors}}" wx:key="*this" data-color="{{item}}" bindtap="onPickColor"
+        class="color-dot {{themeColor === item ? 'selected' : ''}}" style="background: {{item}};"></view>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{!isRealAdmin}}">
+    <view class="section-title">教学形象照片</view>
+    <view class="section-sub">最多12张，可修改标题、设定主图和删除；保存后同步展示给学员。</view>
+    <view class="portfolio-image-grid" wx:if="{{portfolioImages.length}}">
+      <view class="portfolio-image-item" wx:for="{{portfolioImages}}" wx:key="id">
+        <image class="portfolio-image-preview" src="{{item.url}}" mode="aspectFill" />
+        <input class="input portfolio-title-input" data-id="{{item.id}}" data-field="title" value="{{item.title}}" bindinput="onImageFieldInput" placeholder="图片说明" />
+        <view class="portfolio-actions">
+          <button class="btn btn-outline btn-xs" data-id="{{item.id}}" bindtap="onSetPrimaryImage">设为主图</button>
+          <button class="btn btn-danger btn-xs" data-id="{{item.id}}" bindtap="onRemovePortfolioImage">删除</button>
+        </view>
+      </view>
+    </view>
+    <view class="portfolio-empty" wx:else>暂未上传形象照片</view>
+    <button class="btn btn-outline" style="width:100%;" loading="{{uploadingPortfolioImages}}" bindtap="onChoosePortfolioImages">添加形象图片</button>
+  </view>
+
+  <view class="card" wx:if="{{!isRealAdmin}}">
+    <view class="section-title">多条授课视频</view>
+    <view class="section-sub">支持上传视频或添加外部链接，每条视频可设置标题、说明、提取码、时长和封面。</view>
+    <view class="portfolio-video-item" wx:for="{{portfolioVideos}}" wx:key="id">
+      <view class="portfolio-video-heading">
+        <text class="portfolio-video-name">{{item.title || '授课视频'}}</text>
+        <view class="portfolio-actions">
+          <button class="btn btn-outline btn-xs" data-id="{{item.id}}" data-dir="up" bindtap="onMovePortfolioVideo">上移</button>
+          <button class="btn btn-outline btn-xs" data-id="{{item.id}}" data-dir="down" bindtap="onMovePortfolioVideo">下移</button>
+          <button class="btn btn-danger btn-xs" data-id="{{item.id}}" bindtap="onRemovePortfolioVideo">删除</button>
+        </view>
+      </view>
+      <text class="field-label">视频标题</text>
+      <input class="input" data-id="{{item.id}}" data-field="title" value="{{item.title}}" bindinput="onVideoFieldInput" />
+      <text class="field-label">视频说明</text>
+      <textarea class="textarea" data-id="{{item.id}}" data-field="description" value="{{item.description}}" bindinput="onVideoFieldInput" />
+      <text class="field-label">视频链接</text>
+      <input class="input" data-id="{{item.id}}" data-field="url" value="{{item.url}}" bindinput="onVideoFieldInput" />
+      <view class="grid-2">
+        <view class="grid-item"><text class="field-label">提取码</text><input class="input" data-id="{{item.id}}" data-field="code" value="{{item.code}}" bindinput="onVideoFieldInput" /></view>
+        <view class="grid-item"><text class="field-label">时长</text><input class="input" data-id="{{item.id}}" data-field="duration" value="{{item.duration}}" bindinput="onVideoFieldInput" /></view>
+      </view>
+      <text class="field-label">封面链接（选填）</text>
+      <input class="input" data-id="{{item.id}}" data-field="coverUrl" value="{{item.coverUrl}}" bindinput="onVideoFieldInput" />
+    </view>
+    <view class="portfolio-empty" wx:if="{{!portfolioVideos.length}}">暂未添加授课视频</view>
+    <view class="section-title" style="margin-top:20rpx;">添加新视频</view>
+    <text class="field-label">标题</text>
+    <input class="input" data-field="newVideoTitle" value="{{newVideoTitle}}" bindinput="onVideoInput" placeholder="如：初中数学函数专题" />
+    <text class="field-label">说明</text>
+    <textarea class="textarea" data-field="newVideoDescription" value="{{newVideoDescription}}" bindinput="onVideoInput" placeholder="简要介绍视频内容" />
+    <text class="field-label">外部视频链接（可选）</text>
+    <input class="input" data-field="newVideoUrl" value="{{newVideoUrl}}" bindinput="onVideoInput" placeholder="https://... 或 cloud://..." />
+    <view class="grid-2">
+      <view class="grid-item"><text class="field-label">提取码</text><input class="input" data-field="newVideoCode" value="{{newVideoCode}}" bindinput="onVideoInput" /></view>
+      <view class="grid-item"><text class="field-label">时长</text><input class="input" data-field="newVideoDuration" value="{{newVideoDuration}}" bindinput="onVideoInput" placeholder="如：15分钟" /></view>
+    </view>
+    <text class="field-label">封面地址（选填）</text>
+    <input class="input" data-field="newVideoCoverUrl" value="{{newVideoCoverUrl}}" bindinput="onVideoInput" />
+    <view class="portfolio-actions portfolio-add-actions">
+      <button class="btn btn-outline btn-sm" loading="{{uploadingPortfolioVideo}}" bindtap="onChoosePortfolioVideo">上传视频文件</button>
+      <button class="btn btn-outline btn-sm" loading="{{uploadingVideoCover}}" bindtap="onChooseVideoCover">上传封面</button>
+      <button class="btn btn-primary btn-sm" bindtap="onAddVideoLink">添加链接</button>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{!isRealAdmin}}">
+    <view class="section-title">基本教学信息</view>
+    <text class="field-label">院校背景标签（脱敏展示）</text>
+    <input class="input" data-field="schoolTag" value="{{schoolTag}}" bindinput="onInput" placeholder="如：华东重点师范 · 数学系" />
+    <text class="field-label">年级阶段</text>
+    <input class="input" data-field="gradeYear" value="{{gradeYear}}" bindinput="onInput" placeholder="如：大三 / 研一" />
+    <text class="field-label">可授科目（逗号分隔）</text>
+    <input class="input" data-field="subjectsText" value="{{subjectsText}}" bindinput="onInput" placeholder="如：数学，物理" />
+    <text class="field-label">覆盖年级（逗号分隔）</text>
+    <input class="input" data-field="gradesText" value="{{gradesText}}" bindinput="onInput" placeholder="如：初一，初二，初三" />
+    <text class="field-label">一句话亮点</text>
+    <input class="input" data-field="tagline" value="{{tagline}}" bindinput="onInput" />
+    <text class="field-label">教学风格简介</text>
+    <textarea class="textarea" data-field="bio" value="{{bio}}" bindinput="onInput" />
+    <text class="field-label">可授课时间段（逗号分隔）</text>
+    <input class="input" data-field="slotsText" value="{{slotsText}}" bindinput="onInput" />
+    <text class="field-label">课堂特点标签（逗号分隔）</text>
+    <input class="input" data-field="highlightsText" value="{{highlightsText}}" bindinput="onInput" />
+    <button class="btn btn-primary" style="width: 100%;" bindtap="onSave">保存并更新名片</button>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/teacher/dashboard/index" bindtap="goNav">工作台</view>
+    <view class="nav-item active" data-url="/pages/teacher/profile/index" bindtap="goNav">名片档案</view>
+    <view class="nav-item" data-url="/pages/teacher/packages/index" bindtap="goNav">学员课时包</view>
+    <view class="nav-item" data-url="/pages/teacher/bookings/index" bindtap="goNav">接课与回执</view>
+  </view>
+</view>

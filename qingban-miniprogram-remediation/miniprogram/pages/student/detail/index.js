@@ -1,0 +1,127 @@
+const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
+
+function inferPlatformHint(url) {
+  const s = String(url || '').toLowerCase();
+  if (s.includes('bilibili.com') || s.includes('b23.tv')) return '哔哩哔哩 · 外部观看';
+  if (s.includes('meeting.tencent.com')) return '腾讯会议回放 · 外部观看';
+  if (s.includes('pan.baidu.com')) return '百度网盘 · 外部观看';
+  if (s.includes('aliyundrive.com') || s.includes('alipan.com')) return '阿里云盘 · 外部观看';
+  if (s.includes('pan.quark.cn')) return '夸克网盘 · 外部观看';
+  return '外部观看';
+}
+
+Page({
+  data: {
+    isRealAdmin: false,
+    teacherId: '',
+    teacher: null,
+    activePackages: [],
+    quota: { trialUsedCount: 0, trialQuota: 0, managementGiftQuota: 0, trialCap: 6 },
+    selectedSubject: '',
+    selectedSlot: '',
+    scheduledAt: '2026-12-29T11:00:00.000Z',
+    bookingType: 'trial',
+    selectedPackageId: '',
+    submitting: false,
+    showVideoModal: false,
+    selectedVideo: null,
+    videoPlatformHint: '外部观看'
+  },
+  onLoad(options) {
+    if (!ensureRole('student')) return;
+    this.setData({ isRealAdmin: isRealAdmin(), teacherId: options.teacherId || '' });
+    this.loadDetail();
+  },
+  async loadDetail() {
+    const res = await callCloud('student', { action: 'getTeacherDetail', teacherId: this.data.teacherId });
+    if (res.ok && res.teacher) {
+      const firstSub = (res.teacher.subjects && res.teacher.subjects[0]) || '数学';
+      const firstSlot = (res.teacher.availableSlots && res.teacher.availableSlots[0]) || '';
+      const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
+      this.setData({
+        teacher: res.teacher,
+        activePackages: res.activePackages || [],
+        quota: res.quota || this.data.quota,
+        selectedSubject: firstSub,
+        selectedSlot: firstSlot,
+        selectedPackageId: firstPkg,
+        bookingType: firstPkg ? 'formal' : 'trial',
+        videoPlatformHint: inferPlatformHint((res.teacher.portfolioVideos || [])[0]?.url || res.teacher.videoUrl),
+        selectedVideo: (res.teacher.portfolioVideos || [])[0] || null
+      });
+    }
+  },
+  onOpenVideoModal(e) {
+    const videos = (this.data.teacher && this.data.teacher.portfolioVideos) || [];
+    const videoId = e && e.currentTarget && e.currentTarget.dataset.id;
+    const video = videos.find(item => item.id === videoId) || videos[0] || null;
+    if (!video || !video.url) return;
+    this.setData({
+      showVideoModal: true,
+      selectedVideo: video,
+      videoPlatformHint: inferPlatformHint(video.url)
+    });
+  },
+  onCloseVideoModal() {
+    this.setData({ showVideoModal: false });
+  },
+  noop() {},
+  onCopyVideoLink() {
+    const video = this.data.selectedVideo;
+    if (!video || !video.url) return;
+    const text = video.code ? `${video.url} 提取码：${video.code}` : video.url;
+    wx.setClipboardData({
+      data: text,
+      success: () => {
+        wx.showToast({
+          title: video.code ? '已复制链接与提取码' : '已复制视频链接',
+          icon: 'success'
+        });
+        this.setData({ showVideoModal: false });
+      }
+    });
+  },
+  onPickSlot(e) {
+    const slot = e.currentTarget.dataset.slot;
+    this.setData({ selectedSlot: slot });
+  },
+  onSubjectChange(e) {
+    const idx = Number(e.detail.value);
+    this.setData({ selectedSubject: this.data.teacher.subjects[idx] });
+  },
+  onTimeInput(e) {
+    this.setData({ scheduledAt: e.detail.value });
+  },
+  onTypeChange(e) {
+    this.setData({ bookingType: e.currentTarget.dataset.type });
+  },
+  onPackageChange(e) {
+    this.setData({ selectedPackageId: e.currentTarget.dataset.id });
+  },
+  async onSubmitBooking() {
+    const { teacherId, selectedSubject, bookingType, scheduledAt, selectedPackageId } = this.data;
+    if (bookingType === 'formal' && !selectedPackageId) {
+      wx.showToast({ title: '请先选择正课课时包', icon: 'none' });
+      return;
+    }
+    this.setData({ submitting: true });
+    const res = await callCloud('student', {
+      action: 'createBooking',
+      teacherId,
+      subject: selectedSubject,
+      type: bookingType,
+      scheduledAt,
+      packageId: bookingType === 'formal' ? selectedPackageId : ''
+    });
+    this.setData({ submitting: false });
+    if (res.ok) {
+      wx.showToast({ title: '预约已提交', icon: 'success' });
+      setTimeout(() => {
+        wx.reLaunch({ url: '/pages/student/bookings/index' });
+      }, 500);
+    }
+  },
+  onBackToAdmin() {
+    getApp().switchViewRole('admin');
+  }
+});

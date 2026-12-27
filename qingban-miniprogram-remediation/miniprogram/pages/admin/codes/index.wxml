@@ -1,0 +1,51 @@
+<view class="page-wrap">
+  <view class="role-switch-bar" wx:if="{{isRealAdmin}}">
+    <view class="role-switch-pill active" data-role="admin" bindtap="onSwitchRole">管理后台</view>
+    <view class="role-switch-pill" data-role="teacher" bindtap="onSwitchRole">老师端</view>
+    <view class="role-switch-pill" data-role="student" bindtap="onSwitchRole">学员端</view>
+  </view>
+  <view class="card card-mint"><view class="section-title">邀请码与试课额度管理</view><view class="section-sub">本系统只记录和统计课程数量，不处理收费、赠课金额、教师课酬或其他费用结算。</view></view>
+
+  <view class="card">
+    <view class="section-title">生成一次性邀请码</view>
+    <view class="row" style="margin-bottom: 14rpx;">
+      <text class="tag {{role === 'student' ? 'tag-on' : 'tag-muted'}}" data-role="student" bindtap="onPickRole">学员码</text>
+      <text class="tag {{role === 'teacher' ? 'tag-on' : 'tag-muted'}}" data-role="teacher" bindtap="onPickRole">老师码</text>
+    </view>
+    <input class="input" data-field="presetName" value="{{presetName}}" bindinput="onInput" placeholder="备注姓名（选填）" />
+    <input class="input" type="number" wx:if="{{role === 'student'}}" data-field="presetTrialQuota" value="{{presetTrialQuota}}" bindinput="onInput" placeholder="邀请码初始试课次数（默认1，最多6次）" />
+    <button class="btn btn-primary" style="width: 100%;" bindtap="onGenerate">生成并复制邀请码</button>
+  </view>
+
+  <view class="card">
+    <view class="section-title">学员额度与绑定重置</view>
+    <input class="input" type="number" data-field="trialAddCount" value="{{trialAddCount}}" bindinput="onInput" placeholder="每位学员增加试课次数（1至6）" />
+    <view wx:for="{{students}}" wx:key="_id" style="padding: 14rpx 0; border-bottom: 1rpx solid #E2E8F0;">
+      <view class="row-between">
+        <text style="font-weight: 700;">{{item.name}}（{{item.grade}}）</text>
+        <text class="section-sub">试课已用 {{item.trialUsedCount}} 次 ｜ 剩余 {{item.trialQuota}} 次 ｜ 管理赠课 {{item.managementGiftQuota || 0}} 节</text>
+      </view>
+      <view class="btn-row">
+        <button class="btn btn-outline btn-sm" data-id="{{item._id}}" bindtap="onAddTrial">增加试课次数</button>
+        <button class="btn btn-outline btn-sm" data-id="{{item._id}}" bindtap="onAddManagementGift">管理赠课 +1</button>
+        <button class="btn btn-danger btn-sm" data-id="{{item._id}}" bindtap="onResetBind">重置绑定</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">近期邀请码</view>
+    <view wx:for="{{codes}}" wx:key="_id" class="row-between" style="padding: 10rpx 0;">
+      <text style="font-weight: 600;">{{item.code}}（{{roleMap[item.role] || item.role}}）</text>
+      <text class="tag {{item.status === 'unused' ? '' : 'tag-muted'}}">{{codeStatusMap[item.status] || item.status}}</text>
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/admin/dashboard/index" bindtap="goNav">总览</view>
+    <view class="nav-item" data-url="/pages/admin/teachers/index" bindtap="goNav">老师</view>
+    <view class="nav-item" data-url="/pages/admin/packages/index" bindtap="goNav">课时包</view>
+    <view class="nav-item active" data-url="/pages/admin/codes/index" bindtap="goNav">发号额度</view>
+    <view class="nav-item" data-url="/pages/admin/bookings/index" bindtap="goNav">订单</view>
+  </view>
+</view>

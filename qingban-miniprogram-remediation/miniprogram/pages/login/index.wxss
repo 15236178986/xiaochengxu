@@ -1,0 +1,4 @@
+.login-hero { background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%); color: #FFFFFF; border-radius: 28rpx; padding: 48rpx 34rpx; margin-bottom: 24rpx; box-shadow: 0 12rpx 28rpx rgba(15, 118, 110, 0.22); }
+.hero-badge { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; line-height: 1.2; font-size: 24rpx; font-weight: 700; padding: 8rpx 20rpx; border-radius: 999rpx; background: rgba(255, 255, 255, 0.22); margin-bottom: 18rpx; }
+.hero-title { font-size: 42rpx; font-weight: 800; letter-spacing: 0.5rpx; line-height: 1.25; }
+.hero-sub { font-size: 26rpx; opacity: 0.92; margin-top: 12rpx; line-height: 1.55; }

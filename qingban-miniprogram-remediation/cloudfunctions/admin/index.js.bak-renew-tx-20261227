@@ -1,0 +1,441 @@
+const cloud = require('wx-server-sdk');
+const lessonFlow = require("./lessonFlow");
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+const _ = db.command;
+
+
+async function requireAdmin(openid) {
+  const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
+  const user = res.data && res.data[0];
+  if (!user || user.role !== 'admin') {
+    throw new Error('无权限：仅管理员可执行此操作');
+  }
+  return user;
+}
+
+function makeCode(prefix) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return `${prefix}-2026-${s}`;
+}
+
+function withinRange(isoStr, startDate, endDate) {
+  if (!isoStr) return false;
+  const ts = new Date(isoStr).getTime();
+  if (startDate) {
+    const st = new Date(`${startDate}T00:00:00.000Z`).getTime();
+    if (ts < st) return false;
+  }
+  if (endDate) {
+    const et = new Date(`${endDate}T23:59:59.999Z`).getTime();
+    if (ts > et) return false;
+  }
+  return true;
+}
+
+async function getAllRows(collectionName, where = {}) {
+  const rows = [];
+  let offset = 0;
+  const pageSize = 100;
+  while (true) {
+    let query = db.collection(collectionName);
+    if (where && Object.keys(where).length) query = query.where(where);
+    const res = await query.skip(offset).limit(pageSize).get();
+    const batch = res.data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += batch.length;
+  }
+  return { data: rows };
+}
+exports.main = async (event) => {
+  const { action } = event || {};
+  const openid = cloud.getWXContext().OPENID;
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  try {
+    await requireAdmin(openid);
+
+    if (action === 'getDashboard') {
+      const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
+      const [uRes, tRes, tiRes, pRes, bRes, cRes, cfgRes] = await Promise.all([
+        getAllRows('users'),
+        getAllRows('teachers'),
+        getAllRows('teacher_internal'),
+        getAllRows('packages'),
+        getAllRows('bookings'),
+        getAllRows('invite_codes'),
+        db.collection('app_config').doc('global_config').get().catch(() => ({ data: {} }))
+      ]);
+
+      const students = (uRes.data || []).filter((u) => u.role === 'student');
+      const teachers = tRes.data || [];
+      const internals = tiRes.data || [];
+      const allPackages = pRes.data || [];
+      const allBookings = bRes.data || [];
+
+      let bookings = allBookings;
+      let packages = allPackages;
+      if (teacherId) {
+        bookings = bookings.filter((b) => b.teacherId === teacherId);
+        packages = packages.filter((p) => p.teacherId === teacherId);
+      }
+      if (studentId) {
+        bookings = bookings.filter((b) => b.studentId === studentId);
+        packages = packages.filter((p) => p.studentId === studentId);
+      }
+      if (startDate || endDate) {
+        bookings = bookings.filter((b) => withinRange(b.scheduledAt || b.createdAt, startDate, endDate));
+      }
+      if (subject) bookings = bookings.filter(b => b.subject === subject);
+      if (lessonTag) bookings = bookings.filter(b => (b.lessonTag || b.type) === lessonTag);
+      if (status) bookings = bookings.filter(b => b.status === status);
+
+      const pendingTeachers = teachers.filter((t) => t.auditStatus === 'pending').length;
+      const pendingReview = allBookings.filter(b => b.status === 'pending_review').length;
+      const pendingParentConfirm = allBookings.filter(b => b.status === 'pending_parent_confirm' || b.status === 'pending_confirm').length;
+      const pendingConfirmOver24 = allBookings.filter((b) => {
+        if (b.status !== 'pending_confirm' || !b.submittedAt) return false;
+        return (now.getTime() - new Date(b.submittedAt).getTime()) > 24 * 3600 * 1000;
+      }).length;
+      const pendingClosePackages = allPackages.filter((p) => p.status === 'pending_close').length;
+
+      // Conversion excludes courtesy lessons
+      const trialCompleted = bookings.filter((b) => (b.type === 'trial' || b.type === 'comp_trial') && b.status === 'completed').length;
+      const convertedStudents = new Set(packages.map((p) => p.studentId)).size;
+
+      return {
+        ok: true,
+        todos: {
+          pendingTeachers,
+          pendingReview,
+          pendingParentConfirm,
+          pendingConfirmOver24,
+          pendingClosePackages
+        },
+        metrics: {
+          totalBookings: bookings.length,
+          completedCount: bookings.filter(b => b.status === 'completed').length,
+          pendingCount: bookings.filter(b => ['pending_teacher','confirmed','pending_review','revision_required','pending_parent_confirm','pending_confirm'].includes(b.status)).length,
+          voidedCount: bookings.filter(b => b.status === 'voided').length,
+          voidedFormalCount: bookings.filter(b => b.status === 'voided' && b.type === 'formal').length,
+          voidedNonFormalCount: bookings.filter(b => b.status === 'voided' && b.type !== 'formal').length,
+          completedFormal: bookings.filter((b) => b.type === 'formal' && b.status === 'completed').length,
+          completedTrial: trialCompleted,
+          teacherGiftCount: bookings.filter((b) => (b.lessonTag || b.type) === 'teacher_gift').length,
+          managementGiftCount: bookings.filter((b) => (b.lessonTag || b.type) === 'management_gift').length,
+          trialCount: bookings.filter((b) => ['trial','comp_trial'].includes(b.lessonTag || b.type)).length,
+          courtesyCount: bookings.filter((b) => ((b.lessonTag || b.type) === 'courtesy')).length,
+          giftCount: bookings.filter((b) => (b.lessonTag || b.type) === 'gift').length,
+          otherNonFormalCount: bookings.filter((b) => (b.lessonTag || b.type) === 'other_nonformal').length,
+          noShowCount: bookings.filter((b) => b.status === 'no_show').length,
+          activePackages: packages.filter((p) => p.status === 'active').length,
+          conversionRate: trialCompleted > 0 ? Math.min(100, Math.round((convertedStudents / trialCompleted) * 100)) : 0
+        },
+        subjects: [...new Set(allBookings.map(b => b.subject).filter(Boolean))].sort(),
+        teachers: teachers.filter((t) => !t.isDemo && !t.isExample && !t.isTest && !t.isAdmin && Boolean(t.userId)).map((t) => ({
+          ...t,
+          internal: internals.find((i) => i.teacherId === t._id) || null
+        })),
+        students: students.map((s) => ({
+          _id: s._id,
+          name: s.name,
+          grade: s.grade || '',
+          trialUsedCount: Number(s.trialUsedCount || 0),
+          trialQuota: Number(s.trialQuota || 0), managementGiftQuota: Number(s.managementGiftQuota || 0),
+          status: s.status || 'active'
+        })),
+        codes: cRes.data || [],
+        packages: allPackages,
+        bookings: bookings.slice(0, 100),
+        config: {
+          ...(cfgRes.data || {}),
+        }
+      };
+    }
+
+    if (action === 'auditTeacher') {
+      const { teacherId, auditStatus, internalGrade, internalScore, trialEvalNote } = event;
+      await db.collection('teachers').doc(teacherId).update({
+        data: { auditStatus, updatedAt: nowIso }
+      });
+      const tiRes = await db.collection('teacher_internal').where({ teacherId }).limit(1).get();
+      if (tiRes.data && tiRes.data[0]) {
+        await db.collection('teacher_internal').doc(tiRes.data[0]._id).update({
+          data: {
+            internalGrade: internalGrade ?? tiRes.data[0].internalGrade,
+            internalScore: Number(internalScore ?? tiRes.data[0].internalScore ?? 0),
+            trialEvalNote: trialEvalNote ?? tiRes.data[0].trialEvalNote,
+            updatedAt: nowIso
+          }
+        });
+      }
+      return { ok: true, message: `已完成审核操作：${auditStatus}` };
+    }
+
+    if (action === 'recordViolation') {
+      const { teacherId, violationType, memo } = event;
+      const tiRes = await db.collection('teacher_internal').where({ teacherId }).limit(1).get();
+      const ti = tiRes.data && tiRes.data[0];
+      const existingVios = (ti && ti.violations) || [];
+      let penalty = '';
+      let patchTeacher = { updatedAt: nowIso };
+      let internalMemo = (ti && ti.internalMemo) || (ti && ti.settlementMemo) || '';  
+
+      if (violationType === 'trial_no_show') {
+        const trialCount = existingVios.filter((v) => v.type === 'trial_no_show').length;
+        if (trialCount === 0) {
+          penalty = '首次试课放鸽子：警告降级并暂停派单7–14天';
+          patchTeacher.dispatchPaused = true;
+        } else {
+          penalty = '二次试课放鸽子：下架拉黑';
+          patchTeacher.isBlacklisted = true;
+          patchTeacher.dispatchPaused = true;
+        }
+      } else if (violationType === 'formal_no_show') {
+        penalty = '正课放鸽子致使退课：直接下架拉黑并生成内部异常处理备忘';
+        patchTeacher.isBlacklisted = true;
+        patchTeacher.dispatchPaused = true;
+        internalMemo = `[${nowIso.slice(0, 10)}] 正课放鸽子触发下架拉黑，需核查课程与订单记录。${memo || ''}`;
+      }
+
+      const newVio = {
+        id: `vio_${Date.now()}`,
+        type: violationType,
+        date: nowIso.slice(0, 10),
+        penalty,
+        memo: memo || ''
+      };
+
+      await db.collection('teachers').doc(teacherId).update({ data: patchTeacher });
+      if (ti) {
+        await db.collection('teacher_internal').doc(ti._id).update({
+          data: {
+            violations: [...existingVios, newVio],
+            internalMemo,
+            updatedAt: nowIso
+          }
+        });
+      }
+      return { ok: true, message: penalty };
+    }
+
+    if (action === 'generateInviteCode') {
+      const { role, presetName, presetGrade, presetTrialQuota, note } = event; const initialTrialQuota = role === 'student' ? Number(presetTrialQuota ?? 1) : 0; if (role === 'student' && (!Number.isInteger(initialTrialQuota) || initialTrialQuota < 1 || initialTrialQuota > 6)) return { ok:false, message:'学员邀请码初始试课次数须为1至6次' };
+      const prefix = role === 'teacher' ? 'TCH' : 'STU';
+      const code = makeCode(prefix);
+      const doc = {
+        code,
+        role: role === 'teacher' ? 'teacher' : 'student',
+        status: 'unused',
+        presetName: presetName || '',
+        presetGrade: presetGrade || '',
+        presetTrialQuota: initialTrialQuota,
+        note: note || '',
+        usedByOpenid: '',
+        usedAt: '',
+        createdAt: nowIso
+      };
+      await db.collection('invite_codes').add({ data: doc });
+      return { ok: true, code, message: `已生成一次性邀请码：${code}` };
+    }
+
+    if (action === 'adjustStudentQuota') {
+      const studentId = event.studentId;
+      const delta = Number(event.trialQuotaDelta ?? 1);
+      if (!Number.isInteger(delta) || delta < 1 || delta > 6) return { ok: false, message: '每次增加次数须为1至6的整数' };
+      const result = await db.runTransaction(async tx => {
+        const ref = tx.collection('users').doc(studentId);
+        const res = await ref.get();
+        const s = res.data;
+        if (!s || s.role !== 'student') throw Error('学生不存在');
+        const used = Number(s.trialUsedCount || 0);
+        const current = Number(s.trialQuota || 0);
+        const next = current + delta;
+        if (used + next > 6) throw Error('试课总次数最多6次，当前已用' + used + '次，剩余' + current + '次');
+        await ref.update({ data: { trialQuota: next, updatedAt: nowIso, trialQuotaUpdatedAt: nowIso } });
+        return { used, remaining: next, total: used + next };
+      });
+      return { ok: true, ...result, message: '试课次数已增加，当前已用' + result.used + '次，剩余' + result.remaining + '次' };
+    }
+
+    if (action === 'adjustTeacherGiftQuota' || action === 'adjustManagementGiftQuota') {
+      const teacherMode = action === 'adjustTeacherGiftQuota';
+      const id = teacherMode ? event.teacherId : event.studentId;
+      const delta = Number(event.delta);
+      if (!Number.isInteger(delta) || delta < 1 || delta > 200) return { ok:false, message:'额度增量须为1至200的整数' };
+      const result = await db.runTransaction(async tx => {
+        const ref = tx.collection(teacherMode ? 'teachers' : 'users').doc(id);
+        const res = await ref.get(), u = res.data;
+        if (!u || (!teacherMode && u.role !== 'student')) throw Error('目标账号不存在或类型错误');
+        const field = teacherMode ? 'teacherGiftQuota' : 'managementGiftQuota';
+        const before = Number(u[field] || 0), after = before + delta;
+        const historyField = teacherMode ? 'teacherGiftHistory' : 'managementGiftHistory';
+        await ref.update({data:{[field]:after,[historyField]:[...(u[historyField]||[]).slice(-49),{action:'grant',delta,before,after,by:openid,at:nowIso,reason:String(event.reason||'管理员发放').slice(0,200)}],updatedAt:nowIso}});
+        return {before,after};
+      });
+      return {ok:true,...result,message:'赠课额度已发放'};
+    }
+    if (action === 'correctCompletedLesson') {
+      const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso);
+      return {ok:true,...result,message:'原记录已冲正并创建更正记录'};
+    }
+    if (action === 'resetUserBinding') {
+      const { userId } = event;
+      await db.collection('users').doc(userId).update({
+        data: { _openid: `RESET_${Date.now()}_${userId}`, status: 'unbound', updatedAt: nowIso }
+      });
+      return { ok: true, message: '已重置该用户微信绑定' };
+    }
+
+    if (action === 'assignOrRenewPackage') {
+      const { packageId, studentId, teacherId, subject, addLessons, lessons } = event;
+      const rawQty = lessons !== undefined && lessons !== null && lessons !== '' ? lessons : addLessons;
+      const qty = Number(rawQty);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 200) {
+        return { ok: false, message: '课时数须为 1 至 200 的正整数' };
+      }
+      if (packageId) {
+        await db.collection('packages').doc(packageId).update({
+          data: {
+            totalLessons: _.inc(qty),
+            remainingLessons: _.inc(qty),
+            status: 'active',
+            updatedAt: nowIso
+          }
+        });
+        return { ok: true, message: `已续课 ${qty} 节` };
+      }
+      const [sRes, tRes] = await Promise.all([
+        db.collection('users').doc(studentId).get(),
+        db.collection('teachers').doc(teacherId).get()
+      ]);
+      if (!sRes.data || !tRes.data) {
+        return { ok: false, message: '学生或老师不存在' };
+      }
+      await db.collection('packages').add({
+        data: {
+          studentId,
+          studentName: sRes.data.name,
+          teacherId,
+          teacherName: tRes.data.name,
+          subject: subject || '数学',
+          totalLessons: qty,
+          usedLessons: 0,
+          pendingLessons: 0,
+          noShowLessons: 0,
+          remainingLessons: qty,
+          status: 'active',
+          closeRequestedAt: '',
+          closedAt: '',
+          createdAt: nowIso,
+          updatedAt: nowIso
+        }
+      });
+      return { ok: true, message: `已分配新正课课时包（${qty} 节）` };
+    }
+
+    if (action === 'confirmClosePackage') {
+      const { packageId } = event;
+      await db.runTransaction(async tx => {
+        const ref = tx.collection('packages').doc(packageId);
+        const res = await ref.get(), pkg = res.data;
+        if (!pkg || pkg.status !== 'pending_close') throw Error('该课时包不在待确认结单状态');
+        if (Number(pkg.remainingLessons || 0) !== 0 || Number(pkg.pendingLessons || 0) !== 0) throw Error('课时包仍有剩余课时或待确认课程，不能结单');
+        await ref.update({data:{status:'closed',closedAt:nowIso,updatedAt:nowIso}});
+      });
+      return {ok:true,message:'已确认结单'};
+    }
+
+    if (action === 'listLessonBookings') {
+      const res = await getAllRows('bookings');
+      const bookings = (res.data || []).sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+      return { ok: true, bookings };
+    }
+    if (action === 'listLessonLogVersions') {
+      const res = await getAllRows('lesson_log_versions', { bookingId: event.bookingId });
+      return { ok: true, versions: (res.data || []).sort((a, b) => Number(b.version) - Number(a.version)) };
+    }
+    if (action === 'reviewLessonLog') {
+      const { bookingId, decision, reason } = event;
+      const result = await lessonFlow.review(bookingId, decision, reason, (await requireAdmin(openid))._id, nowIso);
+      return { ok: true, ...result, message: decision === 'approve' ? '已放行，家长有48小时确认' : '已驳回，等待教师修改' };
+    }
+    if (action === 'recallLessonLog') {
+      await lessonFlow.recall(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso);
+      return { ok: true, message: '已追回，重新进入审核流程' };
+    }
+    if (action === 'voidLessonLog') {
+      await lessonFlow.voidLesson(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso, event.restoreFormalCredit);
+      return { ok: true, message: '回执已作废' };
+    }
+    if (action === 'forceConfirmBookingLegacyDisabled') {
+      return { ok: false, message: '旧版代确认入口已停用' };
+      const { bookingId } = event;
+      const bRes = await db.collection('bookings').doc(bookingId).get();
+      const b = bRes.data;
+      if (!b || b.status !== 'pending_confirm') {
+        return { ok: false, message: '该订单不在待确认消课状态' };
+      }
+      await db.collection('bookings').doc(bookingId).update({
+        data: { status: 'completed', confirmedAt: nowIso, updatedAt: nowIso }
+      });
+      if (b.type === 'formal' && b.packageId) {
+        await db.collection('packages').doc(b.packageId).update({
+          data: { pendingLessons: _.inc(-1), usedLessons: _.inc(1), updatedAt: nowIso }
+        });
+      }
+      return { ok: true, message: '已代确认消课并更新课时包' };
+    }
+
+    if (action === 'updateConfig') {
+      const { wecomInviteText, wecomQrUrl, wecomQrTip } = event;
+      await db.collection('app_config').doc('global_config').update({
+        data: {
+          wecomInviteText: wecomInviteText || '',
+          wecomQrUrl: wecomQrUrl || '',
+          wecomQrTip: wecomQrTip || '',
+          updatedAt: nowIso
+        }
+      });
+      return { ok: true, message: '企微邀请配置已保存' };
+    }
+
+    if (action === 'exportCsv') {
+      const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
+      const bRes = await getAllRows('bookings');
+      let list = bRes.data || [];
+      if (teacherId) list = list.filter((b) => b.teacherId === teacherId);
+      if (studentId) list = list.filter((b) => b.studentId === studentId);
+      if (startDate || endDate) list = list.filter((b) => withinRange(b.scheduledAt || b.createdAt, startDate, endDate));
+      if (subject) list = list.filter(b => b.subject === subject);
+      if (lessonTag) list = list.filter(b => (b.lessonTag || b.type) === lessonTag);
+      if (status) list = list.filter(b => b.status === status);
+
+      const header = ['订单ID', '类型', '课程标签', '状态', '学员', '老师', '科目', '上课时间', '时长(h)', '课时包ID', '回放链接'];
+      const rows = list.map((b) => [
+        b._id,
+        b.type,
+        b.lessonTag || b.type,
+        b.status,
+        b.studentName || '',
+        b.teacherName || '',
+        b.subject || '',
+        b.scheduledAt || '',
+        b.durationHours || 1,
+        b.packageId || '',
+        (b.lessonLog && b.lessonLog.replayLink) || ''
+      ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
+
+      return { ok: true, csv: [header.join(','), ...rows].join(String.fromCharCode(10)), count: list.length };
+    }
+
+    return { ok: false, message: '未知 admin 操作' };
+  } catch (err) {
+    console.error('[admin] error', err);
+    return { ok: false, message: err.message || '服务异常' };
+  }
+};

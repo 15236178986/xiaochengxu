@@ -1,0 +1,104 @@
+const cloud = require('wx-server-sdk');
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+
+async function getUserByOpenid(openid) {
+  const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
+  return res.data && res.data.length > 0 ? res.data[0] : null;
+}
+
+exports.main = async (event) => {
+  const { action } = event || {};
+  const wxContext = cloud.getWXContext();
+  const openid = wxContext.OPENID;
+  const now = new Date().toISOString();
+
+  try {
+    if (action === 'login') {
+      const user = await getUserByOpenid(openid);
+      if (!user) {
+        return { ok: true, bound: false, openid };
+      }
+      let teacherInfo = null;
+      if (user.role === 'teacher' && user.teacherId) {
+        const tRes = await db.collection('teachers').doc(user.teacherId).get().catch(() => ({ data: null }));
+        teacherInfo = tRes.data || null;
+      }
+      return {
+        ok: true,
+        bound: true,
+        isRealAdmin: user.role === 'admin',
+        user: {
+          _id: user._id,
+          role: user.role,
+          name: user.name,
+          grade: user.grade || '',
+          targetSubject: user.targetSubject || '',
+          trialUsedCount: Number(user.trialUsedCount || 0),
+          trialQuota: Number(user.trialQuota || 0),
+          compTrialQuota: Number(user.compTrialQuota || 0),
+          teacherId: user.teacherId || '',
+          status: user.status || 'active'
+        },
+        teacherInfo
+      };
+    }
+
+    if (action === 'redeemInviteCode') {
+      const rawCode = String(event.code || '').trim().toUpperCase();
+      const inputName = String(event.name || '').trim().slice(0, 40);
+      const inputGrade = String(event.grade || '').trim().slice(0, 30);
+      if (!openid) throw new Error('未获取微信身份');
+      if (!rawCode) throw new Error('请输入邀请码');
+      return await db.runTransaction(async tx => {
+        const existingRes = await tx.collection('users').where({ _openid: openid }).limit(1).get();
+        if (existingRes.data && existingRes.data.length) throw new Error('账号已绑定，请联系管理员');
+        const codeRes = await tx.collection('invite_codes').where({ code: rawCode }).limit(1).get();
+        if (!codeRes.data || !codeRes.data.length) throw new Error('邀请码不存在');
+        const codeDoc = codeRes.data[0];
+        if (codeDoc.status !== 'unused') throw new Error('邀请码已失效');
+        const role = codeDoc.role;
+        if (!['student', 'teacher'].includes(role)) throw new Error('邀请码角色无效');
+        const finalName = inputName || codeDoc.presetName || (role === 'teacher' ? '新入驻老师' : '新学员');
+        const trialQuota = Number(codeDoc.presetTrialQuota ?? 1);
+        const compTrialQuota = Number(codeDoc.presetCompTrialQuota ?? 0);
+        if (role === 'student' && (!Number.isInteger(trialQuota) || trialQuota < 0 || trialQuota > 6 || !Number.isInteger(compTrialQuota) || compTrialQuota < 0)) throw new Error('试课权益配置无效');
+        let teacherId = '';
+        if (role === 'teacher') {
+          const tAdd = await tx.collection('teachers').add({data:{userId:'',isDemo:false,dataOrigin:'real',name:finalName,avatarInitial:finalName.slice(0,1)||'师',themeColor:'#0F766E',schoolTag:'待完善院校信息',gradeYear:'',subjects:[],grades:[],mode:'线上腾讯会议',tagline:'请完善个人简介与可授课时间',bio:'',availableSlots:[],highlights:[],auditStatus:'pending',dispatchPaused:false,isBlacklisted:false,courtesyQuotaHours:3,courtesyUsedHours:0,updatedAt:now}});
+          teacherId = tAdd._id;
+          await tx.collection('teacher_internal').add({data:{teacherId,isDemo:false,dataOrigin:'real',internalGrade:'待评',internalScore:0,trialEvalNote:'',violations:[],pauseUntil:'',settlementMemo:'',updatedAt:now}});
+        }
+        const newUser = {_openid:openid,isDemo:false,dataOrigin:'real',role,name:finalName,grade:role==='student'?(inputGrade||codeDoc.presetGrade||''):'',targetSubject:'',trialUsedCount:0,trialQuota:role==='student'?trialQuota:0,compTrialQuota:role==='student'?compTrialQuota:0,teacherId,status:'active',inviteCodeUsed:rawCode,createdAt:now};
+        const uAdd = await tx.collection('users').add({data:newUser});
+        if (teacherId) await tx.collection('teachers').doc(teacherId).update({data:{userId:uAdd._id,updatedAt:now}});
+        await tx.collection('invite_codes').doc(codeDoc._id).update({data:{status:'used',usedByOpenid:openid,usedAt:now}});
+        return {ok:true,message:'邀请码核销成功，已完成身份绑定',isRealAdmin:false,user:{_id:uAdd._id,...newUser,_openid:undefined}};
+      });
+    }
+
+    if (action === 'resetBinding') {
+      const caller = await getUserByOpenid(openid);
+      if (!caller || caller.role !== 'admin') {
+        return { ok: false, message: '无权限：仅管理员可重置账号绑定' };
+      }
+      const { userId } = event;
+      if (!userId) {
+        return { ok: false, message: '缺少目标用户 ID' };
+      }
+      await db.collection('users').doc(userId).update({
+        data: {
+          _openid: `RESET_${Date.now()}_${userId}`,
+          status: 'unbound',
+          updatedAt: now
+        }
+      });
+      return { ok: true, message: '已重置该账号绑定，用户可使用新邀请码重新绑定' };
+    }
+
+    return { ok: false, message: '未知 auth 操作' };
+  } catch (err) {
+    console.error('[auth] error', err);
+    return { ok: false, message: err.message || '服务异常' };
+  }
+};

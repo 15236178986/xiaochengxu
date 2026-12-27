@@ -1,0 +1,42 @@
+[
+  {
+    "_id": "pkg_001",
+    "studentId": "user_student_001",
+    "studentName": "林小满",
+    "teacherId": "teacher_001",
+    "teacherName": "沈若曦",
+    "subject": "数学",
+    "totalLessons": 10,
+    "usedLessons": 3,
+    "pendingLessons": 1,
+    "noShowLessons": 0,
+    "remainingLessons": 6,
+    "status": "active",
+    "closeRequestedAt": "",
+    "closedAt": "",
+    "createdAt": "2026-12-15T09:00:00.000Z",
+    "updatedAt": "2026-12-24T07:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "pkg_002",
+    "studentId": "user_student_002",
+    "studentName": "周明轩",
+    "teacherId": "teacher_002",
+    "teacherName": "陆景行",
+    "subject": "物理",
+    "totalLessons": 4,
+    "usedLessons": 4,
+    "pendingLessons": 0,
+    "noShowLessons": 0,
+    "remainingLessons": 0,
+    "status": "pending_close",
+    "closeRequestedAt": "2026-12-23T16:00:00.000Z",
+    "closedAt": "",
+    "createdAt": "2026-12-01T09:00:00.000Z",
+    "updatedAt": "2026-12-23T16:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  }
+]

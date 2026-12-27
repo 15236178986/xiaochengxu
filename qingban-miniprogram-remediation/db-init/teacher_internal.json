@@ -1,0 +1,49 @@
+[
+  {
+    "_id": "ti_teacher_001",
+    "teacherId": "teacher_001",
+    "internalGrade": "A",
+    "internalScore": 91,
+    "trialEvalNote": "试讲导入自然，板书结构清晰，时间把控好。",
+    "violations": [],
+    "pauseUntil": "",
+    "internalMemo": "",
+    "updatedAt": "2026-12-23T12:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "ti_teacher_002",
+    "teacherId": "teacher_002",
+    "internalGrade": "B",
+    "internalScore": 84,
+    "trialEvalNote": "逻辑严谨，可进一步增加学生停顿提问频率。",
+    "violations": [
+      {
+        "id": "vio_demo_001",
+        "type": "trial_no_show",
+        "date": "2026-12-18",
+        "penalty": "首次警告，降级观察并暂停派单7天（已期满恢复）",
+        "memo": "开课前临时网络故障未提前报备"
+      }
+    ],
+    "pauseUntil": "",
+    "internalMemo": "",
+    "updatedAt": "2026-12-23T14:00:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "ti_teacher_003",
+    "teacherId": "teacher_003",
+    "internalGrade": "待评",
+    "internalScore": 0,
+    "trialEvalNote": "待教务完成视频初审。",
+    "violations": [],
+    "pauseUntil": "",
+    "internalMemo": "",
+    "updatedAt": "2026-12-22T09:15:00.000Z",
+    "isDemo": true,
+    "dataOrigin": "demo"
+  }
+]

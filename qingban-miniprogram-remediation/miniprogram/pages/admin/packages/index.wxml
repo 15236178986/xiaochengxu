@@ -1,0 +1,64 @@
+<view class="page-wrap">
+  <view class="role-switch-bar" wx:if="{{isRealAdmin}}">
+    <view class="role-switch-pill active" data-role="admin" bindtap="onSwitchRole">管理后台</view>
+    <view class="role-switch-pill" data-role="teacher" bindtap="onSwitchRole">老师端</view>
+    <view class="role-switch-pill" data-role="student" bindtap="onSwitchRole">学员端</view>
+  </view>
+  <view class="card card-mint">
+    <view class="section-title">分配新正课课时包</view>
+    <view class="grid-2">
+      <picker class="grid-item" mode="selector" range="{{studentNames}}" value="{{studentIdx}}" bindchange="onPickStudent">
+        <view class="input">学员：{{studentNames[studentIdx] || '无'}}</view>
+      </picker>
+      <picker class="grid-item" mode="selector" range="{{teacherNames}}" value="{{teacherIdx}}" bindchange="onPickTeacher">
+        <view class="input">老师：{{teacherNames[teacherIdx] || '无'}}</view>
+      </picker>
+    </view>
+    <view class="grid-2" style="margin-top: 14rpx; margin-bottom: 16rpx;">
+      <input class="grid-item input" data-field="subject" value="{{subject}}" bindinput="onInput" placeholder="科目" />
+      <input class="grid-item input" type="number" data-field="addLessons" value="{{addLessons}}" bindinput="onInput" placeholder="课时数" />
+    </view>
+    <button class="btn btn-primary" style="width: 100%;" bindtap="onAssign">创建正课课时包</button>
+  </view>
+
+  <view class="card" wx:for="{{packages}}" wx:key="_id">
+    <view class="row-nowrap">
+      <view class="flex-1" style="font-weight: 700;">{{item.studentName}} ↔ {{item.teacherName}}（{{item.subject}}）</view>
+      <text class="tag {{item.status === 'pending_close' ? 'tag-warn' : (item.status === 'closed' ? 'tag-muted' : '')}}">{{statusMap[item.status] || item.status}}</text>
+    </view>
+    <view class="section-sub" style="margin-top: 8rpx;">
+      总 {{item.totalLessons}} ｜ 已消 {{item.usedLessons}} ｜ 待确 {{item.pendingLessons}} ｜ 爽约 {{item.noShowLessons}} ｜ 剩 {{item.remainingLessons}}
+    </view>
+    <view class="row" style="margin-top: 12rpx; justify-content: flex-end;">
+      <button class="btn btn-outline btn-sm" wx:if="{{item.status === 'active'}}" data-id="{{item._id}}" data-student="{{item.studentName}}" data-teacher="{{item.teacherName}}" data-subject="{{item.subject}}" bindtap="onOpenRenew">续课</button>
+      <button class="btn btn-primary btn-sm" wx:if="{{item.status === 'pending_close'}}" data-id="{{item._id}}" bindtap="onConfirmClose">确认结单</button>
+    </view>
+  </view>
+
+
+  <view class="modal-mask" wx:if="{{renewModalVisible}}" bindtap="onCloseRenew">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="modal-title">自定义续课</view>
+      <view class="modal-sub" wx:if="{{renewTarget}}">{{renewTarget.studentName}} ↔ {{renewTarget.teacherName}}（{{renewTarget.subject}}）</view>
+      <view class="preset-pills">
+        <view class="preset-pill {{renewLessons === '1' ? 'active' : ''}}" data-val="1" bindtap="onSelectRenewPreset">+1 节</view>
+        <view class="preset-pill {{renewLessons === '5' ? 'active' : ''}}" data-val="5" bindtap="onSelectRenewPreset">+5 节</view>
+        <view class="preset-pill {{renewLessons === '10' ? 'active' : ''}}" data-val="10" bindtap="onSelectRenewPreset">+10 节</view>
+      </view>
+      <text class="field-label">自定义增加课时（1–200 正整数）</text>
+      <input class="input" type="number" value="{{renewLessons}}" bindinput="onRenewInput" placeholder="请输入 1 至 200 的正整数" />
+      <view class="modal-actions">
+        <button class="btn btn-outline" bindtap="onCloseRenew">取消</button>
+        <button class="btn btn-primary" disabled="{{renewSubmitting}}" bindtap="onConfirmRenew">确认续课</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/admin/dashboard/index" bindtap="goNav">总览</view>
+    <view class="nav-item" data-url="/pages/admin/teachers/index" bindtap="goNav">老师</view>
+    <view class="nav-item active" data-url="/pages/admin/packages/index" bindtap="goNav">课时包</view>
+    <view class="nav-item" data-url="/pages/admin/codes/index" bindtap="goNav">发号额度</view>
+    <view class="nav-item" data-url="/pages/admin/bookings/index" bindtap="goNav">订单</view>
+  </view>
+</view>

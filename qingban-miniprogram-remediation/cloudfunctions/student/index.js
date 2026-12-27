@@ -1,0 +1,243 @@
+const cloud = require('wx-server-sdk');
+const lessonFlow = require("./lessonFlow");
+const { sanitizeTeacher } = require('./teacherProfileSerializer');
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+const _ = db.command;
+
+const TRIAL_CAP = 6;
+const CANCEL_THRESHOLD_HOURS = 2;
+
+async function requireStudent(openid, previewStudentId) {
+  if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
+  const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
+  const user = res.data && res.data[0];
+  if (!user || (user.role !== 'student' && user.role !== 'admin')) throw new Error('无权限：仅学生账号可访问');
+  if (user.role === 'admin') {
+    if (!previewStudentId) throw new Error('请先在管理总览选择要预览的真实学员');
+    const targetRes = await db.collection('users').doc(previewStudentId).get();
+    const target = targetRes.data;
+    if (!target || target.role !== 'student') throw new Error('所选学员不存在或不可预览');
+    return { user: target, isPreviewAdmin: true };
+  }
+  return { user, isPreviewAdmin: false };
+}
+
+function isPublicTeacher(t) { if (!t || t.isDemo || t.isExample || t.isTest || t.isAdmin) return false; if (t.userId) return db.collection("users").doc(t.userId).get().then(r => !(r.data && r.data.role === "admin")).catch(() => false); return true; }
+async function getAllRows(query, pageSize = 100) {
+  const rows = [];
+  let offset = 0;
+  while (true) {
+    const res = await query.skip(offset).limit(pageSize).get();
+    const batch = res.data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += batch.length;
+  }
+  return rows;
+}
+exports.main = async (event) => {
+  const { action } = event || {};
+  const openid = cloud.getWXContext().OPENID;
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  try {
+    const { user: student, isPreviewAdmin } = await requireStudent(openid, event.previewStudentId);
+
+    if (action === 'listTeachers') {
+      const { subject, grade, keyword } = event;
+      const teachers = await getAllRows(db.collection('teachers').where({ auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false }));
+      const adminUsers = await getAllRows(db.collection('users').where({ role: 'admin' }));
+      const adminIds = new Set(adminUsers.map(u => u._id));
+      const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
+      let list = teachers.filter(t => !t.isDemo && !t.isExample && !t.isTest && !t.isAdmin && !adminIds.has(t.userId) && !adminTeacherIds.has(t._id)).map(sanitizeTeacher);
+      if (subject && subject !== '全部') {
+        list = list.filter((t) => (t.subjects || []).includes(subject));
+      }
+      if (grade && grade !== '全部') {
+        list = list.filter((t) => (t.grades || []).includes(grade));
+      }
+      if (keyword) {
+        const kw = String(keyword).trim().toLowerCase();
+        list = list.filter((t) =>
+          (t.name || '').toLowerCase().includes(kw) ||
+          (t.schoolTag || '').toLowerCase().includes(kw) ||
+          (t.tagline || '').toLowerCase().includes(kw) ||
+          (t.subjects || []).join(' ').toLowerCase().includes(kw)
+        );
+      }
+      return {
+        ok: true,
+        teachers: list,
+        quota: {
+          trialUsedCount: Number(student.trialUsedCount || 0),
+          trialQuota: Number(student.trialQuota || 0),
+           
+          managementGiftQuota: Number(student.managementGiftQuota || 0),
+          trialCap: TRIAL_CAP,
+          trialLocked: Number(student.trialUsedCount || 0) >= TRIAL_CAP || Number(student.trialQuota || 0) <= 0
+        }
+      };
+    }
+
+    if (action === 'getTeacherDetail') {
+      const { teacherId } = event;
+      const tRes = await db.collection('teachers').doc(teacherId).get();
+      const t = tRes.data;
+      if (!(await isPublicTeacher(t)) || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
+        return { ok: false, message: '该老师暂不可预约' };
+      }
+      const activePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
+      return {
+        ok: true,
+        teacher: sanitizeTeacher(t),
+        activePackages,
+        quota: {
+          trialUsedCount: Number(student.trialUsedCount || 0),
+          trialQuota: Number(student.trialQuota || 0),
+           
+          managementGiftQuota: Number(student.managementGiftQuota || 0),
+          trialCap: TRIAL_CAP
+        }
+      };
+    }
+
+    if (action === 'listMyPackages') {
+      const packages = await getAllRows(db.collection('packages').where({ studentId: student._id }).orderBy('updatedAt', 'desc'));
+      return { ok: true, packages };
+    }
+
+    if (action === 'listMyBookings') {
+      const bookings = await getAllRows(db.collection('bookings').where({ studentId: student._id }).orderBy('createdAt', 'desc'));
+      return { ok: true, bookings: bookings.map(b => { const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b; return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe; }) };
+    }
+
+    if (action === 'createBooking') {
+      if (isPreviewAdmin) {
+        return { ok: false, message: '当前为管理员预览模式，不支持代提交学员操作' };
+      }
+      const { teacherId, subject, type, scheduledAt, packageId, durationHours } = event;
+      if (!teacherId || !subject || !scheduledAt) {
+        return { ok: false, message: '请完整选择老师、科目与预约时间' };
+      }
+      const tRes = await db.collection('teachers').doc(teacherId).get();
+      const teacher = tRes.data;
+      if (!(await isPublicTeacher(teacher)) || teacher.auditStatus !== 'approved' || teacher.isBlacklisted || teacher.dispatchPaused) {
+        return { ok: false, message: '该老师当前不可接课' };
+      }
+
+      if (type === 'trial') {
+        const result = await db.runTransaction(async tx => {
+          const ur = tx.collection('users').doc(student._id);
+          const fresh = await ur.get();
+          const current = fresh.data || {};
+          const used = Number(current.trialUsedCount || 0);
+          const quota = Number(current.trialQuota || 0);
+          if (used >= TRIAL_CAP || used + quota > TRIAL_CAP) throw Error('已达到试课总次数上限6次');
+          if (quota <= 0) throw Error('当前试课次数不足，请联系管理员增加次数');
+          await ur.update({ data: { trialUsedCount: used + 1, trialQuota: quota - 1, updatedAt: nowIso } });
+          const added = await tx.collection('bookings').add({ data: {isDemo:false,dataOrigin:'real',
+            studentId: student._id, studentName: student.name, teacherId: teacher._id, teacherName: teacher.name,
+            packageId: '', subject, type: 'trial', lessonTag: 'trial', status: 'pending_teacher', scheduledAt,
+            durationHours: Number(durationHours || 1), meetingNote: '待老师确认后更新腾讯会议号', lessonLog: null,
+            submittedAt: '', confirmedAt: '', cancelledAt: '', cancelReason: '', createdAt: nowIso, updatedAt: nowIso
+          }});
+          return added._id;
+        });
+        return { ok: true, bookingId: result, message: '已使用1次试课权益提交预约' };
+      }
+
+      if (type === "management_gift") { const result = await db.runTransaction(async tx => { const ur = tx.collection("users").doc(student._id), rr = await ur.get(), current = Number((rr.data && rr.data.managementGiftQuota) || 0); if (current < 1) throw Error("当前没有可用的管理赠课，请联系管理员"); await ur.update({data:{managementGiftQuota:current-1,updatedAt:nowIso}}); const add = await tx.collection("bookings").add({data:{isDemo:false,dataOrigin:'real',studentId:student._id,studentName:student.name,teacherId:teacher._id,teacherName:teacher.name,packageId:"",subject,type:"management_gift",lessonTag:"management_gift",status:"pending_teacher",scheduledAt,durationHours:Number(durationHours || 1),meetingNote:"待老师确认后更新腾讯会议号",lessonLog:null,createdAt:nowIso,updatedAt:nowIso}}); return add._id; }); return {ok:true,bookingId:result,message:"已使用1节管理赠课提交预约"}; }
+      if (type === 'formal') {
+        if (!packageId) return { ok: false, message: '请选择正课课时包' };
+        const bookingId = await db.runTransaction(async tx => {
+          const pr = await tx.collection('packages').doc(packageId).get(), pkg = pr.data;
+          if (!pkg || pkg.studentId !== student._id || pkg.teacherId !== teacher._id || pkg.status !== 'active') throw Error('正课课时包无效');
+          if (Number(pkg.remainingLessons || 0) < 1) throw Error('正课剩余课时不足');
+          await tx.collection('packages').doc(packageId).update({data:{remainingLessons:Number(pkg.remainingLessons || 0)-1,pendingLessons:Number(pkg.pendingLessons || 0)+1,updatedAt:nowIso}});
+          const add = await tx.collection('bookings').add({data:{isDemo:false,dataOrigin:'real',studentId:student._id,studentName:student.name,teacherId:teacher._id,teacherName:teacher.name,packageId,subject:pkg.subject,type:'formal',lessonTag:'formal',status:'pending_teacher',scheduledAt,durationHours:Number(durationHours || 1),meetingNote:'待老师确认后更新腾讯会议号',lessonLog:null,submittedAt:'',confirmedAt:'',cancelledAt:'',cancelReason:'',createdAt:nowIso,updatedAt:nowIso}});
+          return add._id;
+        });
+        return {ok:true,bookingId,message:'正课预约已提交，已锁定1节课时'};
+      }
+
+      return { ok: false, message: '不支持的预约类型' };
+    }
+
+    if (action === 'cancelBooking') {
+      if (isPreviewAdmin) return {ok:false,message:'Preview is read-only'};
+      const {bookingId,reason}=event;
+      const result=await db.runTransaction(async tx=>{
+        const br=tx.collection('bookings').doc(bookingId), rr=await br.get(), b=rr.data;
+        if(!b||b.studentId!==student._id) throw Error('订单不存在或无权操作');
+        if(!['pending_teacher','confirmed'].includes(b.status)) throw Error('当前状态不支持取消');
+        const memo=reason||'学生取消预约';
+        if(b.type==='formal'&&!b.packageId) throw Error('正课预约缺少关联课时包，不能取消');
+        if(b.type==='formal'&&b.packageId){
+          const pr=await tx.collection('packages').doc(b.packageId).get(), p=pr.data;
+          if(!p) throw Error('课时包不存在');
+          const diff=(new Date(b.scheduledAt).getTime()-now.getTime())/3600000;
+          if(b.status==='pending_teacher'||diff>=CANCEL_THRESHOLD_HOURS){
+            await tx.collection('packages').doc(b.packageId).update({data:{remainingLessons:Number(p.remainingLessons||0)+1,pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),updatedAt:nowIso}});
+            await br.update({data:{status:'cancelled',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+            return {ok:true,noShow:false,message:'预约已取消，正课课时已退回'};
+          }
+          await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),noShowLessons:Number(p.noShowLessons||0)+1,updatedAt:nowIso}});
+          await br.update({data:{status:'no_show',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+          return {ok:true,noShow:true,message:'按爽约规则扣除正课课时'};
+        }
+        if(b.type==='trial'||b.type==='comp_trial'||b.type==='management_gift'){
+          const ur=tx.collection('users').doc(student._id), userRes=await ur.get(), u=userRes.data;
+          if(!u) throw Error('学员账号不存在，无法退回权益');
+          if(b.type==='trial') await ur.update({data:{trialUsedCount:Math.max(0,Number(u.trialUsedCount||0)-1),trialQuota:Number(u.trialQuota||0)+1,updatedAt:nowIso}});
+          if(b.type==='comp_trial') await ur.update({data:{compTrialQuota:Number(u.compTrialQuota||0)+1,updatedAt:nowIso}});
+          if(b.type==='management_gift') await ur.update({data:{managementGiftQuota:Number(u.managementGiftQuota||0)+1,updatedAt:nowIso}});
+        }
+        await br.update({data:{status:'cancelled',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+        return {ok:true,message:'预约已取消，对应权益已退回'};
+      });
+      return result;
+    }
+
+    if (action === 'confirmLesson') {
+      if (isPreviewAdmin) return { ok: false, message: '管理员预览模式不可代确认' };
+      const { bookingId } = event;
+      const result = await lessonFlow.complete(bookingId, 'parent', nowIso, student._id);
+      return result ? { ok: true, message: '已确认消课' } : { ok: false, message: '该回执已处理或不在待确认状态' };
+    }
+    if (action === 'confirmLessonLegacyDisabled') {
+      return { ok: false, message: '旧版确认入口已停用，请使用事务确认' };
+      if (isPreviewAdmin) {
+        return { ok: false, message: '当前为管理员预览模式，不支持代提交学员操作' };
+      }
+      const { bookingId } = event;
+      const bRes = await db.collection('bookings').doc(bookingId).get();
+      const b = bRes.data;
+      if (!b || b.studentId !== student._id) {
+        return { ok: false, message: '订单不存在或无权操作' };
+      }
+      if (b.status !== 'pending_confirm') {
+        return { ok: false, message: '当前订单无需确认消课' };
+      }
+      await db.collection('bookings').doc(bookingId).update({
+        data: { status: 'completed', confirmedAt: nowIso, updatedAt: nowIso }
+      });
+      if (b.type === 'formal' && b.packageId) {
+        await db.collection('packages').doc(b.packageId).update({
+          data: {
+            pendingLessons: _.inc(-1),
+            usedLessons: _.inc(1),
+            updatedAt: nowIso
+          }
+        });
+      }
+      return { ok: true, message: '已确认消课，感谢反馈' };
+    }
+
+    return { ok: false, message: '未知 student 操作' };
+  } catch (err) {
+    console.error('[student] error', err);
+    return { ok: false, message: err.message || '服务异常' };
+  }
+};

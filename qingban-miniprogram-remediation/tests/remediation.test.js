@@ -1,0 +1,34 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const root=path.resolve(__dirname,'..');const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const has=(s,r,m)=>assert.ok(r.test(s),m);const lacks=(s,r,m)=>assert.ok(!r.test(s),m);
+test('admin teacher details open in a modal',()=>{const w=read('miniprogram/pages/admin/teachers/index.wxml');has(w,/detailModalVisible/,'modal visibility state missing');has(w,/modal-mask/,'modal mask missing');lacks(w,/<view class="card card-mint" wx:if="\{\{selected\}\}">/,'detail must not append below list');});
+test('teacher gift quota is a grouped card with history',()=>{const w=read('miniprogram/pages/admin/teachers/index.wxml');has(w,/赠课额度管理/,'quota card missing');has(w,/teacherGiftHistory/,'grant history missing');});
+test('course export opens an xlsx file, not clipboard text',()=>{const j=read('miniprogram/pages/admin/dashboard/index.js');const w=read('miniprogram/pages/admin/dashboard/index.wxml');has(j,/exportXlsx/,'xlsx action missing');has(j,/openDocument/,'openDocument missing');lacks(j,/setClipboardData\(\{data:r\.csv/,'clipboard CSV export remains');has(w,/导出课程记录 Excel/,'Excel export label missing');});
+test('teacher profile supports multiple images and videos',()=>{const j=read('miniprogram/pages/teacher/profile/index.js');const w=read('miniprogram/pages/teacher/profile/index.wxml');has(j,/portfolioVideos/,'video portfolio state missing');has(j,/portfolioImages/,'image portfolio state missing');has(w,/portfolioVideos/,'video editor missing');has(w,/portfolioImages/,'image editor missing');});
+test('student detail renders a multi-video portfolio',()=>{const a=read('cloudfunctions/student/index.js');const serializer=read('cloudfunctions/student/teacherProfileSerializer.js');const j=read('miniprogram/pages/student/detail/index.js');const w=read('miniprogram/pages/student/detail/index.wxml');has(a,/map\(sanitizeTeacher\)/,'teacher list must use the public serializer');has(a,/teacher:\s*sanitizeTeacher\(t\)/,'teacher detail must use the public serializer');has(serializer,/portfolioVideos/,'public API serializer must include multi-video data');has(j,/portfolioVideos/,'student page video state missing');has(w,/portfolioVideos/,'student video cards missing');});
+test('all seed collections mark examples',()=>{for(const f of ['users','teachers','packages','bookings','invite_codes','teacher_internal']){const rows=JSON.parse(read(`db-init/${f}.json`));assert.ok(rows.length>0,`${f} should have sample rows`);assert.ok(rows.every(x=>x.isDemo===true&&x.dataOrigin==='demo'),`${f} sample rows must be marked`);}});
+test('admin dashboard excludes examples and exposes demo management',()=>{const a=read('cloudfunctions/admin/index.js');const p=read('miniprogram/pages/admin/dashboard/index.wxml');has(a,/isDemoRecord/,'demo filter missing');has(a,/realBookings/,'real booking list missing');has(a,/listDemoData/,'demo list action missing');has(p,/示例数据管理/,'admin demo manager entry missing');});
+test('demo manager supports listing and safe deletion',()=>{const a=read('cloudfunctions/admin/demoData.js');has(a,/tagKnownDemoRecords/,'known seed migration missing');has(a,/真实课程/,'real booking guard missing');has(a,/删除全部示例|deleteAll/,'safe delete missing');});
+
+test('every JavaScript source and patch script parses', () => {
+  const { spawnSync } = require('node:child_process');
+  const walk = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
+    const rel = path.join(dir, entry.name);
+    if (entry.isDirectory()) return walk(rel);
+    return entry.isFile() && entry.name.endsWith('.js') ? [rel] : [];
+  });
+  const files = walk('.');
+  const failures = files.map(file => ({ file, result: spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' }) }))
+    .filter(x => x.result.status !== 0)
+    .map(x => `${x.file}: ${x.result.stderr.trim()}`);
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('teacher detail modal has bounded scrolling layout and unique handlers', () => {
+  const j = read('miniprogram/pages/admin/teachers/index.js');
+  const css = read('miniprogram/pages/admin/teachers/index.wxss');
+  has(css, /teacher-detail-sheet[\s\S]*max-height/, 'detail modal needs a viewport height limit');
+  has(css, /teacher-detail-scroll[\s\S]*overflow-y:\s*auto/, 'detail body needs independent vertical scrolling');
+  assert.equal((j.match(/^\s*detailModalVisible:\s*false,/gm) || []).length, 1, 'duplicate detailModalVisible state');
+  assert.equal((j.match(/onCloseDetails\s*\(/g) || []).length, 1, 'duplicate onCloseDetails handler');
+});

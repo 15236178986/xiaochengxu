@@ -1,0 +1,7 @@
+const fs=require('node:fs');
+const app='miniprogram/app.json';let cfg=JSON.parse(fs.readFileSync(app,'utf8'));if(!cfg.pages.includes('pages/admin/examples/index'))cfg.pages.splice(cfg.pages.indexOf('pages/admin/bookings/index'),0,'pages/admin/examples/index');fs.writeFileSync(app,JSON.stringify(cfg,null,2));
+const jsPath='miniprogram/pages/admin/dashboard/index.js';let js=fs.readFileSync(jsPath,'utf8');js=js.replace("isRealAdmin:false,todos:","isRealAdmin:false,adminInfo:{name:'管理员',adminNo:''},demoSummary:{},todos:");js=js.replace("if(r.ok)this.setData({todos:","if(r.ok)this.setData({adminInfo:r.adminInfo||this.data.adminInfo,demoSummary:r.demoSummary||{},todos:");fs.writeFileSync(jsPath,js);
+const wPath='miniprogram/pages/admin/dashboard/index.wxml';let w=fs.readFileSync(wPath,'utf8');const anchor='  <view class="card card-mint">';const block=`  <view class="card admin-identity-card"><view class="section-title">管理员账号</view><view class="admin-identity-name">{{adminInfo.name}}</view><view class="section-sub">管理号：{{adminInfo.adminNo}}</view></view>
+  <view class="card demo-entry-card" data-url="/pages/admin/examples/index" bindtap="goNav"><view><view class="section-title">示例数据管理</view><view class="section-sub">教师 {{demoSummary.teachers||0}} · 学生 {{demoSummary.users||0}} · 课时包 {{demoSummary.packages||0}} · 课程 {{demoSummary.bookings||0}}</view></view><text class="demo-entry-arrow">管理示例数据 ›</text></view>
+`;
+if(!w.includes('示例数据管理'))w=w.replace(anchor,block+anchor);fs.writeFileSync(wPath,w);

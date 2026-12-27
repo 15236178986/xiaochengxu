@@ -1,0 +1,16 @@
+.qr-img {
+  width: 320rpx;
+  height: 320rpx;
+  display: block;
+  margin: 0 auto;
+  border-radius: 16rpx;
+}
+.qr-placeholder {
+  background: #F1F5F9;
+  border: 2rpx dashed #CBD5E1;
+  border-radius: 16rpx;
+  padding: 48rpx 20rpx;
+  text-align: center;
+  color: #64748B;
+  font-size: 24rpx;
+}

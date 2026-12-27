@@ -1,0 +1,37 @@
+const fs=require('node:fs');
+const p='cloudfunctions/admin/index.js';let s=fs.readFileSync(p,'utf8');
+s=s.replace("async function getAllRows(collectionName, where = {}) {", "function isDemoRecord(row) { return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo')); }\n\nasync function getAllRows(collectionName, where = {}) {");
+s=s.replace("    await requireAdmin(openid);", "    const adminUser = await requireAdmin(openid);");
+const oldBlock = `      const students = (uRes.data || []).filter((u) => u.role === 'student');
+      const teachers = tRes.data || [];
+      const internals = tiRes.data || [];
+      const allPackages = pRes.data || [];
+      const allBookings = bRes.data || [];
+
+      let bookings = allBookings;
+      let packages = allPackages;`;
+const newBlock = `      const allUsers = uRes.data || [];
+      const allTeachers = tRes.data || [];
+      const allPackages = pRes.data || [];
+      const allBookings = bRes.data || [];
+      const allCodes = cRes.data || [];
+      const students = allUsers.filter((u) => u.role === 'student' && !isDemoRecord(u));
+      const teachers = allTeachers.filter((t) => !isDemoRecord(t));
+      const internals = tiRes.data || [];
+      const realPackages = allPackages.filter((p) => !isDemoRecord(p));
+      const realBookings = allBookings.filter((b) => !isDemoRecord(b));
+      const realCodes = allCodes.filter((c) => !isDemoRecord(c));
+
+      let bookings = realBookings;
+      let packages = realPackages;`;
+if(!s.includes(oldBlock)) throw Error('dashboard block not found');
+s=s.replace(oldBlock,newBlock);
+s=s.replace("const pendingTeachers = teachers.filter((t) => t.auditStatus === 'pending').length;", "const pendingTeachers = teachers.filter((t) => t.auditStatus === 'pending' && !t.isAdmin).length;");
+s=s.replace("const pendingReview = allBookings.filter", "const pendingReview = realBookings.filter");
+s=s.replace("const pendingParentConfirm = allBookings.filter", "const pendingParentConfirm = realBookings.filter");
+s=s.replace("const pendingConfirmOver24 = allBookings.filter", "const pendingConfirmOver24 = realBookings.filter");
+s=s.replace("const pendingClosePackages = allPackages.filter", "const pendingClosePackages = realPackages.filter");
+s=s.replace("subjects: [...new Set(allBookings.map", "subjects: [...new Set(realBookings.map");
+s=s.replace("teachers: teachers.filter((t) => !t.isDemo && !t.isExample && !t.isTest && !t.isAdmin && Boolean(t.userId))", "teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId))");
+s=s.replace("codes: cRes.data || [],\n        packages: allPackages,", "codes: realCodes,\n        packages,\n        adminInfo: { name: adminUser.name || '管理员', adminNo: adminUser.adminNo || adminUser._id },\n        demoSummary: { users: allUsers.filter(isDemoRecord).length, teachers: allTeachers.filter(isDemoRecord).length, packages: allPackages.filter(isDemoRecord).length, bookings: allBookings.filter(isDemoRecord).length, inviteCodes: allCodes.filter(isDemoRecord).length },");
+fs.writeFileSync(p,s);

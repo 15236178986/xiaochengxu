@@ -1,0 +1,6 @@
+<view class="page-wrap">
+  <view class="card card-mint"><view class="section-title">示例数据管理</view><view class="section-sub">示例记录与真实业务隔离。清理前检查关联关系，存在真实数据关联时自动阻止删除。</view><view class="demo-actions"><button class="btn btn-outline btn-sm" loading="{{busy}}" bindtap="onTagKnown">识别并标记旧示例</button><button class="btn btn-danger btn-sm" loading="{{busy}}" bindtap="onDeleteAll">安全清理示例</button></view></view>
+  <view class="demo-summary"><view class="demo-count" wx:for="{{groups}}" wx:key="key"><text>{{summary[item.key] || 0}}</text><view>{{item.title}}</view></view></view>
+  <view class="card" wx:for="{{groups}}" wx:key="key"><view class="section-title">{{item.title}} <text class="tag tag-warn">示例</text></view><view wx:if="{{item.items.length}}"><view class="demo-row" wx:for="{{item.items}}" wx:for-item="record" wx:key="_id"><view class="demo-name">{{record.name}}</view><view class="demo-meta">{{record._id}} <text wx:if="{{record.status}}">· {{record.status}}</text></view></view></view><view class="section-sub" wx:else>暂无示例记录</view></view>
+  <button class="btn btn-outline" style="width:100%;margin:20rpx 0 130rpx;" bindtap="goBack">返回管理总览</button>
+</view>

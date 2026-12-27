@@ -1,0 +1,27 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/student/index/index",
+    "pages/student/detail/index",
+    "pages/student/packages/index",
+    "pages/student/bookings/index",
+    "pages/teacher/dashboard/index",
+    "pages/teacher/profile/index",
+    "pages/teacher/packages/index",
+    "pages/teacher/bookings/index",
+    "pages/admin/dashboard/index",
+    "pages/admin/teachers/index",
+    "pages/admin/packages/index",
+    "pages/admin/codes/index",
+    "pages/admin/examples/index",
+    "pages/admin/bookings/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "青伴课堂",
+    "navigationBarBackgroundColor": "#0F766E",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F8FAFC"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

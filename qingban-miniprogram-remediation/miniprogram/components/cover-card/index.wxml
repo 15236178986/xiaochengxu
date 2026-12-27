@@ -1,0 +1,36 @@
+<view class="cover-card" bindtap="onTapCard">
+  <view class="cover-main">
+    <view class="portrait-wrap">
+      <image wx:if="{{teacher.photoUrl}}" class="portrait-img" src="{{teacher.photoUrl}}" mode="aspectFill" />
+      <view wx:else class="portrait-fallback" style="background: linear-gradient(155deg, {{teacher.themeColor || '#0F766E'}} 0%, #0D9488 100%);">
+        <text class="portrait-initial">{{teacher.avatarInitial || '师'}}</text>
+        <text class="portrait-role">严选导师</text>
+      </view>
+    </view>
+
+    <view class="cover-info">
+      <view class="cover-head">
+        <text class="cover-name">{{teacher.name}}</text>
+        <text class="cover-year" wx:if="{{teacher.gradeYear}}">{{teacher.gradeYear}}</text>
+      </view>
+      <view class="cover-school" wx:if="{{teacher.schoolTag}}">{{teacher.schoolTag}}</view>
+      <view class="cover-tags">
+        <text class="tag" wx:for="{{teacher.subjects}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="cover-tagline">{{teacher.tagline || '耐心拆解每道思路，稳步建立学科信心'}}</view>
+
+      <view class="video-mini">
+        <image wx:if="{{teacher.videoCoverUrl}}" class="video-mini-img" src="{{teacher.videoCoverUrl}}" mode="aspectFill" />
+        <view wx:else class="video-mini-bg">
+          <view class="board-line board-line-lg"></view>
+          <view class="board-line board-line-sm"></view>
+        </view>
+        <view class="video-mini-scrim"></view>
+        <view class="video-mini-play">
+          <view class="play-triangle"></view>
+        </view>
+        <view class="video-mini-pill">{{teacher.videoUrl ? (teacher.videoDuration ? '试讲预览 · ' + teacher.videoDuration : '试讲预览') : '待传试讲'}}</view>
+      </view>
+    </view>
+  </view>
+</view>

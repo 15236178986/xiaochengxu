@@ -1,0 +1,5 @@
+.tag-on {
+  background: #0F766E;
+  color: #FFFFFF;
+  border-color: #0F766E;
+}

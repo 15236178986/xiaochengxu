@@ -1,0 +1,13 @@
+[
+  {
+    "_id": "global_config",
+    "wecomInviteText": "青伴老师对接群口令：QB-TEACHER-2026（请通过教务企微二维码入群领取课表模板与排课规范）",
+    "wecomQrUrl": "",
+    "wecomQrTip": "管理员可在后台上传真实企微二维码图片 URL 或云存储 fileID",
+    "trialCap": 6,
+    "autoConfirmHours": 48,
+    "cancelThresholdHours": 2,
+    "courtesyLimitHours": 3,
+    "updatedAt": "2026-12-24T08:00:00.000Z"
+  }
+]

@@ -1,0 +1,121 @@
+[
+  {
+    "_id": "teacher_001",
+    "isDemo": true,
+    "userId": "user_teacher_001",
+    "name": "沈若曦",
+    "avatarInitial": "沈",
+    "themeColor": "#0F766E",
+    "schoolTag": "华东重点师范 · 数学系",
+    "gradeYear": "大三",
+    "subjects": [
+      "数学",
+      "物理"
+    ],
+    "grades": [
+      "初一",
+      "初二",
+      "初三",
+      "高一"
+    ],
+    "mode": "线上腾讯会议",
+    "tagline": "擅长几何辅助线拆解与错题归因",
+    "bio": "注重先梳理解题思路再做变式训练，课后提供清晰知识梳理与薄弱点复盘。",
+    "availableSlots": [
+      "周二 19:00-20:30",
+      "周四 19:00-20:30",
+      "周六 10:00-11:30"
+    ],
+    "highlights": [
+      "板书条理清晰",
+      "耐心引导提问",
+      "作业反馈及时"
+    ],
+    "auditStatus": "approved",
+    "dispatchPaused": false,
+    "isBlacklisted": false,
+    "courtesyQuotaHours": 3,
+    "courtesyUsedHours": 1,
+    "updatedAt": "2026-12-23T12:00:00.000Z",
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "teacher_002",
+    "isDemo": true,
+    "userId": "user_teacher_002",
+    "name": "陆景行",
+    "avatarInitial": "陆",
+    "themeColor": "#0D9488",
+    "schoolTag": "双一流理工 · 物理学院",
+    "gradeYear": "研一",
+    "subjects": [
+      "物理",
+      "化学"
+    ],
+    "grades": [
+      "初三",
+      "高一",
+      "高二",
+      "高三"
+    ],
+    "mode": "线上腾讯会议",
+    "tagline": "力学电磁模型化，公式推导一步到位",
+    "bio": "熟悉新高考选科物理重难点，善于用生活实例帮助学生理解抽象受力与电路。",
+    "availableSlots": [
+      "周三 20:00-21:30",
+      "周五 19:30-21:00",
+      "周日 14:00-16:00"
+    ],
+    "highlights": [
+      "模型总结强",
+      "节奏稳健",
+      "高频考点梳理"
+    ],
+    "auditStatus": "approved",
+    "dispatchPaused": false,
+    "isBlacklisted": false,
+    "courtesyQuotaHours": 3,
+    "courtesyUsedHours": 0,
+    "updatedAt": "2026-12-23T14:00:00.000Z",
+    "dataOrigin": "demo"
+  },
+  {
+    "_id": "teacher_003",
+    "isDemo": true,
+    "userId": "user_teacher_003",
+    "name": "许嘉禾",
+    "avatarInitial": "许",
+    "themeColor": "#14B8A6",
+    "schoolTag": "省属重点高校 · 英语教育",
+    "gradeYear": "大四",
+    "subjects": [
+      "英语"
+    ],
+    "grades": [
+      "四年级",
+      "五年级",
+      "六年级",
+      "初一",
+      "初二"
+    ],
+    "mode": "线上腾讯会议",
+    "tagline": "阅读逻辑与写作句型双线提升",
+    "bio": "课堂互动自然，注重发音纠正与长难句拆分，帮助学生建立英语输出自信。",
+    "availableSlots": [
+      "周一 18:30-20:00",
+      "周六 14:00-15:30"
+    ],
+    "highlights": [
+      "亲和力强",
+      "互动节奏好",
+      "句型模板实用"
+    ],
+    "auditStatus": "pending",
+    "dispatchPaused": false,
+    "isBlacklisted": false,
+    "courtesyQuotaHours": 3,
+    "courtesyUsedHours": 0,
+    "updatedAt": "2026-12-22T09:15:00.000Z",
+    "dataOrigin": "demo"
+  }
+]

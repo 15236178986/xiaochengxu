@@ -1,0 +1,56 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+
+  <view class="search-panel">
+    <view class="search-bar">
+      <text class="search-icon">搜</text>
+      <input class="search-input" placeholder="搜索老师、院校或学科" value="{{keyword}}" bindinput="onKeywordInput" confirm-type="search" bindconfirm="onSearch" />
+      <text class="search-clear" wx:if="{{keyword}}" bindtap="onClearKeyword">清空</text>
+      <view class="search-btn" bindtap="onSearch">查找</view>
+    </view>
+    <scroll-view scroll-x class="chip-scroll" enable-flex="true">
+      <view class="chip-row">
+        <text wx:for="{{subjects}}" wx:key="*this" data-subject="{{item}}" bindtap="onSelectSubject"
+          class="filter-chip {{activeSubject === item ? 'active' : ''}}">{{item}}</text>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="card card-mint quota-card">
+    <view class="row-between">
+      <view class="section-title" style="margin-bottom: 0; font-size: 28rpx;">我的试课额度</view>
+      <text class="tag {{quota.trialLocked ? 'tag-danger' : ''}}">{{quota.trialLocked ? '已达上限' : '可正常预约'}}</text>
+    </view>
+    <view class="grid-3" style="margin-top: 14rpx;">
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{quota.trialUsedCount}}/{{quota.trialCap}}</view>
+        <view class="stat-label">已用试课</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{quota.trialQuota}}</view>
+        <view class="stat-label">剩余额度</view>
+      </view>
+      <view class="grid-item stat-box">
+        <view class="stat-num">{{quota.trialCap}}</view>
+        <view class="stat-label">总次数上限</view>
+      </view>
+    </view>
+    <view class="section-sub" style="margin-top: 12rpx;" wx:if="{{quota.trialLocked}}">
+      试课次数已用完或剩余为0，如需继续试课，请联系管理员增加次数（最多6次）。
+    </view>
+  </view>
+
+  <block wx:if="{{teachers.length > 0}}">
+    <cover-card wx:for="{{teachers}}" wx:key="_id" teacher="{{item}}" bind:select="onSelectTeacher" />
+  </block>
+  <view class="card empty-box" wx:else>暂无符合条件的老师</view>
+
+  <view class="bottom-nav">
+    <view class="nav-item active" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view>
+    <view class="nav-item" data-url="/pages/student/packages/index" bindtap="goNav">我的老师</view>
+    <view class="nav-item" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view>
+  </view>
+</view>

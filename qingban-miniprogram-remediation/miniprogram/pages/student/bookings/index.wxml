@@ -1,0 +1,18 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}"><text class="admin-back-label">当前为管理员预览视角</text><view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view></view>
+  <view class="section-title">我的预约与课堂回执</view>
+  <block wx:if="{{bookings.length > 0}}">
+    <view class="card" wx:for="{{bookings}}" wx:key="_id">
+      <view class="row-between"><view class="row"><text class="tag">{{typeMap[item.type] || item.type}}</text><text style="font-weight:700;">{{item.teacherName}} · {{item.subject}}</text></view><text class="tag {{item.status === 'no_show' ? 'tag-danger' : (item.status === 'pending_parent_confirm' || item.status === 'pending_confirm' ? 'tag-warn' : 'tag-muted')}}">{{statusMap[item.status] || item.status}}</text></view>
+      <view class="section-sub" style="margin-top:10rpx;">时间：{{item.displayTime}}</view><view class="section-sub">会议：{{item.meetingNote || '待更新'}}</view>
+      <view class="section-sub" wx:if="{{item.status === 'pending_review'}}">回执已提交，等待管理员审核；审核期限为24小时。</view>
+      <view class="section-sub" wx:if="{{item.status === 'revision_required'}}">管理员要求修改：{{item.reviewReason || '请联系老师了解修改内容'}}</view>
+      <view class="section-sub" wx:if="{{!isRealAdmin && (item.status === 'pending_parent_confirm' || item.status === 'pending_confirm')}}">请在48小时内确认：{{item.parentRemainingText}}</view>
+      <view class="card card-mint" style="margin-top:14rpx;margin-bottom:0;" wx:if="{{item.lessonLog}}"><view style="font-weight:600;margin-bottom:6rpx;">结构化课堂记录</view><view class="section-sub">知识点：{{item.lessonLog.knowledgePoints}}</view><view class="section-sub">薄弱点：{{item.lessonLog.weakPoints || '无'}}</view><view class="section-sub">作业：{{item.lessonLog.homework || '无'}}</view><view class="section-sub">下次计划：{{item.lessonLog.nextPlan || '无'}}</view><view class="row-between" style="margin-top:8rpx;" wx:if="{{item.lessonLog.replayLink}}"><text class="section-sub flex-1">回放提取码：{{item.lessonLog.replayCode || '无'}}</text><button class="btn btn-outline btn-sm" data-text="{{item.lessonLog.replayLink}} 提取码:{{item.lessonLog.replayCode}}" bindtap="onCopyReplay">复制回放</button></view></view>
+      <view class="section-sub" wx:if="{{item.autoConfirmed}}">系统超时自动消课（非家长主动确认）</view>
+      <view class="row" style="margin-top:16rpx;justify-content:flex-end;"><button class="btn btn-danger btn-sm" wx:if="{{!isRealAdmin && (item.status === 'pending_teacher' || item.status === 'confirmed')}}" data-id="{{item._id}}" bindtap="onCancel">取消预约</button><button class="btn btn-primary btn-sm" wx:if="{{!isRealAdmin && (item.status === 'pending_parent_confirm' || item.status === 'pending_confirm')}}" data-id="{{item._id}}" bindtap="onConfirm">确认消课</button></view>
+    </view>
+  </block>
+  <view class="card empty-box" wx:else>暂无预约记录</view>
+  <view class="bottom-nav"><view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view><view class="nav-item" data-url="/pages/student/packages/index" bindtap="goNav">我的老师</view><view class="nav-item active" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view></view>
+</view>

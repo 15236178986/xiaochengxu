@@ -1,0 +1,129 @@
+const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
+
+Page({
+  data: {
+    isRealAdmin: false,
+    auditStatusMap: { approved: '已通过', pending: '待审核', rejected: '已驳回', off: '已下架' },
+    filterTabs: [
+      { key: 'all', label: '全部' },
+      { key: 'approved', label: '已通过' },
+      { key: 'pending', label: '待审核' },
+      { key: 'off', label: '已下架' }
+    ],
+    activeFilter: 'all',
+    searchText: '',
+    teachers: [],
+    filteredTeachers: [],
+    selected: null,
+    detailModalVisible: false,
+    gradeInput: 'A',
+    scoreInput: '88',
+    evalNoteInput: '',
+    vioMemo: '',
+    giftQuotaInput: '1'
+  },
+  onShow() {
+    if (!ensureRole('admin')) return;
+    this.setData({ isRealAdmin: isRealAdmin() });
+    this.loadData();
+  },
+  async loadData() {
+    const res = await callCloud('admin', { action: 'getDashboard' });
+    if (res.ok) {
+      const list = res.teachers || [];
+      this.setData({ teachers: list }, () => this.applyFilter());
+      if (this.data.selected) {
+        const refreshed = list.find((t) => t._id === this.data.selected._id) || null;
+        this.setData({ selected: refreshed });
+      }
+    }
+  },
+  applyFilter() {
+    const kw = String(this.data.searchText || '').trim().toLowerCase();
+    const filterKey = this.data.activeFilter;
+    const filtered = (this.data.teachers || []).filter((t) => {
+      if (filterKey !== 'all') {
+        const st = t.auditStatus || 'pending';
+        if (filterKey === 'off') {
+          if (st !== 'off' && st !== 'rejected' && !t.isBlacklisted) return false;
+        } else if (st !== filterKey) {
+          return false;
+        }
+      }
+      if (kw) {
+        const hay = [
+          t.name || '',
+          t.schoolTag || '',
+          (t.subjects || []).join(' ')
+        ].join(' ').toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+    this.setData({ filteredTeachers: filtered });
+  },
+  onSearchInput(e) {
+    this.setData({ searchText: e.detail.value }, () => this.applyFilter());
+  },
+  onClearSearch() {
+    this.setData({ searchText: '' }, () => this.applyFilter());
+  },
+  onSelectFilter(e) {
+    this.setData({ activeFilter: e.currentTarget.dataset.key }, () => this.applyFilter());
+  },
+  onSelectTeacher(e) {
+    const id = e.currentTarget.dataset.id;
+    const t = this.data.teachers.find((x) => x._id === id);
+    if (!t) return;
+    this.setData({
+      selected: t,
+      detailModalVisible: true,
+      gradeInput: (t.internal && t.internal.internalGrade) || 'A',
+      scoreInput: String((t.internal && t.internal.internalScore) || 85),
+      evalNoteInput: (t.internal && t.internal.trialEvalNote) || '',
+      giftQuotaInput: '1'
+    });
+  },
+  onCloseDetails() { this.setData({ detailModalVisible: false }); },
+  noop() {},
+  onInput(e) {
+    this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+  },
+  async onAudit(e) {
+    const status = e.currentTarget.dataset.status;
+    const res = await callCloud('admin', {
+      action: 'auditTeacher',
+      teacherId: this.data.selected._id,
+      auditStatus: status,
+      internalGrade: this.data.gradeInput,
+      internalScore: Number(this.data.scoreInput || 0),
+      trialEvalNote: this.data.evalNoteInput
+    });
+    if (res.ok) {
+      wx.showToast({ title: '已更新审核与评级', icon: 'success' });
+      this.loadData();
+    }
+  },
+  async onGrantTeacherGift() { const delta = Number(this.data.giftQuotaInput || 0); const r = await callCloud("admin", { action: "adjustTeacherGiftQuota", teacherId: this.data.selected._id, delta, reason: "管理员分配老师赠课额度" }); if (r.ok) { wx.showToast({ title: "赠课额度已发放", icon: "success" }); this.loadData(); } },
+  async onViolation(e) {
+    const vType = e.currentTarget.dataset.type;
+    const res = await callCloud('admin', {
+      action: 'recordViolation',
+      teacherId: this.data.selected._id,
+      violationType: vType,
+      memo: this.data.vioMemo
+    });
+    if (res.ok) {
+      wx.showModal({ title: '违约处置已记录', content: res.message, showCancel: false });
+      this.setData({ vioMemo: '',
+    giftQuotaInput: '1' });
+      this.loadData();
+    }
+  },
+  goNav(e) {
+    wx.reLaunch({ url: e.currentTarget.dataset.url });
+  },
+  onSwitchRole(e) {
+    getApp().switchViewRole(e.currentTarget.dataset.role);
+  }
+});

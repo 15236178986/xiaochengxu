@@ -1,0 +1,25 @@
+<view class="page-wrap">
+  <view class="login-hero">
+    <view class="hero-badge">青伴课堂</view>
+    <view class="hero-title">一对一学习预约与课堂记录</view>
+    <view class="hero-sub">系统按微信身份严格隔离角色，首次进入请核销教务发放的一次性邀请码</view>
+  </view>
+
+  <view class="card" wx:if="{{loading}}">
+    <view class="empty-box" style="padding: 40rpx 0;">正在识别微信身份...</view>
+  </view>
+
+  <view class="card" wx:else>
+    <view class="section-title">一次性邀请码绑定</view>
+    <text class="field-label">邀请码（核销即绑定当前微信，立即失效）</text>
+    <input class="input" placeholder="例如：STU-REVIEW-01" value="{{code}}" bindinput="onInputCode" />
+    <text class="field-label">称呼（选填）</text>
+    <input class="input" placeholder="填写你的姓名或常用称呼" value="{{name}}" bindinput="onInputName" />
+    <text class="field-label">年级（学员选填）</text>
+    <input class="input" placeholder="例如：初二 / 高一" value="{{grade}}" bindinput="onInputGrade" />
+    <button class="btn btn-primary" style="width: 100%; margin-top: 8rpx;" loading="{{submitting}}" bindtap="onBind">确认绑定并进入</button>
+    <view class="section-sub" style="margin-top: 20rpx; line-height: 1.6;">
+      说明：本平台仅提供学习预约、课时记录与课堂回执服务。如需重新绑定，请联系教务管理员重置。
+    </view>
+  </view>
+</view>
