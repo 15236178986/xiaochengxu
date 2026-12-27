@@ -161,11 +161,20 @@ jobs:
           done
           unzip -Z1 /tmp/qingban-deploy/admin.zip | grep -qx 'node_modules/xlsx/package.json'
           echo "Built five self-contained CloudBase function archives."
-      - name: Upload self-contained deployment archives
+      - name: Package complete WeChat project source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd qingban-miniprogram-remediation && zip -qr /tmp/qingban-project-source.zip . -x '*/node_modules/*' 'node_modules/*')
+          unzip -Z1 /tmp/qingban-project-source.zip | grep -qx 'project.config.json'
+          echo "Packaged the complete WeChat project source without installed node_modules."
+      - name: Upload self-contained deployment archives and project source
         uses: actions/upload-artifact@v4
         with:
-          name: qingban-cloudfunctions-${{ github.sha }}
-          path: /tmp/qingban-deploy/*.zip
+          name: qingban-delivery-${{ github.sha }}
+          path: |
+            /tmp/qingban-deploy/*.zip
+            /tmp/qingban-project-source.zip
           if-no-files-found: error
           retention-days: 14
       - name: Commit generated dependency lockfiles
