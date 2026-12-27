@@ -29,7 +29,7 @@ function isDemoRecord(row) {
 async function filterOperationalCandidates(rows) {
   const eligible = [];
   for (const booking of rows) {
-    if (isDemoRecord(booking) || !booking.studentId) continue;
+    if (isDemoRecord(booking) || !booking.studentId || !booking.teacherId) continue;
     const studentRes = await db.collection('users').doc(booking.studentId).get();
     const student = studentRes.data;
     if (!student || isDemoRecord(student) || student.role !== 'student') continue;
