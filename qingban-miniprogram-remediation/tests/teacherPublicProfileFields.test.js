@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { sanitizeTeacher } = require('../cloudfunctions/student/teacherProfileSerializer');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('public teacher profile keeps education, degree, experience and specialties without exposing internal fields', () => {
+  const teacher = sanitizeTeacher({
+    _id: 'teacher-public',
+    name: '教师甲',
+    education: '硕士研究生',
+    degree: '教育学硕士',
+    teachingExperience: '五年中小学数学教学经验',
+    teachingStyle: '重视启发式教学',
+    specialties: ['初中数学', '函数专题'],
+    internalGrade: 'A',
+    teacherGiftQuota: 20,
+    auditStatus: 'approved'
+  });
+
+  assert.equal(teacher.education, '硕士研究生');
+  assert.equal(teacher.degree, '教育学硕士');
+  assert.equal(teacher.teachingExperience, '五年中小学数学教学经验');
+  assert.equal(teacher.teachingStyle, '重视启发式教学');
+  assert.deepEqual(teacher.specialties, ['初中数学', '函数专题']);
+  assert.equal('internalGrade' in teacher, false);
+  assert.equal('teacherGiftQuota' in teacher, false);
+  assert.equal('auditStatus' in teacher, false);
+});
+
+test('teacher profile editor loads, edits and saves the public education and experience fields', () => {
+  const js = read('miniprogram/pages/teacher/profile/index.js');
+  const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
+  const backend = read('cloudfunctions/teacher/index.js');
+
+  for (const field of ['education', 'degree', 'teachingExperience', 'specialties']) {
+    assert.match(js, new RegExp(field));
+    assert.match(wxml, new RegExp('data-field="' + field + '"'));
+    assert.match(backend, new RegExp(field));
+  }
+});
+
+test('student teacher detail renders the public education, degree, experience and specialties', () => {
+  const wxml = read('miniprogram/pages/student/detail/index.wxml');
+  for (const field of ['education', 'degree', 'teachingExperience', 'specialties']) {
+    assert.ok(wxml.includes('teacher.' + field), 'student detail should render teacher.' + field);
+  }
+});
