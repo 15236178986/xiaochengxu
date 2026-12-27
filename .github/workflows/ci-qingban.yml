@@ -15,7 +15,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: qingban-remediation-${{ github.head_ref || github.ref_name }}
+  group: qingban-remediation-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   validate:
