@@ -17,7 +17,7 @@ Page({
     submitting: false,
     showVideoModal: false,
     selectedVideo: null,
-    videoPlatformHint: '外部观看'
+    videoPlatformHint: '外部链接'
   },
   onLoad(options) {
     if (!ensureRole('student')) return;
