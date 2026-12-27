@@ -184,71 +184,103 @@ exports.main = async (event) => {
 
     if (action === 'auditTeacher') {
       const { teacherId, auditStatus, internalGrade, internalScore, trialEvalNote } = event;
-      await db.collection('teachers').doc(teacherId).update({
-        data: { auditStatus, updatedAt: nowIso }
-      });
-      const tiRes = await db.collection('teacher_internal').where({ teacherId }).limit(1).get();
-      if (tiRes.data && tiRes.data[0]) {
-        await db.collection('teacher_internal').doc(tiRes.data[0]._id).update({
+      await db.runTransaction(async tx => {
+        const teacherRef = tx.collection('teachers').doc(teacherId);
+        const teacherRes = await teacherRef.get();
+        const teacher = teacherRes.data;
+        const ownerRes = teacher && teacher.userId
+          ? await tx.collection('users').doc(teacher.userId).get()
+          : { data: null };
+        assertOperationalTeacher(teacher, ownerRes.data);
+        await teacherRef.update({
           data: {
-            internalGrade: internalGrade ?? tiRes.data[0].internalGrade,
-            internalScore: Number(internalScore ?? tiRes.data[0].internalScore ?? 0),
-            trialEvalNote: trialEvalNote ?? tiRes.data[0].trialEvalNote,
+            auditStatus,
+            operationHistory: [...(teacher.operationHistory || []), {
+              action: 'admin_audit_teacher', by: openid, at: nowIso, auditStatus
+            }],
             updatedAt: nowIso
           }
         });
-      }
+        const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
+        if (tiRes.data && tiRes.data[0]) {
+          await tx.collection('teacher_internal').doc(tiRes.data[0]._id).update({
+            data: {
+              internalGrade: internalGrade ?? tiRes.data[0].internalGrade,
+              internalScore: Number(internalScore ?? tiRes.data[0].internalScore ?? 0),
+              trialEvalNote: trialEvalNote ?? tiRes.data[0].trialEvalNote,
+              updatedAt: nowIso
+            }
+          });
+        }
+      });
       return { ok: true, message: `已完成审核操作：${auditStatus}` };
     }
 
-    if (action === 'recordViolation') {
+        if (action === 'recordViolation') {
       const { teacherId, violationType, memo } = event;
-      const tiRes = await db.collection('teacher_internal').where({ teacherId }).limit(1).get();
-      const ti = tiRes.data && tiRes.data[0];
-      const existingVios = (ti && ti.violations) || [];
-      let penalty = '';
-      let patchTeacher = { updatedAt: nowIso };
-      let internalMemo = (ti && ti.internalMemo) || (ti && ti.settlementMemo) || '';  
+      const result = await db.runTransaction(async tx => {
+        const teacherRef = tx.collection('teachers').doc(teacherId);
+        const teacherRes = await teacherRef.get();
+        const teacher = teacherRes.data;
+        const ownerRes = teacher && teacher.userId
+          ? await tx.collection('users').doc(teacher.userId).get()
+          : { data: null };
+        assertOperationalTeacher(teacher, ownerRes.data);
+        const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
+        const ti = tiRes.data && tiRes.data[0];
+        const existingVios = (ti && ti.violations) || [];
+        let penalty = '';
+        const patchTeacher = {};
+        let internalMemo = (ti && ti.internalMemo) || (ti && ti.settlementMemo) || '';
 
-      if (violationType === 'trial_no_show') {
-        const trialCount = existingVios.filter((v) => v.type === 'trial_no_show').length;
-        if (trialCount === 0) {
-          penalty = '首次试课放鸽子：警告降级并暂停派单7–14天';
-          patchTeacher.dispatchPaused = true;
-        } else {
-          penalty = '二次试课放鸽子：下架拉黑';
+        if (violationType === 'trial_no_show') {
+          const trialCount = existingVios.filter((v) => v.type === 'trial_no_show').length;
+          if (trialCount === 0) {
+            penalty = '首次试课放鸽子：警告降级并暂停派单7–14天';
+            patchTeacher.dispatchPaused = true;
+          } else {
+            penalty = '二次试课放鸽子：下架拉黑';
+            patchTeacher.isBlacklisted = true;
+            patchTeacher.dispatchPaused = true;
+          }
+        } else if (violationType === 'formal_no_show') {
+          penalty = '正课放鸽子致使退课：直接下架拉黑并生成内部异常处理备忘';
           patchTeacher.isBlacklisted = true;
           patchTeacher.dispatchPaused = true;
+          internalMemo = `[${nowIso.slice(0, 10)}] 正课放鸽子触发下架拉黑，需核查课程与订单记录。${memo || ''}`;
         }
-      } else if (violationType === 'formal_no_show') {
-        penalty = '正课放鸽子致使退课：直接下架拉黑并生成内部异常处理备忘';
-        patchTeacher.isBlacklisted = true;
-        patchTeacher.dispatchPaused = true;
-        internalMemo = `[${nowIso.slice(0, 10)}] 正课放鸽子触发下架拉黑，需核查课程与订单记录。${memo || ''}`;
-      }
 
-      const newVio = {
-        id: `vio_${Date.now()}`,
-        type: violationType,
-        date: nowIso.slice(0, 10),
-        penalty,
-        memo: memo || ''
-      };
-
-      await db.collection('teachers').doc(teacherId).update({ data: patchTeacher });
-      if (ti) {
-        await db.collection('teacher_internal').doc(ti._id).update({
+        const newVio = {
+          id: `vio_${Date.now()}`,
+          type: violationType,
+          date: nowIso.slice(0, 10),
+          penalty,
+          memo: memo || ''
+        };
+        await teacherRef.update({
           data: {
-            violations: [...existingVios, newVio],
-            internalMemo,
+            ...patchTeacher,
+            operationHistory: [...(teacher.operationHistory || []), {
+              action: 'admin_record_violation', by: openid, at: nowIso, violation: newVio
+            }],
             updatedAt: nowIso
           }
         });
-      }
-      return { ok: true, message: penalty };
+        if (ti) {
+          await tx.collection('teacher_internal').doc(ti._id).update({
+            data: {
+              violations: [...existingVios, newVio],
+              internalMemo,
+              updatedAt: nowIso
+            }
+          });
+        }
+        return { penalty };
+      });
+      return { ok: true, message: result.penalty };
     }
 
-    if (action === 'generateInviteCode') {
+        if (action === 'generateInviteCode') {
       const { role, presetName, presetGrade, presetTrialQuota, note } = event; const initialTrialQuota = role === 'student' ? Number(presetTrialQuota ?? 1) : 0; if (role === 'student' && (!Number.isInteger(initialTrialQuota) || initialTrialQuota < 1 || initialTrialQuota > 6)) return { ok:false, message:'学员邀请码初始试课次数须为1至6次' };
       const prefix = role === 'teacher' ? 'TCH' : 'STU';
       const code = makeCode(prefix);
@@ -355,9 +387,15 @@ exports.main = async (event) => {
       await db.runTransaction(async tx => {
         const ref = tx.collection('packages').doc(packageId);
         const res = await ref.get(), pkg = res.data;
-        if (!pkg || pkg.status !== 'pending_close') throw Error('该课时包不在待确认结单状态');
+        assertOperationalPackage(pkg);
+        if (pkg.status !== 'pending_close') throw Error('该课时包不在待确认结单状态');
         if (Number(pkg.remainingLessons || 0) !== 0 || Number(pkg.pendingLessons || 0) !== 0) throw Error('课时包仍有剩余课时或待确认课程，不能结单');
-        await ref.update({data:{status:'closed',closedAt:nowIso,updatedAt:nowIso}});
+        await ref.update({data:{
+          status:'closed',
+          closedAt:nowIso,
+          operationHistory:[...(pkg.operationHistory||[]),{action:'admin_confirm_close',by:openid,at:nowIso}],
+          updatedAt:nowIso
+        }});
       });
       return {ok:true,message:'已确认结单'};
     }
