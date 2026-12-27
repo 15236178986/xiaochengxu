@@ -16,12 +16,14 @@ async function requireStudent(openid, previewStudentId) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
-  if (!user || (user.role !== 'student' && user.role !== 'admin')) throw new Error('无权限：仅学生账号可访问');
+  if (!user || isDemoRecord(user) || (user.role !== 'student' && user.role !== 'admin')) {
+    throw new Error('无权限：示例账号不可进入真实学员业务流程');
+  }
   if (user.role === 'admin') {
     if (!previewStudentId) throw new Error('请先在管理总览选择要预览的真实学员');
     const targetRes = await db.collection('users').doc(previewStudentId).get();
     const target = targetRes.data;
-    if (!target || target.role !== 'student') throw new Error('所选学员不存在或不可预览');
+    if (!target || target.role !== 'student' || isDemoRecord(target)) throw new Error('所选学员不存在、属于示例数据或不可预览');
     return { user: target, isPreviewAdmin: true };
   }
   return { user, isPreviewAdmin: false };
@@ -29,13 +31,11 @@ async function requireStudent(openid, previewStudentId) {
 
 function isPublicTeacher(t) {
   if (!t || isDemoRecord(t) || t.isAdmin) return false;
-  if (t.userId) {
-    return db.collection('users').doc(t.userId).get().then(result => {
-      const owner = result.data;
-      return !(owner && (owner.role === 'admin' || isDemoRecord(owner)));
-    }).catch(() => false);
-  }
-  return true;
+  if (!t.userId) return false;
+  return db.collection('users').doc(t.userId).get().then(result => {
+    const owner = result.data;
+    return Boolean(owner && !isDemoRecord(owner) && owner.role === 'teacher' && owner.teacherId === t._id);
+  }).catch(() => false);
 }
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
@@ -126,12 +126,12 @@ exports.main = async (event) => {
 
     if (action === 'listMyPackages') {
       const packages = await getAllRows(db.collection('packages').where({ studentId: student._id }).orderBy('updatedAt', 'desc'));
-      return { ok: true, packages };
+      return { ok: true, packages: packages.filter(pkg => !isDemoRecord(pkg)) };
     }
 
     if (action === 'listMyBookings') {
       const bookings = await getAllRows(db.collection('bookings').where({ studentId: student._id }).orderBy('createdAt', 'desc'));
-      return { ok: true, bookings: bookings.map(b => { const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b; return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe; }) };
+      return { ok: true, bookings: bookings.filter(b => !isDemoRecord(b)).map(b => { const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b; return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe; }) };
     }
 
     if (action === 'createBooking') {
@@ -174,7 +174,7 @@ exports.main = async (event) => {
         if (!packageId) return { ok: false, message: '请选择正课课时包' };
         const bookingId = await db.runTransaction(async tx => {
           const pr = await tx.collection('packages').doc(packageId).get(), pkg = pr.data;
-          if (!pkg || pkg.studentId !== student._id || pkg.teacherId !== teacher._id || pkg.status !== 'active') throw Error('正课课时包无效');
+          if (!pkg || isDemoRecord(pkg) || pkg.studentId !== student._id || pkg.teacherId !== teacher._id || pkg.status !== 'active') throw Error('正课课时包无效或属于示例数据');
           if (Number(pkg.remainingLessons || 0) < 1) throw Error('正课剩余课时不足');
           await tx.collection('packages').doc(packageId).update({data:{remainingLessons:Number(pkg.remainingLessons || 0)-1,pendingLessons:Number(pkg.pendingLessons || 0)+1,updatedAt:nowIso}});
           const add = await tx.collection('bookings').add({data:{isDemo:false,dataOrigin:'real',studentId:student._id,studentName:student.name,teacherId:teacher._id,teacherName:teacher.name,packageId,subject:pkg.subject,type:'formal',lessonTag:'formal',status:'pending_teacher',scheduledAt,durationHours:Number(durationHours || 1),meetingNote:'待老师确认后更新腾讯会议号',lessonLog:null,submittedAt:'',confirmedAt:'',cancelledAt:'',cancelReason:'',createdAt:nowIso,updatedAt:nowIso}});
@@ -192,12 +192,17 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const br=tx.collection('bookings').doc(bookingId), rr=await br.get(), b=rr.data;
         if(!b||b.studentId!==student._id) throw Error('订单不存在或无权操作');
+        if(isDemoRecord(b)) throw Error('示例课程不可执行真实预约取消');
         if(!['pending_teacher','confirmed'].includes(b.status)) throw Error('当前状态不支持取消');
+        if(!b.teacherId) throw Error('预约缺少教师关联，已停止取消');
+        const teacherRes=await tx.collection('teachers').doc(b.teacherId).get(), teacher=teacherRes.data;
+        const ownerRes=teacher&&teacher.userId?await tx.collection('users').doc(teacher.userId).get():{data:null};
+        if(!teacher||isDemoRecord(teacher)||!ownerRes.data||isDemoRecord(ownerRes.data)||ownerRes.data.role!=='teacher'||ownerRes.data.teacherId!==teacher._id) throw Error('关联教师不存在、属于示例数据或账号关联不匹配');
         const memo=reason||'学生取消预约';
         if(b.type==='formal'&&!b.packageId) throw Error('正课预约缺少关联课时包，不能取消');
         if(b.type==='formal'&&b.packageId){
           const pr=await tx.collection('packages').doc(b.packageId).get(), p=pr.data;
-          if(!p) throw Error('课时包不存在');
+          if(!p||isDemoRecord(p)||p.studentId!==student._id||p.teacherId!==b.teacherId) throw Error('关联课时包不存在、属于示例数据或归属不匹配');
           const diff=(new Date(b.scheduledAt).getTime()-now.getTime())/3600000;
           if(b.status==='pending_teacher'||diff>=CANCEL_THRESHOLD_HOURS){
             await tx.collection('packages').doc(b.packageId).update({data:{remainingLessons:Number(p.remainingLessons||0)+1,pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),updatedAt:nowIso}});
