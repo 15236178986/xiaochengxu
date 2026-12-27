@@ -44,3 +44,13 @@ test('student public teacher lookup excludes demo-origin profiles and demo-linke
   has(a, /dataOrigin === 'demo'/, 'student API must recognize dataOrigin demo');
   has(a, /demoUserIds/, 'public teacher list must exclude profiles linked to demo users');
 });
+
+test('auto-confirm skips demo and demo-linked bookings before status transitions', () => {
+  const a = read('cloudfunctions/autoConfirm/index.js');
+  has(a, /function isDemoRecord/, 'auto-confirm needs demo marker detection');
+  has(a, /filterOperationalCandidates\(reviewRows\)/, 'review candidates must be filtered');
+  has(a, /filterOperationalCandidates\(parentRows\)/, 'parent confirmation candidates must be filtered');
+  has(a, /filterOperationalCandidates\(legacyRows\)/, 'legacy candidates must be filtered');
+  has(a, /owner\.role !== 'teacher'/, 'teacher ownership must be verified');
+  has(a, /pkg\.studentId !== booking\.studentId/, 'package ownership must match booking student');
+});
