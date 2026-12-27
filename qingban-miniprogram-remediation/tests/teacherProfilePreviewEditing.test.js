@@ -12,10 +12,10 @@ test('admin teacher preview shows read-only profile and hides all editing contro
   const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
   assert.match(js, /canEditProfile:!adminPreview/);
   assert.doesNotMatch(js, /previewProfileEdit/);
-  assert.match(wxml, /wx:if="\\{\\{isRealAdmin && !canEditProfile\\}\\}"/);
+  assert.match(wxml, /wx:if="\{\{isRealAdmin && !canEditProfile\}\}"/);
   assert.match(wxml, /教师档案（只读预览）/);
   assert.doesNotMatch(wxml, /管理员预览编辑模式/);
-  assert.doesNotMatch(wxml, /wx:if="\\{\\{isRealAdmin && canEditProfile\\}\\}"/);
+  assert.doesNotMatch(wxml, /wx:if="\{\{isRealAdmin && canEditProfile\}\}"/);
 });
 
 function loadTeacherHandler(db, openid) {
