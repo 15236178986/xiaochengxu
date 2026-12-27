@@ -124,3 +124,30 @@ test('demo cleanup blocks an unmarked teacher profile linked to a demo user', as
   assert.ok(result.blockers.some(x => x.includes('教师档案')));
   assert.deepEqual(db.removed, []);
 });
+
+
+test('demo cleanup blocks a demo invite code already used by a real account', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'real-user', _openid: 'real-openid', isDemo: false }],
+      invite_codes: [{ _id: 'demo-code-used-by-real', usedByOpenid: 'real-openid', isDemo: true }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('邀请码')));
+  assert.deepEqual(db.removed, []);
+});
+
+test('demo cleanup blocks demo internal records linked to real teachers', async () => {
+  const db = fakeDb({
+    rows: {
+      teachers: [{ _id: 'real-teacher', userId: 'real-user', isDemo: false }],
+      teacher_internal: [{ _id: 'demo-internal', teacherId: 'real-teacher', isDemo: true }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('内部档案')));
+  assert.deepEqual(db.removed, []);
+});
