@@ -89,7 +89,7 @@ jobs:
           from html.parser import HTMLParser
           from pathlib import Path
           root = Path('qingban-miniprogram-remediation')
-          json_files = list(root.rglob('*.json'))
+          json_files = [path for path in root.rglob('*.json') if 'node_modules' not in path.parts]
           for path in json_files:
               json.loads(path.read_text(encoding='utf-8'))
           class WxmlCheck(HTMLParser):
