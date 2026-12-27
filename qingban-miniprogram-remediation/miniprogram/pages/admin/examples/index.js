@@ -20,18 +20,23 @@ Page({
 
   async loadData() {
     this.setData({ loading: true });
-    const result = await callCloud('admin', { action: 'listDemoData' });
-    this.setData({ loading: false });
-    if (!result.ok) {
-      wx.showModal({ title: '读取失败', content: result.message || '示例数据读取失败，未执行任何修改。', showCancel: false });
-      return;
+    try {
+      const result = await callCloud('admin', { action: 'listDemoData' });
+      if (!result || !result.ok) {
+        wx.showModal({ title: '读取失败', content: (result && result.message) || '示例数据读取失败，未执行任何修改。', showCancel: false });
+        return;
+      }
+      const groups = Object.keys(LABELS).map(key => ({
+        key,
+        title: LABELS[key],
+        items: (result.items && result.items[key]) || []
+      }));
+      this.setData({ groups, summary: result.summary || {} });
+    } catch (error) {
+      wx.showModal({ title: '读取失败', content: error.message || '示例数据读取失败，未执行任何修改。', showCancel: false });
+    } finally {
+      this.setData({ loading: false });
     }
-    const groups = Object.keys(LABELS).map(key => ({
-      key,
-      title: LABELS[key],
-      items: (result.items && result.items[key]) || []
-    }));
-    this.setData({ groups, summary: result.summary || {} });
   },
 
   onTagKnown() {
@@ -41,14 +46,19 @@ Page({
       success: async result => {
         if (!result.confirm) return;
         this.setData({ busy: true });
-        const response = await callCloud('admin', { action: 'tagKnownDemoRecords', confirm: true });
-        this.setData({ busy: false });
-        wx.showModal({
-          title: response.ok ? '标记完成' : '标记未完全完成',
-          content: response.message || '请检查操作结果。',
-          showCancel: false
-        });
-        this.loadData();
+        try {
+          const response = await callCloud('admin', { action: 'tagKnownDemoRecords', confirm: true });
+          wx.showModal({
+            title: response.ok ? '标记完成' : '标记未完全完成',
+            content: response.message || '请检查操作结果。',
+            showCancel: false
+          });
+          await this.loadData();
+        } catch (error) {
+          wx.showModal({ title: '标记失败', content: error.message || '标记操作失败，请重新读取数据核查。', showCancel: false });
+        } finally {
+          this.setData({ busy: false });
+        }
       }
     });
   },
