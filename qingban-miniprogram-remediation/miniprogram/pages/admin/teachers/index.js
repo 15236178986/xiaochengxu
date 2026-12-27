@@ -1,5 +1,22 @@
 const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
 
+function decorateTeacher(teacher) {
+  const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
+  const specialties = Array.isArray(teacher.specialties) ? teacher.specialties : [];
+  const grades = Array.isArray(teacher.grades) ? teacher.grades : [];
+  const images = Array.isArray(teacher.portfolioImages) ? teacher.portfolioImages : [];
+  const videos = Array.isArray(teacher.portfolioVideos) ? teacher.portfolioVideos : [];
+  return {
+    ...teacher,
+    subjectsText: subjects.join(' / '),
+    specialtiesText: specialties.join(' / ') || '未填写',
+    publicSubjectsText: subjects.join(' / ') || '未填写',
+    gradesText: grades.join(' / ') || '未填写',
+    portfolioImageCount: images.length,
+    portfolioVideoCount: videos.length
+  };
+}
+
 Page({
   data: {
     isRealAdmin: false,
@@ -30,7 +47,7 @@ Page({
   async loadData() {
     const res = await callCloud('admin', { action: 'getDashboard' });
     if (res.ok) {
-      const list = res.teachers || [];
+      const list = (res.teachers || []).map(decorateTeacher);
       this.setData({ teachers: list }, () => this.applyFilter());
       if (this.data.selected) {
         const refreshed = list.find((t) => t._id === this.data.selected._id) || null;
