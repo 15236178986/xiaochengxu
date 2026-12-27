@@ -52,13 +52,13 @@
         <view class="video-portfolio-meta">
           <view class="video-portfolio-title">{{item.title || '授课视频'}}</view>
           <view class="section-sub" wx:if="{{item.description}}">{{item.description}}</view>
-          <view class="video-portfolio-duration">{{item.duration || '点击查看视频链接'}}</view>
+          <view class="video-portfolio-duration">{{item.linkLabel || '外部链接'}} · {{item.duration || '点击查看视频链接'}}</view>
         </view>
       </view>
     </view>
     <view class="video-empty" wx:else>
       <view class="video-empty-icon">▶</view>
-      <view class="video-empty-text">老师暂未上传试讲视频</view>
+      <view class="video-empty-text">老师暂未添加授课视频</view>
       <view class="video-empty-sub">可直接预约试课体验课堂风格</view>
     </view>
   </view>
