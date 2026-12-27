@@ -22,6 +22,9 @@ test('public teacher serializer returns ordered multi-image and multi-video port
   assert.deepEqual(teacher.portfolioVideos.map(x => x.id), ['v1', 'v2']);
   assert.equal(teacher.videoUrl, 'cloud://env/video1');
   assert.equal(teacher.videoTitle, '第一课');
+  assert.equal(teacher.portfolioVideos[0].linkLabel, '历史云存储');
+  assert.equal(teacher.videoLabel, '历史云存储');
+  assert.equal(teacher.portfolioVideos[1].linkLabel, '外部链接');
   assert.equal('internalGrade' in teacher, false);
   assert.equal('internalScore' in teacher, false);
   assert.equal('teacherGiftQuota' in teacher, false);
@@ -38,4 +41,21 @@ test('public teacher serializer keeps legacy single photo and video visible', ()
   assert.equal(teacher.portfolioVideos.length, 1);
   assert.equal(teacher.portfolioVideos[0].url, teacher.videoUrl);
   assert.equal(teacher.portfolioVideos[0].code, 'OLD');
+  assert.equal(teacher.portfolioVideos[0].linkLabel, '外部链接');
+  assert.equal(teacher.videoLabel, '外部链接');
+});
+
+
+test('public teacher serializer returns backend-detected provider labels for every external video', () => {
+  const teacher = sanitizeTeacher({
+    _id: 'teacher-links',
+    name: '教师乙',
+    portfolioVideos: [
+      { id: 'meeting', url: 'https://meeting.tencent.com/meeting/abc', sortOrder: 0 },
+      { id: 'baidu', url: 'https://pan.baidu.com/s/xyz', sortOrder: 1 }
+    ]
+  });
+  assert.equal(teacher.portfolioVideos[0].linkLabel, '腾讯会议回放');
+  assert.equal(teacher.portfolioVideos[1].linkLabel, '百度网盘');
+  assert.equal(teacher.videoLabel, '腾讯会议回放');
 });
