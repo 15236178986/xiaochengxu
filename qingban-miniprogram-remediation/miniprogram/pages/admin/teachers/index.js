@@ -143,10 +143,17 @@ Page({
     try {
       const r = await callCloud('admin', { action: 'adjustTeacherGiftQuota', teacherId, delta, requestId, reason: '管理员分配老师赠课额度' });
       if (r.ok) {
-        wx.showToast({ title: r.alreadyApplied ? '该次发放已完成' : '赠课额度已发放', icon: 'success' });
+        const refreshed = await this.loadData();
+        if (refreshed) {
+          this.setData({ giftGrantRequestId: '', giftGrantDelta: null });
+          wx.showToast({ title: r.alreadyApplied ? '该次发放已完成' : '赠课额度已发放', icon: 'success' });
+        } else {
+          wx.showToast({ title: '发放已提交，页面刷新失败；可重试同一请求核对，不会重复增加额度', icon: 'none' });
+        }
+      } else {
         this.setData({ giftGrantRequestId: '', giftGrantDelta: null });
-        this.loadData();
-      } else wx.showToast({ title: r.message || '发放失败，请重试', icon: 'none' });
+        wx.showToast({ title: r.message || '发放失败，请重试', icon: 'none' });
+      }
     } catch (error) {
       wx.showToast({ title: error.message || '发放失败，请重试', icon: 'none' });
     } finally {
