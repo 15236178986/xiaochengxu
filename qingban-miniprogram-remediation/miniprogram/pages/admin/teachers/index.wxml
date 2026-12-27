@@ -54,7 +54,7 @@
           <view class="section-sub">可授科目：{{selected.publicSubjectsText}}</view>
           <view class="section-sub">覆盖年级：{{selected.gradesText}}</view>
           <view class="section-sub">形象图片：{{selected.portfolioImageCount}} 张 · 授课视频：{{selected.portfolioVideoCount}} 条</view>
-          <button class="btn btn-primary btn-sm" style="margin-top:16rpx;width:100%;" bindtap="onEditPublicProfile">进入教师端编辑展示资料</button>
+          <button class="btn btn-primary btn-sm" style="margin-top:16rpx;width:100%;" bindtap="onEditPublicProfile">编辑教师展示资料</button>
           <view class="section-sub" style="margin-top:8rpx;">可编辑基本资料、形象照片和多条授课视频；保存只更新公开展示字段并记录管理员操作。</view>
         </view>
         <view class="detail-section"><view class="section-title">内部评估</view><text class="field-label">内部评级（A/B/C/D）</text><input class="input" data-field="gradeInput" value="{{gradeInput}}" bindinput="onInput"/><text class="field-label">内部评分（0-100）</text><input class="input" type="number" data-field="scoreInput" value="{{scoreInput}}" bindinput="onInput"/><text class="field-label">内部试讲评语</text><textarea class="textarea" data-field="evalNoteInput" value="{{evalNoteInput}}" bindinput="onInput"/></view>
