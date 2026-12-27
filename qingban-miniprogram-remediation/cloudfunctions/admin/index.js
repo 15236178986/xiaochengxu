@@ -348,8 +348,18 @@ exports.main = async (event) => {
     }
 
     if (action === 'listLessonBookings') {
-      const res = await getAllRows('bookings');
-      const bookings = (res.data || []).filter((b) => !isDemoRecord(b)).sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+      const [bRes, uRes, tRes, pRes] = await Promise.all([
+        getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
+      ]);
+      const operational = demoData.filterOperationalData({
+        users: uRes.data || [],
+        teachers: tRes.data || [],
+        packages: pRes.data || [],
+        bookings: bRes.data || []
+      });
+      const bookings = operational.bookings.sort((a, b) =>
+        new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+      );
       return { ok: true, bookings };
     }
     if (action === 'listLessonLogVersions') {
