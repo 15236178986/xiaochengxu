@@ -121,3 +121,24 @@
 - Artifact：17974673011；SHA256：b0d09454fe8e93361d95849792a45397fb4a7ba78258c53b766bc73ecd356258；有效期至 2027-01-10。
 
 **重要边界：** 这些是 GitHub 云端自动化测试与构建证据，不是微信开发者工具编译、真实微信身份联调或真机验收。当前仍无已确认的独立 staging 环境；没有部署生产云函数、修改生产数据库或发布小程序。
+
+## 第三轮教师端交互修复与完整源码归档
+
+进一步复核教师回执界面时发现：虽然后端已拒绝待审核/待家长确认状态的重复提交，但教师页面仍显示“提交/修改回执”按钮，且 onOpenLog/onSubmitLog 没有前端状态校验。现已：
+- 只在 confirmed、revision_required 两种状态显示回执编辑入口。
+- onOpenLog 和 onSubmitLog 均校验当前课程状态，不符合时提示“当前状态不可提交或修改回执”并停止操作。
+- 新增 teacherReceiptUI.test.js 覆盖按钮条件、编辑入口和提交处理器。
+
+同时，CI 现在会在同一交付 Artifact 中打包：
+- 完整微信小程序项目源码 ZIP（包含 project.config.json；排除安装后的 node_modules）。
+- auth、student、teacher、admin、autoConfirm 五个自包含 CloudBase 云函数 ZIP。
+
+最新 CI（Run 52107456783，提交 d9e19f94e25a5fcfc9930de1ed813174c080ad2d）：
+- 147 项 Node 测试通过，0 失败、0 跳过。
+- JavaScript 语法检查通过；37 JSON、16 WXML 检查通过。
+- 五个云函数 ZIP 构建成功；完整小程序源码 ZIP 打包成功并验证包含 project.config.json；交付 Artifact 上传成功。
+- Artifact ID：17975372974
+- Artifact SHA256：b6a65ea299c126d81999e8eb19bbb250121d9e26580e0dceebd93f03bb25a55a
+- Artifact 有效期至 2027-01-10。
+
+该 Artifact 是审计候选交付包，不代表微信开发者工具编译、真实 CloudBase 联调、真机验收或生产部署已完成。
