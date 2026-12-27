@@ -202,96 +202,103 @@ async function validateKnownDemoTagging(db, openid) {
   const byId = Object.fromEntries(NAMES.map(name => [
     name, new Map(data[name].map(row => [row._id, row]))
   ]));
+  const safeIds = Object.fromEntries(NAMES.map(name => [name, new Set()]));
   const errors = [];
-
-  const canBeDemo = (name, row) => {
-    if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-    if (isDemo(row)) return true;
-    if (name === 'users' && row._openid === openid) return false;
-    return Boolean(knownIds[name] && knownIds[name].has(row._id));
-  };
-  const requireLink = (name, id, description) => {
-    const row = id ? byId[name].get(id) : null;
-    if (!row || !canBeDemo(name, row)) {
-      errors.push(description + '不存在、属于真实数据或无法确认是示例');
-      return null;
-    }
-    return row;
-  };
-  const checkDependents = (parentId, collection, field, description) => {
-    for (const row of data[collection]) {
-      if (row[field] === parentId && !canBeDemo(collection, row)) {
-        errors.push(description + '关联非示例记录 ' + row._id);
-      }
-    }
-  };
 
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     for (const id of ids) {
       const row = byId[name].get(id);
       if (!row) {
         errors.push(name + '/' + id + ': 已知种子记录不存在，无法确认是否可标记');
-        continue;
-      }
-      if (row._openid === openid) continue;
-      if (row.isDemo === false || row.dataOrigin === 'real') {
+      } else if (row._openid !== openid && row.isDemo !== false && row.dataOrigin !== 'real') {
+        safeIds[name].add(id);
+      } else if (row._openid !== openid) {
         errors.push(name + '/' + id + ': 记录已明确标记为真实数据，拒绝覆盖示例标记');
-        continue;
-      }
-
-      if (name === 'users') {
-        checkDependents(id, 'teachers', 'userId', '账号 ' + id + ' 的教师档案');
-        checkDependents(id, 'packages', 'studentId', '学员账号 ' + id + ' 的课时包');
-        checkDependents(id, 'bookings', 'studentId', '学员账号 ' + id + ' 的课程');
-        if (row._openid) checkDependents(row._openid, 'invite_codes', 'usedByOpenid', '账号 ' + id + ' 使用的邀请码');
-      } else if (name === 'teachers') {
-        requireLink('users', row.userId, '教师所属账号');
-        checkDependents(id, 'teacher_internal', 'teacherId', '教师 ' + id + ' 的内部档案');
-        checkDependents(id, 'packages', 'teacherId', '教师 ' + id + ' 的课时包');
-        checkDependents(id, 'bookings', 'teacherId', '教师 ' + id + ' 的课程');
-      } else if (name === 'packages') {
-        requireLink('users', row.studentId, '课时包所属学员');
-        const teacher = requireLink('teachers', row.teacherId, '课时包所属教师');
-        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
-        checkDependents(id, 'bookings', 'packageId', '课时包 ' + id + ' 的课程');
-      } else if (name === 'bookings') {
-        requireLink('users', row.studentId, '课程所属学员');
-        const teacher = requireLink('teachers', row.teacherId, '课程所属教师');
-        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
-        if (row.packageId) {
-          const pkg = requireLink('packages', row.packageId, '课程关联课时包');
-          if (pkg && (pkg.studentId !== row.studentId || pkg.teacherId !== row.teacherId)) {
-            errors.push('课程 ' + id + ' 与课时包归属不匹配');
-          }
-        } else if (row.type === 'formal') {
-          errors.push('正课课程 ' + id + ' 缺少关联课时包');
-        }
-        for (const version of data.lesson_log_versions.filter(item => item.bookingId === id)) {
-          if (!isDemo(version)) errors.push('课程 ' + id + ' 关联未明确标记为示例的回执版本 ' + version._id);
-        }
-      } else if (name === 'invite_codes' && row.usedByOpenid) {
-        const linkedUsers = data.users.filter(user => user._openid === row.usedByOpenid);
-        if (!linkedUsers.length || linkedUsers.some(user => !canBeDemo('users', user))) {
-          errors.push('邀请码 ' + id + ' 已被真实账号或未知账号使用');
-        }
-      } else if (name === 'teacher_internal') {
-        const teacher = requireLink('teachers', row.teacherId, '内部档案所属教师');
-        if (teacher) requireLink('users', teacher.userId, '教师所属账号');
       }
     }
   }
 
-  return [...new Set(errors)];
-}
+  const isSafeLink = (name, id) => {
+    const row = id ? byId[name].get(id) : null;
+    return Boolean(row && (isDemo(row) || safeIds[name].has(id)));
+  };
+  const dependentsAreSafe = (collection, field, id) => data[collection]
+    .filter(row => row[field] === id)
+    .every(row => isDemo(row) || safeIds[collection].has(row._id));
+  const userByOpenidIsSafe = value => {
+    const users = data.users.filter(row => row._openid === value);
+    return users.length > 0 && users.every(row => isDemo(row) || safeIds.users.has(row._id));
+  };
 
-async function tagKnownDemoRecords(db, openid) {
-  const preflightErrors = await validateKnownDemoTagging(db, openid);
-  if (preflightErrors.length) {
-    return { ok: false, tagged: {}, skipped: {}, errors: preflightErrors, message: '预检查发现示例种子与真实数据存在关联，未修改任何记录。' };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
+      for (const id of ids) {
+        if (!safeIds[name].has(id)) continue;
+        const row = byId[name].get(id);
+        let safe = true;
+
+        if (name === 'users') {
+          safe = dependentsAreSafe('teachers', 'userId', id)
+            && dependentsAreSafe('packages', 'studentId', id)
+            && dependentsAreSafe('bookings', 'studentId', id)
+            && (!row._openid || dependentsAreSafe('invite_codes', 'usedByOpenid', row._openid));
+        } else if (name === 'teachers') {
+          safe = isSafeLink('users', row.userId)
+            && dependentsAreSafe('teacher_internal', 'teacherId', id)
+            && dependentsAreSafe('packages', 'teacherId', id)
+            && dependentsAreSafe('bookings', 'teacherId', id);
+        } else if (name === 'packages') {
+          const teacher = byId.teachers.get(row.teacherId);
+          safe = isSafeLink('users', row.studentId)
+            && isSafeLink('teachers', row.teacherId)
+            && Boolean(teacher && isSafeLink('users', teacher.userId))
+            && dependentsAreSafe('bookings', 'packageId', id);
+        } else if (name === 'bookings') {
+          const teacher = byId.teachers.get(row.teacherId);
+          const pkg = row.packageId ? byId.packages.get(row.packageId) : null;
+          safe = isSafeLink('users', row.studentId)
+            && isSafeLink('teachers', row.teacherId)
+            && Boolean(teacher && isSafeLink('users', teacher.userId))
+            && (!row.packageId || Boolean(pkg && isSafeLink('packages', row.packageId)))
+            && (row.type !== 'formal' || Boolean(pkg))
+            && (!pkg || (pkg.studentId === row.studentId && pkg.teacherId === row.teacherId))
+            && data.lesson_log_versions.filter(item => item.bookingId === id).every(isDemo);
+        } else if (name === 'invite_codes') {
+          safe = !row.usedByOpenid || userByOpenidIsSafe(row.usedByOpenid);
+        } else if (name === 'teacher_internal') {
+          const teacher = byId.teachers.get(row.teacherId);
+          safe = Boolean(teacher && isSafeLink('teachers', row.teacherId) && isSafeLink('users', teacher.userId));
+        }
+
+        if (!safe) {
+          safeIds[name].delete(id);
+          changed = true;
+        }
+      }
+    }
   }
+
+  for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
+    for (const id of ids) {
+      const row = byId[name].get(id);
+      if (row && row._openid === openid) continue;
+      if (row && !safeIds[name].has(id)
+        && !errors.some(message => message.startsWith(name + '/' + id + ':'))) {
+        errors.push(name + '/' + id + ': 关联记录存在真实数据或无法完整核验，拒绝标记');
+      }
+    }
+  }
+
+  return { safeIds, errors: [...new Set(errors)] };
+}
+async function tagKnownDemoRecords(db, openid) {
+  const preflight = await validateKnownDemoTagging(db, openid);
+  const safeIds = preflight.safeIds;
   const counts = {};
   const skipped = {};
-  const errors = [];
+  const errors = [...preflight.errors];
   const getById = async (collection, id) => {
     if (!id) return null;
     const result = await db.collection(collection).doc(id).get();
@@ -308,6 +315,7 @@ async function tagKnownDemoRecords(db, openid) {
     let count = 0;
     let skippedCurrentAdmin = 0;
     for (const id of ids) {
+      if (!safeIds[name].has(id)) continue;
       try {
         const result = await db.collection(name).where({ _id: id }).limit(1).get();
         if (!result || !Array.isArray(result.data)) {
