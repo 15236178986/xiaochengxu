@@ -163,3 +163,26 @@ test('known demo tagging refuses to overwrite explicit real-data markers', async
   assert.ok(result.errors.some(x => x.includes('明确标记为真实数据')));
   assert.deepEqual(db.updated, []);
 });
+
+
+test('demo cleanup blocks explicitly real lesson-log versions linked to demo bookings', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      bookings: [{ _id: 'demo-booking', studentId: 'demo-user', isDemo: true }],
+      lesson_log_versions: [{ _id: 'real-version', bookingId: 'demo-booking', isDemo: false, dataOrigin: 'real' }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('真实回执版本')));
+  assert.deepEqual(db.removed, []);
+});
+
+test('known demo tagging reports missing seed IDs instead of silently skipping them', async () => {
+  const db = fakeDb({ rows: {} });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes('users/user_student_001') && x.includes('不存在')));
+  assert.deepEqual(db.updated, []);
+});
