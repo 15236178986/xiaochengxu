@@ -8,6 +8,10 @@ const _ = db.command;
 const TRIAL_CAP = 6;
 const CANCEL_THRESHOLD_HOURS = 2;
 
+function isDemoRecord(row) {
+  return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo'));
+}
+
 async function requireStudent(openid, previewStudentId) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
@@ -23,7 +27,16 @@ async function requireStudent(openid, previewStudentId) {
   return { user, isPreviewAdmin: false };
 }
 
-function isPublicTeacher(t) { if (!t || t.isDemo || t.isExample || t.isTest || t.isAdmin) return false; if (t.userId) return db.collection("users").doc(t.userId).get().then(r => !(r.data && r.data.role === "admin")).catch(() => false); return true; }
+function isPublicTeacher(t) {
+  if (!t || isDemoRecord(t) || t.isAdmin) return false;
+  if (t.userId) {
+    return db.collection('users').doc(t.userId).get().then(result => {
+      const owner = result.data;
+      return !(owner && (owner.role === 'admin' || isDemoRecord(owner)));
+    }).catch(() => false);
+  }
+  return true;
+}
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
   let offset = 0;
@@ -48,10 +61,18 @@ exports.main = async (event) => {
     if (action === 'listTeachers') {
       const { subject, grade, keyword } = event;
       const teachers = await getAllRows(db.collection('teachers').where({ auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false }));
-      const adminUsers = await getAllRows(db.collection('users').where({ role: 'admin' }));
+      const allUsers = await getAllRows(db.collection('users'));
+      const adminUsers = allUsers.filter(user => user.role === 'admin');
       const adminIds = new Set(adminUsers.map(u => u._id));
       const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
-      let list = teachers.filter(t => !t.isDemo && !t.isExample && !t.isTest && !t.isAdmin && !adminIds.has(t.userId) && !adminTeacherIds.has(t._id)).map(sanitizeTeacher);
+      const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
+      let list = teachers.filter(t =>
+        !isDemoRecord(t) &&
+        !t.isAdmin &&
+        !demoUserIds.has(t.userId) &&
+        !adminIds.has(t.userId) &&
+        !adminTeacherIds.has(t._id)
+      ).map(sanitizeTeacher);
       if (subject && subject !== '全部') {
         list = list.filter((t) => (t.subjects || []).includes(subject));
       }
