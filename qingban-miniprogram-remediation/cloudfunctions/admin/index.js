@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
-const { filterExportableBookings, createWorkbookBuffer } = require("./exportXlsx");
+const { createWorkbookBuffer } = require("./exportXlsx");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -84,12 +84,20 @@ exports.main = async (event) => {
       const allPackages = pRes.data || [];
       const allBookings = bRes.data || [];
       const allCodes = cRes.data || [];
-      const students = allUsers.filter((u) => u.role === 'student' && !isDemoRecord(u));
-      const teachers = allTeachers.filter((t) => !isDemoRecord(t));
-      const internals = tiRes.data || [];
-      const realPackages = allPackages.filter((p) => !isDemoRecord(p));
-      const realBookings = allBookings.filter((b) => !isDemoRecord(b));
-      const realCodes = allCodes.filter((c) => !isDemoRecord(c));
+      const operational = demoData.filterOperationalData({
+        users: allUsers,
+        teachers: allTeachers,
+        packages: allPackages,
+        bookings: allBookings,
+        codes: allCodes,
+        internals: tiRes.data || []
+      });
+      const students = operational.users.filter((u) => u.role === 'student');
+      const teachers = operational.teachers;
+      const internals = operational.internals;
+      const realPackages = operational.packages;
+      const realBookings = operational.bookings;
+      const realCodes = operational.codes;
 
       let bookings = realBookings;
       let packages = realPackages;
@@ -398,12 +406,13 @@ exports.main = async (event) => {
       const [bookingsRes, usersRes, teachersRes, packagesRes] = await Promise.all([
         getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
       ]);
-      const demoIds = {
-        userIds: new Set((usersRes.data || []).filter(isDemoRecord).map(row => row._id)),
-        teacherIds: new Set((teachersRes.data || []).filter(isDemoRecord).map(row => row._id)),
-        packageIds: new Set((packagesRes.data || []).filter(isDemoRecord).map(row => row._id))
-      };
-      let list = filterExportableBookings(bookingsRes.data || [], demoIds);
+      const operational = demoData.filterOperationalData({
+        users: usersRes.data || [],
+        teachers: teachersRes.data || [],
+        packages: packagesRes.data || [],
+        bookings: bookingsRes.data || []
+      });
+      let list = operational.bookings;
       if (teacherId) list = list.filter(row => row.teacherId === teacherId);
       if (studentId) list = list.filter(row => row.studentId === studentId);
       if (startDate || endDate) list = list.filter(row => withinRange(row.scheduledAt || row.createdAt, startDate, endDate));
@@ -424,8 +433,16 @@ exports.main = async (event) => {
 
     if (action === 'exportCsv') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
-      const bRes = await getAllRows('bookings');
-      let list = (bRes.data || []).filter((b) => !isDemoRecord(b));
+      const [bRes, uRes, tRes, pRes] = await Promise.all([
+        getAllRows('bookings'), getAllRows('users'), getAllRows('teachers'), getAllRows('packages')
+      ]);
+      const operational = demoData.filterOperationalData({
+        users: uRes.data || [],
+        teachers: tRes.data || [],
+        packages: pRes.data || [],
+        bookings: bRes.data || []
+      });
+      let list = operational.bookings;
       if (teacherId) list = list.filter((b) => b.teacherId === teacherId);
       if (studentId) list = list.filter((b) => b.studentId === studentId);
       if (startDate || endDate) list = list.filter((b) => withinRange(b.scheduledAt || b.createdAt, startDate, endDate));
