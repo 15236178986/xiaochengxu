@@ -2,16 +2,6 @@ const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
 const { getDefaultScheduledAt } = require('../../../utils/schedule');
 const { resolvePortfolioVideos, getPortfolioVideos } = require('../../../utils/videoPlayback');
 
-function inferPlatformHint(url) {
-  const s = String(url || '').toLowerCase();
-  if (s.includes('bilibili.com') || s.includes('b23.tv')) return '哔哩哔哩 · 外部观看';
-  if (s.includes('meeting.tencent.com')) return '腾讯会议回放 · 外部观看';
-  if (s.includes('pan.baidu.com')) return '百度网盘 · 外部观看';
-  if (s.includes('aliyundrive.com') || s.includes('alipan.com')) return '阿里云盘 · 外部观看';
-  if (s.includes('pan.quark.cn')) return '夸克网盘 · 外部观看';
-  return '外部观看';
-}
-
 Page({
   data: {
     isRealAdmin: false,
@@ -71,7 +61,7 @@ Page({
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
         bookingType: firstPkg ? 'formal' : 'trial',
-        videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : inferPlatformHint((portfolioVideos[0] && portfolioVideos[0].url) || res.teacher.videoUrl),
+        videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : ((portfolioVideos[0] && portfolioVideos[0].linkLabel) || '外部链接'),
         selectedVideo: portfolioVideos[0] || null
       });
     }
@@ -84,7 +74,7 @@ Page({
     this.setData({
       showVideoModal: true,
       selectedVideo: video,
-      videoPlatformHint: video.playable ? '小程序内播放' : inferPlatformHint(video.url)
+      videoPlatformHint: video.playable ? '小程序内播放' : (video.linkLabel || '外部链接')
     });
   },
   onCloseVideoModal() {
