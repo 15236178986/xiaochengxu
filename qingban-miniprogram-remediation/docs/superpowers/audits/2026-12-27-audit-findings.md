@@ -13,6 +13,7 @@
 - CloudBase `cloud://` 文件 ID 先通过 `wx.cloud.getTempFileURL` 转换为临时 HTTPS 地址。
 - 可识别的 MP4/HLS/MOV/M4V/WEBM 地址使用小程序原生 `<video>` 播放器。
 - 哔哩哔哩、网盘等平台页面不误传给 `<video src>`，保留外部复制链接和提取码的回退。
+- 兼容线上旧版后端的单视频字段 `videoUrl/videoTitle/videoCode/videoDuration/videoCoverUrl`；当后端尚未返回 `portfolioVideos[]` 时，前端会生成一条旧版作品集记录，避免旧视频在新版页面消失。
 - 新增行为测试覆盖云文件 URL、MP4/HLS、第三方链接和临时 URL 缺失。
 
 **边界：** GitHub CI 不能替代微信开发者工具和真机播放验证；实际播放还需检查文件编码、平台支持、域名策略及网络环境。
@@ -55,10 +56,10 @@
 ## CI 与测试证据
 
 - 已修正 `.github/workflows/ci-qingban.yml`，使审计分支也能触发工作流；此前工作流仅监听旧整改分支。
-- 在提交 `7a5909815ed827efdfa0e22a57a1fb94e9bd7591` 上，Actions Run `52105436403` 完成，结论 success。
-- 最新运行：121 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
-- 构建产物：Artifact `17974158170`（五个云函数包）。
-- 测试包含：云视频临时 URL 与播放器分类、管理员分页 helper 跨页读取、admin/index.js 接线，以及注入隔离数据库实际执行 admin getDashboard handler。
+- 在提交 `a80f52a07cd198f9e963843e8ba174a2b5c21d45` 上，Actions Run `52106100527` 完成，结论 success。
+- 最新运行：123 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
+- 构建产物：Artifact `17975141235`（五个云函数包）。
+- 测试包含：云视频临时 URL 与播放器分类、第三方链接回退、旧版单视频兼容、多视频优先级、管理员分页 helper 跨页读取、admin/index.js 接线，以及注入隔离数据库实际执行 admin getDashboard handler。
 
 ## 尚未验收
 
