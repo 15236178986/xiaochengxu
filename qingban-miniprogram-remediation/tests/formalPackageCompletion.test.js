@@ -135,3 +135,25 @@ for (const folder of ['admin', 'teacher']) {
     assert.equal(records.bookings['booking-1'].status, 'pending_parent_confirm');
   });
 }
+
+
+for (const folder of ['admin', 'teacher']) {
+  test(folder + ' review auto-releases a receipt when the 24-hour deadline has elapsed', async () => {
+    const records = fixture();
+    records.bookings['booking-1'].status = 'pending_review';
+    records.bookings['booking-1'].reviewDeadlineAt = '2026-12-27T10:00:00.000Z';
+    const flow = loadFlow(folder, records);
+
+    const result = await flow.review(
+      'booking-1', 'reject', 'late rejection', 'admin-1', '2026-12-27T10:00:00.000Z'
+    );
+
+    assert.equal(result.status, 'pending_parent_confirm');
+    assert.equal(result.autoReleased, true);
+    assert.equal(result.parentDeadlineAt, '2026-12-29T10:00:00.000Z');
+    assert.equal(records.bookings['booking-1'].status, 'pending_parent_confirm');
+    assert.equal(records.bookings['booking-1'].reviewSource, 'auto');
+    assert.equal(records.bookings['booking-1'].parentDeadlineAt, '2026-12-29T10:00:00.000Z');
+    assert.equal(records.bookings['booking-1'].operationHistory.at(-1).action, 'auto_release');
+  });
+}
