@@ -23,8 +23,8 @@ test('formal booking cannot reserve a demo or mismatched package', () => {
   const source = read('cloudfunctions/student/index.js');
   const create = block(source, "if (action === 'createBooking')", "if (action === 'cancelBooking')");
   assert.match(create, /isDemoRecord\(pkg\)/, 'formal booking must reject demo packages');
-  assert.match(create, /pkg\.studentId !== student\._id/, 'package must belong to the authenticated student');
-  assert.match(create, /pkg\.teacherId !== teacher\._id/, 'package must belong to the selected teacher');
+  assert.match(create, /pkg\.studentId\s*!==\s*student\._id/, 'package must belong to the authenticated student');
+  assert.match(create, /pkg\.teacherId\s*!==\s*teacher\._id/, 'package must belong to the selected teacher');
 });
 
 test('student cancellation rejects demo bookings and invalid linked packages', () => {
@@ -32,15 +32,15 @@ test('student cancellation rejects demo bookings and invalid linked packages', (
   const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
   assert.match(cancel, /isDemoRecord\(b\)/, 'student cancellation must reject demo bookings');
   assert.match(cancel, /isDemoRecord\(p\)/, 'student cancellation must reject demo packages');
-  assert.match(cancel, /p\.studentId !== student\._id/, 'linked package student must match');
-  assert.match(cancel, /p\.teacherId !== b\.teacherId/, 'linked package teacher must match');
+  assert.match(cancel, /p\.studentId\s*!==\s*student\._id/, 'linked package student must match');
+  assert.match(cancel, /p\.teacherId\s*!==\s*b\.teacherId/, 'linked package teacher must match');
 });
 
 test('parent confirmation validates operational booking relationships transactionally', () => {
   const source = read('cloudfunctions/student/lessonFlow.js');
   assert.match(source, /async function assertOperationalBooking/, 'student lesson flow needs its own deployable operational guard');
   const complete = block(source, 'async function complete', 'async function voidLesson');
-  assert.match(complete, /assertOperationalBooking\(tx, b\)/, 'parent confirmation must validate the booking and all linked records');
+  assert.match(complete, /assertOperationalBooking\(tx,\s*booking\)/, 'parent confirmation must validate the booking and all linked records');
   const guard = block(source, 'async function assertOperationalBooking', 'async function submit');
   assert.match(guard, /isDemoRecord\(booking\)/, 'guard must reject demo bookings');
   assert.match(guard, /student\.role !== 'student'/, 'guard must verify the student role');
