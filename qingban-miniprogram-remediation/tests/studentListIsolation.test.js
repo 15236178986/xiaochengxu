@@ -18,12 +18,14 @@ const teachers = [
 ];
 const packages = [
   { _id: 'package-real', studentId: 'student-1', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' },
+  { _id: 'package-conflict-real', studentId: 'student-1', teacherId: 'teacher-1', isDemo: true, dataOrigin: 'real' },
   { _id: 'package-demo', studentId: 'student-1', teacherId: 'teacher-1', isDemo: true, dataOrigin: 'demo' },
   { _id: 'package-demo-teacher', studentId: 'student-1', teacherId: 'teacher-demo', isDemo: false, dataOrigin: 'real' },
   { _id: 'package-other-student', studentId: 'other-student', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' }
 ];
 const bookings = [
   { _id: 'booking-real', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'package-real', type: 'formal', isDemo: false, dataOrigin: 'real' },
+  { _id: 'booking-conflict-real', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'package-conflict-real', type: 'formal', isDemo: true, dataOrigin: 'real' },
   { _id: 'booking-trial', studentId: 'student-1', teacherId: 'teacher-1', packageId: '', type: 'trial', isDemo: false, dataOrigin: 'real' },
   { _id: 'booking-demo', studentId: 'student-1', teacherId: 'teacher-1', packageId: '', type: 'trial', isDemo: true, dataOrigin: 'demo' },
   { _id: 'booking-demo-teacher', studentId: 'student-1', teacherId: 'teacher-demo', packageId: '', type: 'trial', isDemo: false, dataOrigin: 'real' },
@@ -34,10 +36,10 @@ const bookings = [
 
 test('student package list excludes demo packages and invalid teacher ownership', () => {
   const result = filterStudentOperationalPackages(packages, 'student-1', teachers, users);
-  assert.deepEqual(result.map(row => row._id), ['package-real']);
+  assert.deepEqual(result.map(row => row._id), ['package-real', 'package-conflict-real']);
 });
 
 test('student booking list excludes demo-linked teacher and package records', () => {
   const result = filterStudentOperationalBookings(bookings, 'student-1', teachers, users, packages);
-  assert.deepEqual(result.map(row => row._id), ['booking-real', 'booking-trial']);
+  assert.deepEqual(result.map(row => row._id), ['booking-real', 'booking-trial', 'booking-conflict-real']);
 });
