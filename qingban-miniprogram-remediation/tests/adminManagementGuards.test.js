@@ -32,3 +32,13 @@ test('admin teacher changes and package closure append operation history', () =>
   assert.match(close, /assertOperationalPackage\(pkg\)/, 'package closure must reject demo packages');
   assert.match(close, /operationHistory/, 'package closure needs an audit trail');
 });
+
+test('trial quota changes and invite-code creation preserve administrator audit records', () => {
+  const admin = read('cloudfunctions/admin/index.js');
+  const quota = block(admin, "if (action === 'adjustStudentQuota')", "if (action === 'adjustTeacherGiftQuota'");
+  const invite = block(admin, "if (action === 'generateInviteCode')", "if (action === 'adjustStudentQuota')");
+  assert.match(quota, /trialQuotaHistory/, 'trial quota changes need an auditable history');
+  assert.match(quota, /by: openid/, 'trial quota history must identify the administrator');
+  assert.match(invite, /createdBy: openid/, 'invite codes must identify their creator');
+  assert.match(invite, /operationHistory/, 'invite-code creation needs an operation record');
+});
