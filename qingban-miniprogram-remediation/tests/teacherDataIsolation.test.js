@@ -53,3 +53,15 @@ test('teacher mutations reject demo-linked booking and package records', () => {
   assert.match(lessonFlow, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可提交回执'\)/);
   assert.match(lessonFlow, /if\(!student\|\|isDemoRecord\(student\)\)/);
 });
+
+test('admin and automatic lesson transitions validate operational ownership', () => {
+  const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
+  assert.match(lessonFlow, /async function assertOperationalBooking/);
+  for (const method of ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall']) {
+    const start = lessonFlow.indexOf('async function ' + method + '(');
+    assert.ok(start >= 0, method + ' method missing');
+    const next = lessonFlow.indexOf('\nasync function ', start + 1);
+    const body = lessonFlow.slice(start, next < 0 ? lessonFlow.length : next);
+    assert.match(body, /assertOperationalBooking\(tx,b\)/, method + ' must validate related records');
+  }
+});
