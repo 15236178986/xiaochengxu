@@ -5,7 +5,10 @@ function resolveDeadline(record, field, fallbackMs) {
     const value = Date.parse(explicit);
     return Number.isFinite(value) ? value : null;
   }
-  const submitted = Date.parse(record.submittedAt);
+  const baseTimestamp = field === 'parentDeadlineAt' && record.releasedAt
+    ? record.releasedAt
+    : record.submittedAt;
+  const submitted = Date.parse(baseTimestamp);
   if (!Number.isFinite(submitted)) return null;
   return submitted + fallbackMs;
 }
