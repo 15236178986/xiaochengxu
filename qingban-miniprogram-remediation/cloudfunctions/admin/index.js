@@ -43,6 +43,26 @@ function isDemoRecord(row) {
   if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
+
+function enrichBookingNames(bookings, users, teachers) {
+  const studentsById = new Map((users || [])
+    .filter(row => row && row.role === 'student')
+    .map(row => [row._id, row]));
+  const usersById = new Map((users || []).map(row => [row._id, row]));
+  const teachersById = new Map((teachers || []).map(row => [row._id, row]));
+
+  return (bookings || []).map(row => {
+    const student = studentsById.get(row.studentId);
+    const teacher = teachersById.get(row.teacherId);
+    const teacherUser = teacher && usersById.get(teacher.userId);
+    return {
+      ...row,
+      studentName: row.studentName || (student && student.name) || '',
+      teacherName: row.teacherName || (teacher && teacher.name) || (teacherUser && teacherUser.name) || ''
+    };
+  });
+}
+
 exports.main = async (event) => {
   const { action } = event || {};
   const openid = cloud.getWXContext().OPENID;
@@ -529,7 +549,7 @@ exports.main = async (event) => {
         packages: packagesRes.data || [],
         bookings: bookingsRes.data || []
       });
-      let list = operational.bookings;
+      let list = enrichBookingNames(operational.bookings, operational.users, operational.teachers);
       if (teacherId) list = list.filter(row => row.teacherId === teacherId);
       if (studentId) list = list.filter(row => row.studentId === studentId);
       if (startDate || endDate) list = list.filter(row => withinRange(row.scheduledAt || row.createdAt, startDate, endDate));
@@ -559,7 +579,7 @@ exports.main = async (event) => {
         packages: pRes.data || [],
         bookings: bRes.data || []
       });
-      let list = operational.bookings;
+      let list = enrichBookingNames(operational.bookings, operational.users, operational.teachers);
       if (teacherId) list = list.filter((b) => b.teacherId === teacherId);
       if (studentId) list = list.filter((b) => b.studentId === studentId);
       if (startDate || endDate) list = list.filter((b) => withinRange(b.scheduledAt || b.createdAt, startDate, endDate));
