@@ -61,7 +61,7 @@ test('student cancellation records the reason and prior status for every cancell
   const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
   assert.equal((cancel.match(/operationHistory:/g) || []).length, 3,
     'formal early cancel, formal no-show, and non-formal cancel each need an operation-history entry');
-  assert.match(cancel, /action:\\s*'student_cancel'/, 'ordinary cancellation must be identified');
-  assert.match(cancel, /action:\\s*'student_no_show'/, 'late formal cancellation must be identified as no-show');
+  assert.match(cancel, /action:\s*'student_cancel'/, 'ordinary cancellation must be identified');
+  assert.match(cancel, /action:\s*'student_no_show'/, 'late formal cancellation must be identified as no-show');
   assert.match(cancel, /fromStatus: b\.status/, 'history must preserve the prior booking status');
 });
