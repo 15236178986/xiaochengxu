@@ -54,8 +54,8 @@ test('admin getDashboard executes with an injected database instead of failing o
   const Module = require('node:module');
   const originalLoad = Module._load;
   const adminUser = { _id: 'admin-1', _openid: 'admin-openid', role: 'admin', name: '测试管理员', isDemo: false, dataOrigin: 'real' };
-  const teacherUser = { _id: 'teacher-user-1', _openid: 'teacher-openid', role: 'teacher', teacherId: 'teacher-1', teacherGiftQuota: 7, teacherGiftHistory: [{ action: 'grant', delta: 7 }], isDemo: false, dataOrigin: 'real' };
-  const teacher = { _id: 'teacher-1', userId: 'teacher-user-1', name: '教师甲', auditStatus: 'approved', isDemo: false, dataOrigin: 'real' };
+  const teacherUser = { _id: 'teacher-user-1', _openid: 'teacher-openid', role: 'teacher', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' };
+  const teacher = { _id: 'teacher-1', userId: 'teacher-user-1', name: '教师甲', auditStatus: 'approved', teacherGiftQuota: 7, teacherGiftHistory: [{ action: 'grant', delta: 7 }], isDemo: false, dataOrigin: 'real' };
   const collections = { users: [adminUser, teacherUser], teachers: [teacher], teacher_internal: [], packages: [], bookings: [], invite_codes: [] };
   const db = {
     command: {},
@@ -111,6 +111,6 @@ test('admin getDashboard executes with an injected database instead of failing o
   assert.equal(result.adminInfo.name, '测试管理员');
   assert.equal(result.metrics.totalBookings, 0);
   assert.equal(result.teachers.length, 1);
-  assert.equal(result.teachers[0].teacherGiftQuota, 7, 'admin teacher detail must display the quota stored on the owner user record');
+  assert.equal(result.teachers[0].teacherGiftQuota, 7, 'admin teacher detail must display the quota stored on the teacher profile');
   assert.deepEqual(result.teachers[0].teacherGiftHistory, [{ action: 'grant', delta: 7 }]);
 });
