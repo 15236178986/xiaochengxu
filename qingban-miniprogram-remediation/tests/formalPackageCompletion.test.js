@@ -117,3 +117,21 @@ test('student cannot manually confirm a formal lesson at or after the 48-hour de
   assert.equal(records.packages['package-1'].operationHistory.length, 0);
   assert.equal(records.bookings['booking-1'].status, 'pending_parent_confirm');
 });
+
+
+for (const folder of ['admin', 'teacher']) {
+  test(folder + ' helper cannot manually confirm a formal lesson after the 48-hour deadline', async () => {
+    const records = fixture();
+    records.bookings['booking-1'].parentDeadlineAt = '2026-12-27T10:00:00.000Z';
+    const flow = loadFlow(folder, records);
+
+    await assert.rejects(
+      flow.complete('booking-1', 'parent', '2026-12-27T10:00:00.000Z', 'student-1'),
+      /家长确认期限已过/
+    );
+    assert.equal(records.packages['package-1'].pendingLessons, 1);
+    assert.equal(records.packages['package-1'].usedLessons, 2);
+    assert.equal(records.packages['package-1'].operationHistory.length, 0);
+    assert.equal(records.bookings['booking-1'].status, 'pending_parent_confirm');
+  });
+}
