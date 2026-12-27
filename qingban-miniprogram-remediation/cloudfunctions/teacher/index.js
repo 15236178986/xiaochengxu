@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
+const { normalizeExternalLink, extractShareCode, detectProvider, isCloudFileId } = require("./linkProviders");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
@@ -30,6 +31,34 @@ function cleanUrl(val) {
   if (!s) return '';
   if (/^(cloud:\/\/|https?:\/\/)/i.test(s)) return s;
   return '';
+}
+
+function normalizeTeacherPortfolioVideo(item, index, existingVideoUrls, nowIso) {
+  if (!item || typeof item !== 'object') return null;
+  const rawUrl = cleanStr(item.url, 800);
+  if (!rawUrl) return null;
+  const legacyCloud = isCloudFileId(rawUrl) && existingVideoUrls.has(rawUrl);
+  const url = legacyCloud ? rawUrl : normalizeExternalLink(rawUrl);
+  if (!url) return null;
+  const provider = legacyCloud
+    ? { key: 'legacy_cloud', label: '历史云存储' }
+    : detectProvider(url);
+  const code = cleanStr(item.code, 30) || extractShareCode(rawUrl);
+  const coverUrl = cleanUrl(item.coverUrl);
+  if (item.coverUrl && !coverUrl) return null;
+  return {
+    id: cleanStr(item.id, 80) || 'video_' + index,
+    title: cleanStr(item.title, 80) || '授课视频 ' + (index + 1),
+    description: cleanStr(item.description, 500),
+    url,
+    code,
+    duration: cleanStr(item.duration, 30),
+    coverUrl,
+    linkProvider: provider.key,
+    linkLabel: provider.label,
+    sortOrder: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : index,
+    updatedAt: nowIso
+  };
 }
 
 async function requireTeacher(openid, previewTeacherId) {
@@ -129,15 +158,26 @@ exports.main = async (event) => {
       const rawCover = videoCoverUrl !== undefined ? String(videoCoverUrl || '').trim() : undefined;
       const rawImages = Array.isArray(portfolioImages) ? portfolioImages.slice(0,12) : undefined;
       const rawVideos = Array.isArray(portfolioVideos) ? portfolioVideos.slice(0,20) : undefined;
+      const existingVideoUrls = new Set([
+        ...(Array.isArray(teacher.portfolioVideos) ? teacher.portfolioVideos.map(item => String((item && item.url) || '').trim()) : []),
+        String(teacher.videoUrl || '').trim()
+      ].filter(Boolean));
+      const normalizedVideos = rawVideos
+        ? rawVideos.map((item, index) => normalizeTeacherPortfolioVideo(item, index, existingVideoUrls, nowIso))
+        : undefined;
       if (rawImages && rawImages.some(x => x && x.url && !cleanUrl(x.url))) return {ok:false,message:'形象图片地址无效，请重新上传'};
-      if (rawVideos && rawVideos.some(x => x && x.url && !cleanUrl(x.url))) return {ok:false,message:'授课视频地址无效，请重新上传或检查链接'};
-      if (rawVideos && rawVideos.some(x => x && x.coverUrl && !cleanUrl(x.coverUrl))) return {ok:false,message:'视频封面地址无效，请重新上传'};
+      if (rawVideos && normalizedVideos.some(item => !item)) {
+        return {ok:false,message:'授课视频必须使用有效的外部分享链接，不支持上传视频文件本体；历史云存储视频可保留'};
+      }
 
       if (rawPhoto && !cleanUrl(rawPhoto)) {
         return { ok: false, message: '形象照地址格式不正确，请重新上传' };
       }
-      if (rawVideo && !cleanUrl(rawVideo)) {
-        return { ok: false, message: '试讲链接需以 http:// 或 https:// 开头' };
+      if (rawVideo && !rawVideos) {
+        const legacyCloud = isCloudFileId(rawVideo) && existingVideoUrls.has(rawVideo);
+        if (!legacyCloud && !normalizeExternalLink(rawVideo)) {
+          return { ok: false, message: '试讲内容请使用外部分享链接，不支持上传视频文件本体' };
+        }
       }
       if (rawCover && !cleanUrl(rawCover)) {
         return { ok: false, message: '视频封面地址格式不正确，请重新上传' };
@@ -166,14 +206,27 @@ exports.main = async (event) => {
         updateData.photoUrl = updateData.portfolioImages[0] ? updateData.portfolioImages[0].url : '';
       }
       if (rawVideos) {
-        updateData.portfolioVideos = rawVideos.filter(x => x && cleanUrl(x.url)).map((x,i)=>({id:cleanStr(x.id,80)||'video_'+i,title:cleanStr(x.title,80)||'授课视频 '+(i+1),description:cleanStr(x.description,500),url:cleanUrl(x.url),code:cleanStr(x.code,30),duration:cleanStr(x.duration,30),coverUrl:cleanUrl(x.coverUrl),sortOrder:Number.isFinite(Number(x.sortOrder))?Number(x.sortOrder):i,updatedAt:nowIso}));
+        updateData.portfolioVideos = normalizedVideos;
         const first = updateData.portfolioVideos[0] || {};
-        updateData.videoTitle=first.title||''; updateData.videoUrl=first.url||''; updateData.videoCode=first.code||''; updateData.videoDuration=first.duration||''; updateData.videoCoverUrl=first.coverUrl||'';
+        updateData.videoTitle = first.title || '';
+        updateData.videoUrl = first.url || '';
+        updateData.videoCode = first.code || '';
+        updateData.videoDuration = first.duration || '';
+        updateData.videoCoverUrl = first.coverUrl || '';
+        updateData.videoProvider = first.linkProvider || '';
+        updateData.videoLabel = first.linkLabel || '';
       }
       if (photoUrl !== undefined && !rawImages) updateData.photoUrl = cleanUrl(photoUrl);
       if (videoTitle !== undefined && !rawVideos) updateData.videoTitle = cleanStr(videoTitle, 80);
-      if (videoUrl !== undefined && !rawVideos) updateData.videoUrl = cleanUrl(videoUrl);
-      if (videoCode !== undefined && !rawVideos) updateData.videoCode = cleanStr(videoCode, 30);
+      if (videoUrl !== undefined && !rawVideos) {
+        const legacyCloud = isCloudFileId(rawVideo) && existingVideoUrls.has(rawVideo);
+        const normalized = legacyCloud ? rawVideo : normalizeExternalLink(rawVideo);
+        const provider = legacyCloud ? { key: 'legacy_cloud', label: '历史云存储' } : detectProvider(normalized);
+        updateData.videoUrl = normalized || '';
+        updateData.videoProvider = normalized ? provider.key : '';
+        updateData.videoLabel = normalized ? provider.label : '';
+      }
+      if (videoCode !== undefined && !rawVideos) updateData.videoCode = cleanStr(videoCode, 30) || extractShareCode(rawVideo);
       if (videoDuration !== undefined && !rawVideos) updateData.videoDuration = cleanStr(videoDuration, 30);
       if (videoCoverUrl !== undefined && !rawVideos) updateData.videoCoverUrl = cleanUrl(videoCoverUrl);
 
