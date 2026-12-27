@@ -48,7 +48,7 @@ test('admin package assignment and renewal are transactional and record before/a
   const packages = block(admin, "if (action === 'assignOrRenewPackage')", "if (action === 'confirmClosePackage')");
   assert.match(packages, /await db\.runTransaction\(async tx =>/);
   assert.match(packages, /assertOperationalStudent\(sRes\.data\)/);
-  assert.match(packages, /assertOperationalTeacher\(tRes\.data,ownerRes\.data\)/);
+  assert.ok(packages.includes('assertOperationalTeacher(tRes.data, ownerRes.data)'));
   assert.match(packages, /totalBefore,totalAfter,remainingBefore,remainingAfter/);
   assert.match(packages, /totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0/);
 });
