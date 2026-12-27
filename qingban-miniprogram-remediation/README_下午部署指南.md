@@ -58,10 +58,13 @@
 1. 在开发者工具模拟器或手机预览中打开小程序，此时会自动进入「邀请码绑定页」。
 2. 打开云开发控制台 → **「数据库」** → `users` 集合，你会看到刚刚登录生成的一条记录（或先用测试邀请码绑定一次）。
    - 也可以在 `cloudfunctions/auth` 调试运行里直接看到你的 `_openid`。
-3. 找到你自己的记录（或手动把 `db-init/users.json` 里 `user_admin_demo` 那条的 `_openid` 改成你的真实微信 `_openid`），确保字段满足：
+3. 找到你自己的记录（或手动把 `db-init/users.json` 里 `user_admin_demo` 那条的 `_openid` 改成你的真实微信 `_openid`）。**如果使用示例管理员记录，必须同时将 `isDemo` 改为 `false`、将 `dataOrigin` 改为 `real`；否则登录和后台权限校验会把它识别为示例账号并拒绝进入。** 如果使用首次登录自动创建的新账号，也要确认它没有示例标记，并将 `dataOrigin` 设为 `real`。确保字段满足：
    - `role`: `"admin"`
    - `status`: `"active"`
    - `name`: `"你的管理员昵称"`
+   - `isDemo`: `false`（使用示例管理员记录时必须修改）
+   - `dataOrigin`: `"real"`
+   - `adminNo`: 可选的管理员编号；未填写时后台显示该账号的用户记录 ID
 4. 重新编译或重启小程序，系统会按微信 `openid` 自动识别你为 **管理员** 并直接进入管理后台 `pages/admin/dashboard`（管理员可在总览选择真实教师或真实学员进入只读预览，普通账号不能切换角色）。
 
 ## 第六步：教师资料、示例数据与课程记录导出
