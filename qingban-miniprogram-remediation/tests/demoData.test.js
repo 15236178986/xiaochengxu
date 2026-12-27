@@ -208,14 +208,14 @@ test('verified package linked to known demo student and teacher is included in e
   const db = fakeDb({
     rows: {
       users: [
-        { _id: 'user_student_001', _openid: seedOpenid('user_student_001'), role: 'student', isDemo: true, dataOrigin: 'demo' },
-        { _id: 'user_teacher_001', _openid: seedOpenid('user_teacher_001'), role: 'teacher', teacherId: 'teacher_001', isDemo: true, dataOrigin: 'demo' }
+        { _id: 'user_student_002', _openid: seedOpenid('user_student_002'), role: 'student', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'user_teacher_002', _openid: seedOpenid('user_teacher_002'), role: 'teacher', teacherId: 'teacher_002', isDemo: true, dataOrigin: 'demo' }
       ],
-      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001', isDemo: true, dataOrigin: 'demo' }],
+      teachers: [{ _id: 'teacher_002', userId: 'user_teacher_002', isDemo: true, dataOrigin: 'demo' }],
       packages: [{
-        _id: '7a5dc1ed6b2f84300097796a3bfa1e8c',
-        studentId: 'user_student_001',
-        teacherId: 'teacher_001',
+        _id: 'pkg_002',
+        studentId: 'user_student_002',
+        teacherId: 'teacher_002',
         status: 'active'
       }]
     }
@@ -223,7 +223,7 @@ test('verified package linked to known demo student and teacher is included in e
   await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.ok(db.updated.some(item =>
     item.name === 'packages' &&
-    item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c' &&
+    item.id === 'pkg_002' &&
     item.payload.data.isDemo === true &&
     item.payload.data.dataOrigin === 'demo'
   ));
@@ -242,7 +242,7 @@ test('known demo tagging refuses to mark a package linked to an explicitly real 
   });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
-  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c'), false);
+  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === 'pkg_002'), false);
 });
 
 test('known demo tagging refuses to mark an invite code used by a real account', async () => {
@@ -293,7 +293,7 @@ test('known demo tagging retains a seed invite code already used by a real admin
     rows: {
       users: [
         demo({ _id: 'user_admin_demo', _openid: seedOpenid('user_admin_demo'), role: 'admin' }),
-        demo({ _id: 'user_student_001', _openid: seedOpenid('user_student_001'), role: 'student' }),
+        { _id: 'user_student_001', _openid: 'changed-real-openid', role: 'student' },
         demo({ _id: 'user_student_002', _openid: seedOpenid('user_student_002'), role: 'student' }),
         demo({ _id: 'user_teacher_001', _openid: seedOpenid('user_teacher_001'), role: 'teacher', teacherId: 'teacher_001' }),
         demo({ _id: 'user_teacher_002', _openid: seedOpenid('user_teacher_002'), role: 'teacher', teacherId: 'teacher_002' }),
@@ -325,15 +325,16 @@ test('known demo tagging retains a seed invite code already used by a real admin
       invite_codes: [
         demo({ _id: 'code_demo_001', usedByOpenid: '' }),
         { _id: 'code_demo_002', usedByOpenid: 'real-admin-openid', status: 'used' },
-        demo({ _id: 'code_demo_003', usedByOpenid: seedOpenid('user_student_001') })
+        { _id: 'code_demo_003', usedByOpenid: 'changed-real-openid' }
       ]
     }
   });
 
   const result = await demoData.tagKnownDemoRecords(db, 'different-admin-openid');
 
-  assert.equal(result.ok, true, JSON.stringify(result.errors));
-  assert.equal(result.tagged.invite_codes, 2);
+  assert.equal(result.ok, false, JSON.stringify(result.errors));
+  assert.ok(result.errors.some(message => message.includes('当前微信身份与种子身份不一致')));
+  assert.equal(result.tagged.invite_codes, 1);
   assert.equal(
     db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'),
     false,
@@ -343,6 +344,16 @@ test('known demo tagging retains a seed invite code already used by a real admin
     db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
     false,
     'an invite code already used by a real account must remain untouched'
+  );
+  assert.equal(
+    db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'),
+    false,
+    'a seed account with a changed WeChat identity must remain unclassified'
+  );
+  assert.equal(
+    db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_003'),
+    false,
+    'an invite code linked to an unclassified account must remain untouched'
   );
   assert.equal(
     db.updated.some(item => item.name === 'users' && item.id === 'real-admin'),
@@ -450,6 +461,6 @@ test('seed account whose WeChat identity changed is protected from demo tagging 
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(message => message.includes('当前微信身份与种子身份不一致')));
   assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'), false);
-  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c'), false);
+  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === 'pkg_002'), false);
   assert.equal(db.updated.some(item => item.name === 'bookings' && item.id === 'bkg_001'), false);
 });
