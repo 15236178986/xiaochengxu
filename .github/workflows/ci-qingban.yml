@@ -77,8 +77,29 @@ jobs:
           else
             echo "Source tree already materialized; validating existing branch files."
           fi
-      - name: Install pinned Cloud Function dependencies
-        run: npm install --prefix qingban-miniprogram-remediation/cloudfunctions/admin --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies for all Cloud Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=qingban-miniprogram-remediation/cloudfunctions
+          for fn in auth student teacher autoConfirm; do
+            npm install --prefix "$root/$fn" --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm ci --prefix "$root/$fn" --ignore-scripts --no-audit --no-fund
+          done
+          npm ci --prefix "$root/admin" --ignore-scripts --no-audit --no-fund
+          node - <<'NODE'
+          const path = require('node:path');
+          const root = path.resolve('qingban-miniprogram-remediation/cloudfunctions');
+          for (const fn of ['auth', 'student', 'teacher', 'admin', 'autoConfirm']) {
+            const resolved = require.resolve('wx-server-sdk', { paths: [path.join(root, fn)] });
+            if (!resolved.includes(path.join(root, fn, 'node_modules'))) {
+              throw new Error(fn + ' does not resolve its own wx-server-sdk dependency');
+            }
+          }
+          const xlsx = require(require.resolve('xlsx', { paths: [path.join(root, 'admin')] }));
+          if (xlsx.version !== '0.20.3') throw new Error('Expected SheetJS CE 0.20.3, got ' + xlsx.version);
+          console.log('Cloud Function dependencies resolved locally; SheetJS CE ' + xlsx.version);
+          NODE
       - name: Run project tests including real XLSX round-trip
         run: node --test qingban-miniprogram-remediation/tests/*.test.js
       - name: Check project JavaScript syntax
@@ -113,14 +134,41 @@ jobs:
               if parser.errors or parser.stack: raise SystemExit(f'WXML tag mismatch: {path}')
           print(f'JSON OK: {len(json_files)}; WXML OK: {len(wxml_files)}')
           PY
-      - name: Commit generated dependency lockfile
+      - name: Build self-contained CloudBase deployment archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=qingban-miniprogram-remediation/cloudfunctions
+          mkdir -p /tmp/qingban-deploy
+          for fn in auth student teacher admin autoConfirm; do
+            dir="$root/$fn"
+            test -f "$dir/index.js"
+            test -f "$dir/package-lock.json"
+            test -f "$dir/node_modules/wx-server-sdk/package.json"
+            if [ "$fn" = "admin" ]; then
+              test -f "$dir/node_modules/xlsx/package.json"
+            fi
+            (cd "$dir" && zip -qr "/tmp/qingban-deploy/$fn.zip" .)
+            unzip -Z1 "/tmp/qingban-deploy/$fn.zip" | grep -qx 'index.js'
+            unzip -Z1 "/tmp/qingban-deploy/$fn.zip" | grep -qx 'node_modules/wx-server-sdk/package.json'
+          done
+          unzip -Z1 /tmp/qingban-deploy/admin.zip | grep -qx 'node_modules/xlsx/package.json'
+          echo "Built five self-contained CloudBase function archives."
+      - name: Upload self-contained deployment archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: qingban-cloudfunctions-${{ github.sha }}
+          path: /tmp/qingban-deploy/*.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit generated dependency lockfiles
         shell: bash
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add qingban-miniprogram-remediation/cloudfunctions/admin/package-lock.json
+          git add qingban-miniprogram-remediation/cloudfunctions/*/package-lock.json
           if ! git diff --cached --quiet; then
-            git commit -m 'Lock CloudBase admin dependencies including SheetJS CE 0.20.3'
+            git commit -m 'Lock dependencies for all CloudBase functions'
             git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
           fi
