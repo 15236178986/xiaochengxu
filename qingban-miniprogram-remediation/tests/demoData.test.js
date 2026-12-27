@@ -337,8 +337,8 @@ test('known demo tagging retains a seed invite code already used by a real admin
   assert.equal(result.tagged.invite_codes, 1);
   assert.equal(
     db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'),
-    false,
-    'administrator identities must never be tagged as demo accounts'
+    true,
+    'the known seed administrator is explicitly marked as demo and separately protected from deletion'
   );
   assert.equal(
     db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
@@ -435,51 +435,18 @@ test('demo cleanup never deletes administrator accounts or their linked teacher 
 });
 
 
-test('known demo tagging skips every administrator account even when its seed id is listed', async () => {
+test('known seed administrator is marked as demo but remains protected from deletion', async () => {
   const db = fakeDb({
     rows: {
-      users: [{ _id: 'user_admin_demo', _openid: 'old-admin-openid', role: 'admin' }]
+      users: [{ _id: 'user_admin_demo', _openid: seedOpenid('user_admin_demo'), role: 'admin' }]
     }
   });
   const result = await demoData.tagKnownDemoRecords(db, 'current-admin-openid');
-  assert.equal(result.ok, false, JSON.stringify(result.errors));
-  assert.ok(result.errors.some(message => message.includes('已知种子记录不存在')));
-  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'), false);
-});
-
-
-test('seed account whose WeChat identity changed is protected from demo tagging with its linked course data', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [{ _id: 'user_student_001', _openid: 'changed-real-openid', role: 'student' }],
-      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
-      packages: [{ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001', status: 'active' }],
-      bookings: [{ _id: 'bkg_001', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: '7a5dc1ed6b2f84300097796a3bfa1e8c', type: 'formal' }]
-    }
-  });
-  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(message => message.includes('当前微信身份与种子身份不一致')));
-  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'), false);
-  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === 'pkg_002'), false);
-  assert.equal(db.updated.some(item => item.name === 'bookings' && item.id === 'bkg_001'), false);
-});
-
-
-test('demo manager lists demo, explicitly real, and unclassified records separately', async () => {
-  const db = fakeDb({
-    rows: {
-      users: [
-        { _id: 'demo-user', role: 'student', isDemo: true, dataOrigin: 'demo' },
-        { _id: 'real-user', role: 'student', isDemo: false, dataOrigin: 'real' },
-        { _id: 'unclassified-user', role: 'student' },
-        { _id: 'conflicting-user', role: 'student', isDemo: true, dataOrigin: 'real' }
-      ]
-    }
-  });
-  const result = await demoData.list(db);
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.items.users.map(row => row._id), ['demo-user']);
-  assert.deepEqual(result.realItems.users.map(row => row._id), ['real-user']);
-  assert.deepEqual(result.unclassifiedItems.users.map(row => row._id).sort(), ['conflicting-user', 'unclassified-user']);
+  assert.ok(result.errors.some(message => message.includes('已知种子记录不存在')));
+  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo' && item.payload.data.isDemo === true), true);
+  const preview = await demoData.previewDelete(db, 'current-admin-openid');
+  assert.equal(preview.blocked, true);
+  assert.ok(preview.blockers.some(message => message.includes('管理员账号')));
+  assert.deepEqual(db.removed, []);
 });

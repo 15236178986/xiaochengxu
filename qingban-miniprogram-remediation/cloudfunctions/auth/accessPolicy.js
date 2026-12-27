@@ -8,7 +8,9 @@ function isRealAdminUser(user) {
 }
 
 function isLoginAllowed(user) {
-  return Boolean(user && !isDemoRecord(user));
+  if (!user) return false;
+  if (user.role === 'admin') return isRealAdminUser(user);
+  return !isDemoRecord(user);
 }
 
 module.exports = { isDemoRecord, isRealAdminUser, isLoginAllowed };

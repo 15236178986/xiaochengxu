@@ -237,9 +237,6 @@ async function validateKnownDemoTagging(db, openid) {
       const row = byId[name].get(id);
       if (!row) {
         errors.push(name + '/' + id + ': 已知种子记录不存在，无法确认是否可标记');
-      } else if (name === 'users' && row.role === 'admin') {
-        // Administrator identities are never examples and must never be retagged or deleted.
-        continue;
       } else if (row.isDemo === false || row.dataOrigin === 'real') {
         errors.push(name + '/' + id + ': 记录已明确标记为真实数据，拒绝覆盖示例标记');
       } else if (PRESERVED_UNCLASSIFIED_IDS[name] && PRESERVED_UNCLASSIFIED_IDS[name].includes(id)) {
@@ -318,7 +315,6 @@ async function validateKnownDemoTagging(db, openid) {
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     for (const id of ids) {
       const row = byId[name].get(id);
-      if (name === 'users' && row && row.role === 'admin') continue;
       if (PRESERVED_UNCLASSIFIED_IDS[name] && PRESERVED_UNCLASSIFIED_IDS[name].includes(id)) continue;
       if (row && row._openid === openid) continue;
       if (row && !safeIds[name].has(id)

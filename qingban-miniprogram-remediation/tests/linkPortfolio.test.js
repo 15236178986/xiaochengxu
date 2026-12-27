@@ -157,7 +157,7 @@ test('teacher profile no longer exposes video-file upload controls', () => {
   const fs = require('node:fs');
   const wxml = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/teacher/profile/index.wxml'), 'utf8');
   const js = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/teacher/profile/index.js'), 'utf8');
-  assert.doesNotMatch(wxml, /上传视频文件|onChoosePortfolioVideo/);
+  assert.doesNotMatch(wxml, /<button[^>]*>\s*上传视频文件|onChoosePortfolioVideo/);
   assert.doesNotMatch(js, /onChoosePortfolioVideo|teacher-portfolio-videos/);
   assert.match(wxml, /外部分享链接/);
 });

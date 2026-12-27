@@ -16,6 +16,8 @@ test('demo identities cannot enter real account login', () => {
   assert.equal(policy.isLoginAllowed({ _id: 'student-real', role: 'student', isDemo: false, dataOrigin: 'real' }), true);
   assert.equal(policy.isLoginAllowed({ _id: 'student-demo', role: 'student', isDemo: true, dataOrigin: 'demo' }), false);
   assert.equal(policy.isLoginAllowed({ _id: 'admin-demo', role: 'admin', isDemo: true, dataOrigin: 'demo' }), false);
+  assert.equal(policy.isLoginAllowed({ _id: 'admin-unmarked', role: 'admin' }), false);
+  assert.equal(policy.isLoginAllowed({ _id: 'admin-real', role: 'admin', isDemo: false, dataOrigin: 'real' }), true);
   assert.equal(policy.isLoginAllowed({ _id: 'legacy-demo', role: 'teacher', isExample: true }), false);
 });
 
