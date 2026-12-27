@@ -195,6 +195,18 @@ async function tagKnownDemoRecords(db, openid) {
   const counts = {};
   const skipped = {};
   const errors = [];
+  const getById = async (collection, id) => {
+    if (!id) return null;
+    const result = await db.collection(collection).doc(id).get();
+    return result && result.data ? result.data : null;
+  };
+  const requireDemoLink = async (collection, id, description) => {
+    const linked = await getById(collection, id);
+    if (!linked) throw new Error(`${description}不存在或无法读取`);
+    if (!isDemo(linked)) throw new Error(`${description}未明确标记为示例`);
+    return linked;
+  };
+
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     let count = 0;
     let skippedCurrentAdmin = 0;
@@ -218,6 +230,38 @@ async function tagKnownDemoRecords(db, openid) {
           errors.push(`${name}/${id}: 记录已明确标记为真实数据，拒绝覆盖示例标记`);
           continue;
         }
+
+        // Do not mark a known seed row as demo if its current relationships point
+        // to a real or unknown account. The link check runs after parent rows have
+        // been tagged, because KNOWN_DEMO_IDS is ordered parent-first.
+        if (name === 'teachers') {
+          await requireDemoLink('users', record.userId, '教师所属账号');
+        } else if (name === 'packages') {
+          await requireDemoLink('users', record.studentId, '课时包所属学员');
+          const teacher = await requireDemoLink('teachers', record.teacherId, '课时包所属教师');
+          await requireDemoLink('users', teacher.userId, '教师所属账号');
+        } else if (name === 'bookings') {
+          await requireDemoLink('users', record.studentId, '课程所属学员');
+          const teacher = await requireDemoLink('teachers', record.teacherId, '课程所属教师');
+          await requireDemoLink('users', teacher.userId, '教师所属账号');
+          if (record.packageId) {
+            const pkg = await requireDemoLink('packages', record.packageId, '课程关联课时包');
+            if (pkg.studentId !== record.studentId || pkg.teacherId !== record.teacherId) {
+              throw new Error('课程与课时包归属不匹配');
+            }
+          } else if (record.type === 'formal') {
+            throw new Error('正课课程缺少关联课时包');
+          }
+        } else if (name === 'invite_codes' && record.usedByOpenid) {
+          const linked = await db.collection('users').where({ _openid: record.usedByOpenid }).limit(1).get();
+          if (!linked || !Array.isArray(linked.data) || !linked.data[0] || !isDemo(linked.data[0])) {
+            throw new Error('邀请码已被真实账号或未知账号使用');
+          }
+        } else if (name === 'teacher_internal') {
+          const teacher = await requireDemoLink('teachers', record.teacherId, '内部档案所属教师');
+          await requireDemoLink('users', teacher.userId, '教师所属账号');
+        }
+
         await db.collection(name).doc(id).update({
           data: { isDemo: true, dataOrigin: 'demo', demoTaggedAt: new Date().toISOString() }
         });
