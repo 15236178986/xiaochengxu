@@ -71,3 +71,26 @@ test('admin teacher detail modal previews public education and portfolio data se
   assert.match(js, /portfolioVideoCount:\s*videos\.length/);
   assert.ok(wxml.includes('内部评估'), 'internal assessment remains a separate admin-only section');
 });
+
+
+test('teacher portfolio editor accepts share links only and removes video-file upload controls', () => {
+  const js = read('miniprogram/pages/teacher/profile/index.js');
+  const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
+  assert.match(js, /normalizeShareLink/);
+  assert.match(js, /extractShareCode/);
+  assert.match(wxml, /onAddVideoLink/);
+  assert.match(wxml, /外部分享链接/);
+  assert.doesNotMatch(wxml, /上传视频文件|onChoosePortfolioVideo/);
+  assert.doesNotMatch(js, /onChoosePortfolioVideo/);
+});
+
+test('student detail and home card display backend platform labels without local URL guessing', () => {
+  const js = read('miniprogram/pages/student/detail/index.js');
+  const wxml = read('miniprogram/pages/student/detail/index.wxml');
+  const card = read('miniprogram/components/cover-card/index.wxml');
+  assert.doesNotMatch(js, /inferPlatformHint/);
+  assert.match(js, /linkLabel/);
+  assert.match(wxml, /item\.linkLabel/);
+  assert.match(card, /teacher\.videoLabel/);
+  assert.doesNotMatch(card, /试讲预览/);
+});
