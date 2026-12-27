@@ -188,7 +188,7 @@ const KNOWN_DEMO_IDS = {
   teachers: ['teacher_001', 'teacher_002', 'teacher_003'],
   packages: ['pkg_001', 'pkg_002', '7a5dc1ed6b2f84300097796a3bfa1e8c'],
   bookings: ['bkg_001', 'bkg_002', 'bkg_003'],
-  invite_codes: ['code_demo_001', 'code_demo_002', 'code_demo_003'],
+  invite_codes: ['code_demo_001', 'code_demo_003'], // code_demo_002 is retained because a real account has used it.
   teacher_internal: ['ti_teacher_001', 'ti_teacher_002', 'ti_teacher_003']
 };
 
