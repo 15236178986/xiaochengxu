@@ -353,3 +353,35 @@ test('known demo tagging retains a seed invite code already used by a real admin
     'the real administrator-linked internal profile must remain untouched'
   );
 });
+
+test('admin-linked teacher profiles are excluded from operational teacher and course statistics', () => {
+  const result = demoData.filterOperationalData({
+    users: [
+      { _id: 'admin-user', role: 'admin', teacherId: 'admin-teacher', isDemo: false, dataOrigin: 'real' },
+      { _id: 'teacher-user', role: 'teacher', teacherId: 'real-teacher', isDemo: false, dataOrigin: 'real' },
+      { _id: 'student-user', role: 'student', isDemo: false, dataOrigin: 'real' }
+    ],
+    teachers: [
+      { _id: 'admin-teacher', userId: 'admin-user', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-teacher', userId: 'teacher-user', isDemo: false, dataOrigin: 'real' }
+    ],
+    packages: [
+      { _id: 'admin-package', teacherId: 'admin-teacher', studentId: 'student-user', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-package', teacherId: 'real-teacher', studentId: 'student-user', isDemo: false, dataOrigin: 'real' }
+    ],
+    bookings: [
+      { _id: 'admin-booking', teacherId: 'admin-teacher', studentId: 'student-user', packageId: 'admin-package', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-booking', teacherId: 'real-teacher', studentId: 'student-user', packageId: 'real-package', isDemo: false, dataOrigin: 'real' }
+    ],
+    internals: [
+      { _id: 'admin-internal', teacherId: 'admin-teacher', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-internal', teacherId: 'real-teacher', isDemo: false, dataOrigin: 'real' }
+    ]
+  });
+
+  assert.deepEqual(result.teachers.map(row => row._id), ['real-teacher']);
+  assert.deepEqual(result.packages.map(row => row._id), ['real-package']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['real-booking']);
+  assert.deepEqual(result.internals.map(row => row._id), ['real-internal']);
+  assert.equal(result.users.some(row => row._id === 'admin-user'), true, 'admin account remains intact');
+});
