@@ -4,6 +4,14 @@
     <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
   </view>
 
+  <view class="card preview-edit-card" wx:if="{{isRealAdmin && canEditProfile}}">
+    <view class="section-title">编辑教师公开展示资料</view>
+    <view class="section-sub">当前为管理员教师预览编辑模式。下方表单可直接修改基本资料、形象照片及多条授课视频。</view>
+    <view class="tip-box">保存仅更新当前选中教师的公开展示资料，并写入管理员操作记录；不修改内部评级、审核状态、课时包或赠课额度。</view>
+    <button class="btn btn-primary" style="width:100%;margin-top:12rpx;" loading="{{saving}}" disabled="{{saving}}" bindtap="onSave">保存教师展示资料</button>
+  </view>
+  <view class="tip-box" wx:if="{{profileLoadError}}">{{profileLoadError}}</view>
+
   <view class="card" wx:if="{{isRealAdmin && !canEditProfile}}">
     <view class="section-title">教师档案（只读预览）</view>
     <view class="section-sub">院校背景：{{schoolTag || '未填写'}}</view>

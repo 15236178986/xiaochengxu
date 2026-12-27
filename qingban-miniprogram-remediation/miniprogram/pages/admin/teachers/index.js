@@ -178,7 +178,22 @@ Page({
   goNav(e) {
     wx.reLaunch({ url: e.currentTarget.dataset.url });
   },
+  onEditPublicProfile() {
+    const target = this.data.selected;
+    if (!target || !target._id) return wx.showToast({ title: '请先选择要编辑的教师', icon: 'none' });
+    const app = getApp();
+    app.globalData.previewTeacherId = target._id;
+    app.globalData.previewRole = 'teacher';
+    wx.reLaunch({ url: '/pages/teacher/profile/index' });
+  },
   onSwitchRole(e) {
-    getApp().switchViewRole(e.currentTarget.dataset.role);
+    const role = e.currentTarget.dataset.role;
+    const app = getApp();
+    if (role === 'teacher') {
+      const target = this.data.selected;
+      if (!target || !target._id) return wx.showToast({ title: '请先打开一位教师的详情，再进入教师端预览', icon: 'none' });
+      app.globalData.previewTeacherId = target._id;
+    }
+    app.switchViewRole(role);
   }
 });
