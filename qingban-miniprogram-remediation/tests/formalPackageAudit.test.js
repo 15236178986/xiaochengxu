@@ -17,7 +17,7 @@ test('every parent or automatic formal lesson completion audits the package bala
     assert.ok(packageUpdate, fn + ' formal completion must update its package in the transaction');
     assert.match(packageUpdate[1], /operationHistory:/,
       fn + ' package balance changes must append an audit entry');
-    assert.match(packageUpdate[1], /action:\s*['"](?:auto_complete_formal|parent_confirm_formal)['"]/,
+    assert.match(packageUpdate[1], /action:\s*source\s*===\s*['"]auto['"]\s*\?\s*['"]auto_complete_formal['"]\s*:\s*['"]parent_confirm_formal['"]/,
       fn + ' audit entry must identify the completion source');
   }
 });
