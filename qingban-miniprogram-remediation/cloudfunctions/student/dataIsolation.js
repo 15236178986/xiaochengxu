@@ -18,7 +18,7 @@ function isRecordForMode(row, mode, linkedDemo = false) {
 
 function filterStudentDataForMode({ student, packages = [], bookings = [], teachers = [], teacherUsers = [], mode } = {}) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
-  if (!student || !isRecordForMode(student, mode)) throw new Error('identity does not match data mode');
+  if (!student || student.role !== 'student' || !isRecordForMode(student, mode)) throw new Error('identity does not match data mode');
   const teachersById = indexById(teachers);
   const usersById = indexById(teacherUsers);
   const hasTeacherInMode = teacherId => {

@@ -96,5 +96,6 @@ test('teacher mode filter keeps only same-mode student, package and booking rela
 test('student and teacher mode filters reject a target identity from another mode',()=>{
  const f=fixtures();
  assert.throws(()=>filterStudentDataForMode({student:f.users.find(x=>x._id==='real-student'),packages:f.packages,bookings:f.bookings,teachers:f.teachers,teacherUsers:f.users.filter(x=>x.role==='teacher'),mode:'demo'}),/identity does not match data mode/i);
+ assert.throws(()=>filterStudentDataForMode({student:f.users.find(x=>x._id==='demo-teacher-user'),packages:f.packages,bookings:f.bookings,teachers:f.teachers,teacherUsers:f.users.filter(x=>x.role==='teacher'),mode:'demo'}),/identity does not match data mode/i);
  assert.throws(()=>filterTeacherDataForMode({teacher:f.teachers.find(x=>x._id==='demo-teacher'),teacherOwner:f.users.find(x=>x._id==='demo-teacher-user'),students:f.users.filter(x=>x.role==='student'),packages:f.packages,bookings:f.bookings,mode:'real'}),/identity does not match data mode/i);
 });

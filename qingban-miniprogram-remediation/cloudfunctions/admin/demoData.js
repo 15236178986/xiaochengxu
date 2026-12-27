@@ -24,9 +24,10 @@ function belongsToMode(row, mode, linkedDemo = false) {
 
 function filterDataForMode({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}, mode) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
-  const modeUsers = users.filter(row => belongsToMode(row, mode));
+  const modeUsers = users.filter(row => row && row.role !== 'admin' && belongsToMode(row, mode));
   const usersById = new Map(modeUsers.map(row => [row._id, row]));
   const modeUserIds = new Set(modeUsers.map(row => row._id));
+  const modeStudentIds = new Set(modeUsers.filter(row => row.role === 'student').map(row => row._id));
   const modeOpenids = new Set(modeUsers.map(row => row._openid).filter(Boolean));
   const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
 
@@ -39,13 +40,13 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
   const modeTeacherIds = new Set(modeTeachers.map(row => row._id));
 
   const modePackages = packages.filter(row => {
-    if (!row || !modeUserIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
+    if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
     return belongsToMode(row, mode, mode === 'demo');
   });
   const modePackageIds = new Set(modePackages.map(row => row._id));
 
   const modeBookings = bookings.filter(row => {
-    if (!row || !modeUserIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
+    if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
     if (!belongsToMode(row, mode, mode === 'demo')) return false;
     if (row.packageId) return modePackageIds.has(row.packageId);
     return row.type !== 'formal';

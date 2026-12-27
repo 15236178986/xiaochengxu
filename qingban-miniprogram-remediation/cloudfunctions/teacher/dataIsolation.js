@@ -22,7 +22,7 @@ function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packag
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   const ownerMatches = Boolean(teacherOwner && teacherOwner.role === 'teacher' && teacherOwner.teacherId === (teacher && teacher._id) && isRecordForMode(teacherOwner, mode));
   if (!teacher || !ownerMatches || !isRecordForMode(teacher, mode, mode === 'demo' && isDemoRecord(teacherOwner))) throw new Error('identity does not match data mode');
-  const modeStudents = students.filter(row => isRecordForMode(row, mode));
+  const modeStudents = students.filter(row => row && row.role === 'student' && isRecordForMode(row, mode));
   const studentIds = new Set(modeStudents.map(row => row._id));
   const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode, mode === 'demo'));
   const packageIds = new Set(modePackages.map(row => row._id));
