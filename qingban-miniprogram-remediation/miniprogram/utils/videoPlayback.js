@@ -15,4 +15,8 @@ function resolvePortfolioVideos(videos, tempUrlByFileId = {}) {
   });
 }
 
-module.exports = { resolvePortfolioVideos };
+function getPortfolioVideos(teacher) {
+  return [];
+}
+
+module.exports = { resolvePortfolioVideos, getPortfolioVideos };
