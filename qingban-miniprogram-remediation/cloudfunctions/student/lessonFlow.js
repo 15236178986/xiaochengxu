@@ -148,7 +148,7 @@ async function complete(id, source, now, studentId) {
     if (!booking || !['pending_parent_confirm', 'pending_confirm'].includes(booking.status)) return false;
     await assertOperationalBooking(tx, booking);
     if (source === 'parent' && booking.studentId !== studentId) throw Error('订单不存在或无权操作');
-    const deadline = Date.parse(booking.parentDeadlineAt || new Date(Date.parse(booking.submittedAt) + 172800000).toISOString());
+    const deadline = Date.parse(booking.parentDeadlineAt || new Date(Date.parse(booking.releasedAt || booking.submittedAt) + 172800000).toISOString());
     if (source === 'parent' && (!Number.isFinite(deadline) || deadline <= Date.parse(now))) {
       throw Error('家长确认期限已过或无效，不能手动确认消课');
     }
