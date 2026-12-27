@@ -1,12 +1,8 @@
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database();
 
 function isDemoRecord(row) {
-  return Boolean(row && (
-    row.isDemo === true ||
-    row.isExample === true ||
-    row.isTest === true ||
-    row.dataOrigin === 'demo'
-  ));
+  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
+  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 async function assertOperationalBooking(tx, booking) {
   if (!booking || isDemoRecord(booking)) throw Error('示例课程不可执行业务审核或消课操作');
