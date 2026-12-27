@@ -329,6 +329,8 @@ exports.main = async (event) => {
       const id = teacherMode ? event.teacherId : event.studentId;
       const delta = Number(event.delta);
       if (!Number.isInteger(delta) || delta < 1 || delta > 200) return { ok:false, message:'额度增量须为1至200的整数' };
+      const requestId = teacherMode ? String(event.requestId || '').trim() : '';
+      if (teacherMode && !/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok:false, message:'缺少有效发放请求标识，请重试' };
       const result = await db.runTransaction(async tx => {
         const ref = tx.collection(teacherMode ? 'teachers' : 'users').doc(id);
         const res = await ref.get(), u = res.data;
@@ -339,12 +341,22 @@ exports.main = async (event) => {
           assertOperationalStudent(u);
         }
         const field = teacherMode ? 'teacherGiftQuota' : 'managementGiftQuota';
-        const before = Number(u[field] || 0), after = before + delta;
         const historyField = teacherMode ? 'teacherGiftHistory' : 'managementGiftHistory';
-        await ref.update({data:{[field]:after,[historyField]:[...(u[historyField]||[]).slice(-49),{action:'grant',delta,before,after,by:openid,at:nowIso,reason:String(event.reason||'管理员发放').slice(0,200)}],updatedAt:nowIso}});
-        return {before,after};
+        const history = Array.isArray(u[historyField]) ? u[historyField] : [];
+        if (teacherMode) {
+          const prior = history.find(item => item && item.requestId === requestId);
+          if (prior) {
+            if (Number(prior.delta) !== delta) throw Error('请求标识已被占用');
+            return { before: Number(prior.before), after: Number(prior.after), alreadyApplied: true };
+          }
+        }
+        const before = Number(u[field] || 0), after = before + delta;
+        const entry = { action:'grant', delta, before, after, by:openid, at:nowIso, reason:String(event.reason||'管理员发放').slice(0,200) };
+        if (teacherMode) entry.requestId = requestId;
+        await ref.update({ data:{ [field]:after, [historyField]:[...history.slice(-49), entry], updatedAt:nowIso } });
+        return { before, after, alreadyApplied:false };
       });
-      return {ok:true,...result,message:'赠课额度已发放'};
+      return { ok:true, ...result, message:result.alreadyApplied?'该次赠课额度已发放，无需重复操作':'赠课额度已发放' };
     }
     if (action === 'correctCompletedLesson') {
       const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso);
