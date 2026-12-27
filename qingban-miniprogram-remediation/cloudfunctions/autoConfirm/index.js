@@ -17,6 +17,43 @@ async function getAllRows(query, pageSize = 100) {
   return rows;
 }
 
+function isDemoRecord(row) {
+  return Boolean(row && (
+    row.isDemo === true ||
+    row.isExample === true ||
+    row.isTest === true ||
+    row.dataOrigin === 'demo'
+  ));
+}
+
+async function filterOperationalCandidates(rows) {
+  const eligible = [];
+  for (const booking of rows) {
+    if (isDemoRecord(booking) || !booking.studentId) continue;
+    const studentRes = await db.collection('users').doc(booking.studentId).get();
+    const student = studentRes.data;
+    if (!student || isDemoRecord(student) || student.role !== 'student') continue;
+
+    if (booking.teacherId) {
+      const teacherRes = await db.collection('teachers').doc(booking.teacherId).get();
+      const teacher = teacherRes.data;
+      if (!teacher || isDemoRecord(teacher) || !teacher.userId) continue;
+      const ownerRes = await db.collection('users').doc(teacher.userId).get();
+      const owner = ownerRes.data;
+      if (!owner || isDemoRecord(owner) || owner.role !== 'teacher' || owner.teacherId !== teacher._id) continue;
+    }
+
+    if (booking.packageId) {
+      const packageRes = await db.collection('packages').doc(booking.packageId).get();
+      const pkg = packageRes.data;
+      if (!pkg || isDemoRecord(pkg) || pkg.studentId !== booking.studentId) continue;
+      if (booking.teacherId && pkg.teacherId !== booking.teacherId) continue;
+    }
+    eligible.push(booking);
+  }
+  return eligible;
+}
+
 exports.main = async () => {
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - 172800000).toISOString();
@@ -35,11 +72,17 @@ exports.main = async () => {
     }))
   ]);
 
+  const [safeReviewRows, safeParentRows, safeLegacyRows] = await Promise.all([
+    filterOperationalCandidates(reviewRows),
+    filterOperationalCandidates(parentRows),
+    filterOperationalCandidates(legacyRows)
+  ]);
+
   let released = 0;
   let completed = 0;
   let failed = 0;
 
-  for (const booking of reviewRows) {
+  for (const booking of safeReviewRows) {
     try {
       if (await flow.releaseExpired(booking._id, nowIso)) released += 1;
     } catch (error) {
@@ -48,7 +91,7 @@ exports.main = async () => {
     }
   }
 
-  const completionCandidates = [...parentRows, ...legacyRows];
+  const completionCandidates = [...safeParentRows, ...safeLegacyRows];
   for (const booking of completionCandidates) {
     try {
       if (await flow.complete(booking._id, 'auto', nowIso)) completed += 1;
@@ -63,6 +106,7 @@ exports.main = async () => {
     reviewScanned: reviewRows.length,
     parentScanned: parentRows.length,
     legacyScanned: legacyRows.length,
+    skippedNonOperational: reviewRows.length + parentRows.length + legacyRows.length - safeReviewRows.length - safeParentRows.length - safeLegacyRows.length,
     released,
     completed,
     failed,
