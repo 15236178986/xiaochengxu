@@ -29,7 +29,7 @@
         <view class="video-mini-play">
           <view class="play-triangle"></view>
         </view>
-        <view class="video-mini-pill">{{teacher.videoUrl ? (teacher.videoDuration ? '试讲预览 · ' + teacher.videoDuration : '试讲预览') : '待传试讲'}}</view>
+        <view class="video-mini-pill">{{teacher.videoLabel || (teacher.videoUrl ? '外部链接' : '暂无授课视频')}}<text wx:if="{{teacher.videoDuration}}"> · {{teacher.videoDuration}}</text></view>
       </view>
     </view>
   </view>

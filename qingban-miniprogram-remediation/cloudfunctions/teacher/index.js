@@ -1,4 +1,6 @@
 const cloud = require('wx-server-sdk');
+const crypto = require('crypto');
+const { normalizeExternalLink, detectProvider, extractShareCode, isCloudFileId } = require('./linkProviders');
 const lessonFlow = require("./lessonFlow");
 const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -14,6 +16,14 @@ function cleanUrl(val) {
   if (!s) return '';
   if (/^(cloud:\/\/|https?:\/\/)/i.test(s)) return s;
   return '';
+}
+
+function stableStringify(value) {
+  if (value === undefined) return 'null';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+  const keys = Object.keys(value).filter(key => value[key] !== undefined).sort();
+  return '{' + keys.map(key => JSON.stringify(key) + ':' + stableStringify(value[key])).join(',') + '}';
 }
 
 async function requireTeacher(openid, previewTeacherId) {
@@ -113,15 +123,19 @@ exports.main = async (event) => {
       const rawCover = videoCoverUrl !== undefined ? String(videoCoverUrl || '').trim() : undefined;
       const rawImages = Array.isArray(portfolioImages) ? portfolioImages.slice(0,12) : undefined;
       const rawVideos = Array.isArray(portfolioVideos) ? portfolioVideos.slice(0,20) : undefined;
+      const existingVideoUrls = new Set([
+        ...(Array.isArray(teacher.portfolioVideos) ? teacher.portfolioVideos.map(item => item && item.url) : []),
+        teacher.videoUrl
+      ].filter(Boolean));
       if (rawImages && rawImages.some(x => x && x.url && !cleanUrl(x.url))) return {ok:false,message:'形象图片地址无效，请重新上传'};
-      if (rawVideos && rawVideos.some(x => x && x.url && !cleanUrl(x.url))) return {ok:false,message:'授课视频地址无效，请重新上传或检查链接'};
       if (rawVideos && rawVideos.some(x => x && x.coverUrl && !cleanUrl(x.coverUrl))) return {ok:false,message:'视频封面地址无效，请重新上传'};
 
       if (rawPhoto && !cleanUrl(rawPhoto)) {
         return { ok: false, message: '形象照地址格式不正确，请重新上传' };
       }
-      if (rawVideo && !cleanUrl(rawVideo)) {
-        return { ok: false, message: '试讲链接需以 http:// 或 https:// 开头' };
+      const isLegacyVideoUrl = value => isCloudFileId(value) && existingVideoUrls.has(value);
+      if (rawVideo && !rawVideos && !isLegacyVideoUrl(rawVideo) && !normalizeExternalLink(rawVideo)) {
+        return { ok: false, message: '试讲链接请填写腾讯会议或网盘分享链接（http/https）' };
       }
       if (rawCover && !cleanUrl(rawCover)) {
         return { ok: false, message: '视频封面地址格式不正确，请重新上传' };
@@ -150,14 +164,52 @@ exports.main = async (event) => {
         updateData.photoUrl = updateData.portfolioImages[0] ? updateData.portfolioImages[0].url : '';
       }
       if (rawVideos) {
-        updateData.portfolioVideos = rawVideos.filter(x => x && cleanUrl(x.url)).map((x,i)=>({id:cleanStr(x.id,80)||'video_'+i,title:cleanStr(x.title,80)||'授课视频 '+(i+1),description:cleanStr(x.description,500),url:cleanUrl(x.url),code:cleanStr(x.code,30),duration:cleanStr(x.duration,30),coverUrl:cleanUrl(x.coverUrl),sortOrder:Number.isFinite(Number(x.sortOrder))?Number(x.sortOrder):i,updatedAt:nowIso}));
+        const normalizedVideos = [];
+        for (let i = 0; i < rawVideos.length; i += 1) {
+          const item = rawVideos[i];
+          if (!item) continue;
+          const rawUrl = String(item.url || '').trim();
+          if (!rawUrl) continue;
+          const legacyCloud = isLegacyVideoUrl(rawUrl);
+          const url = legacyCloud ? rawUrl : normalizeExternalLink(rawUrl);
+          if (!url) {
+            return { ok: false, message: '授课视频请填写腾讯会议回放或网盘分享链接，不再支持上传视频文件' };
+          }
+          const provider = legacyCloud
+            ? { key: 'legacy_cloud', label: '历史云存储（需复制链接）' }
+            : detectProvider(url);
+          normalizedVideos.push({
+            id: cleanStr(item.id, 80) || 'video_' + i,
+            title: cleanStr(item.title, 80) || '授课视频 ' + (i + 1),
+            description: cleanStr(item.description, 500),
+            url,
+            linkProvider: provider.key,
+            linkLabel: provider.label,
+            code: cleanStr(item.code, 30) || cleanStr(extractShareCode(rawUrl), 30),
+            duration: cleanStr(item.duration, 30),
+            coverUrl: cleanUrl(item.coverUrl),
+            sortOrder: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : i,
+            updatedAt: nowIso
+          });
+        }
+        updateData.portfolioVideos = normalizedVideos;
         const first = updateData.portfolioVideos[0] || {};
-        updateData.videoTitle=first.title||''; updateData.videoUrl=first.url||''; updateData.videoCode=first.code||''; updateData.videoDuration=first.duration||''; updateData.videoCoverUrl=first.coverUrl||'';
+        updateData.videoTitle = first.title || '';
+        updateData.videoUrl = first.url || '';
+        updateData.videoCode = first.code || '';
+        updateData.videoDuration = first.duration || '';
+        updateData.videoCoverUrl = first.coverUrl || '';
       }
       if (photoUrl !== undefined && !rawImages) updateData.photoUrl = cleanUrl(photoUrl);
       if (videoTitle !== undefined && !rawVideos) updateData.videoTitle = cleanStr(videoTitle, 80);
-      if (videoUrl !== undefined && !rawVideos) updateData.videoUrl = cleanUrl(videoUrl);
-      if (videoCode !== undefined && !rawVideos) updateData.videoCode = cleanStr(videoCode, 30);
+      if (videoUrl !== undefined && !rawVideos) {
+        const raw = String(videoUrl || '').trim();
+        updateData.videoUrl = raw ? (isLegacyVideoUrl(raw) ? raw : normalizeExternalLink(raw)) : '';
+        const provider = isLegacyVideoUrl(raw) ? { key: 'legacy_cloud', label: '历史云存储（需复制链接）' } : detectProvider(updateData.videoUrl);
+        updateData.videoLabel = provider.label;
+      }
+      if (videoCode !== undefined && !rawVideos) updateData.videoCode = cleanStr(videoCode, 30) || cleanStr(extractShareCode(rawVideo), 30);
+      else if (rawVideo && !rawVideos) updateData.videoCode = cleanStr(extractShareCode(rawVideo), 30) || teacher.videoCode || '';
       if (videoDuration !== undefined && !rawVideos) updateData.videoDuration = cleanStr(videoDuration, 30);
       if (videoCoverUrl !== undefined && !rawVideos) updateData.videoCoverUrl = cleanUrl(videoCoverUrl);
 
@@ -282,6 +334,14 @@ exports.main = async (event) => {
       if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
       const requestId = cleanStr(event.requestId, 100);
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok: false, message: '缺少有效请求标识，请刷新后重试' };
+      const requestFingerprint = crypto.createHash('sha256').update(stableStringify({
+        teacherId: teacher._id,
+        studentId,
+        subject: cleanStr(subject || '学科答疑', 60),
+        durationHours: hrs,
+        scheduledAt: String(scheduledAt || ''),
+        lessonLog: lessonLog || {}
+      })).digest('hex');
       const due = new Date(Date.parse(nowIso) + 86400000).toISOString();
       const bookingId = await db.runTransaction(async tx => {
         const bookingRef = tx.collection('bookings').doc(requestId);
@@ -289,6 +349,13 @@ exports.main = async (event) => {
         const existing = existingRes.data;
         if (existing) {
           if (existing.teacherId !== teacher._id || existing.studentId !== studentId) throw Error('请求标识已被占用');
+          const sameLegacyPayload = existing.subject === (subject || '学科答疑')
+            && Number(existing.durationHours || 1) === hrs
+            && (!scheduledAt || existing.scheduledAt === scheduledAt)
+            && stableStringify(existing.lessonLog || {}) === stableStringify(lessonLog || {});
+          if (existing.requestFingerprint
+            ? existing.requestFingerprint !== requestFingerprint
+            : !sameLegacyPayload) throw Error('请求标识已被占用');
           return requestId;
         }
 
@@ -305,7 +372,7 @@ exports.main = async (event) => {
         if (giftQuota < 1) throw Error('老师赠课额度不足，请联系管理员发放额度');
 
         await bookingRef.set({ data: {
-          isDemo: false, dataOrigin: 'real', clientRequestId: requestId,
+          isDemo: false, dataOrigin: 'real', clientRequestId: requestId, requestFingerprint,
           studentId, studentName: currentStudent.name || '学员',
           teacherId: teacher._id, teacherName: currentTeacher.name,
           packageId: '', subject: subject || '学科答疑',

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const NAMES = ['users', 'teachers', 'packages', 'bookings', 'invite_codes', 'teacher_internal', 'lesson_log_versions'];
 
 function isDemo(row) {
@@ -196,6 +197,15 @@ async function deleteAll(db, openid) {
   return { ok: true, deleted, message: '已安全清理示例数据' };
 }
 
+const KNOWN_DEMO_OPENID_HASHES = {
+  user_admin_demo: '70755e69489271c360b4ab982fb8dec9426037e42c147e79865ca4dd404438fd',
+  user_student_001: 'e090103974e6d929822ae39051d91a64e266df65f889d4c62df2aeb3b84d6a3c',
+  user_student_002: '00cbcfda0b554513eb296b025e7492df7d36666ec5681595549836d8f39c3ff3',
+  user_teacher_001: '397491e666108a91202cb4c9e2ca7ebdcd3d83243164c55973142b318638c042',
+  user_teacher_002: '29fb0f6aa19c877ee1baf7d71b2cb7aa24981f920303241ff1ea2349e9afc4c1',
+  user_teacher_003: 'b1ec31e7e3cc057e5eb70e21967fcf24e0f49ce92ca574f946d93bae7b34dda3'
+};
+
 const KNOWN_DEMO_IDS = {
   users: ['user_admin_demo', 'user_student_001', 'user_student_002', 'user_teacher_001', 'user_teacher_002', 'user_teacher_003'],
   teachers: ['teacher_001', 'teacher_002', 'teacher_003'],
@@ -226,6 +236,14 @@ async function validateKnownDemoTagging(db, openid) {
       } else if (name === 'users' && row.role === 'admin') {
         // Administrator identities are never examples and must never be retagged or deleted.
         continue;
+      } else if (name === 'users' && KNOWN_DEMO_OPENID_HASHES[id]) {
+        const actualHash = row._openid
+          ? crypto.createHash('sha256').update(String(row._openid)).digest('hex')
+          : '';
+        if (actualHash !== KNOWN_DEMO_OPENID_HASHES[id]) {
+          errors.push(name + '/' + id + ': 当前微信身份与种子身份不一致，已保护，需人工核验');
+          continue;
+        }
       } else if (row._openid === openid) {
         // Preserve the currently authenticated administrator identity.
         continue;
@@ -302,6 +320,7 @@ async function validateKnownDemoTagging(db, openid) {
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     for (const id of ids) {
       const row = byId[name].get(id);
+      if (name === 'users' && row && row.role === 'admin') continue;
       if (row && row._openid === openid) continue;
       if (row && !safeIds[name].has(id)
         && !errors.some(message => message.startsWith(name + '/' + id + ':'))) {

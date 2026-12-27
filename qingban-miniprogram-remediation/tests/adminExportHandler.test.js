@@ -20,7 +20,7 @@ function makeDatabase() {
     ],
     bookings: [
       { _id: 'admin-booking', studentId: 'student-1', teacherId: 'admin-teacher', packageId: 'admin-package', subject: '数学', status: 'completed', scheduledAt: '2026-12-20T09:00:00.000Z', type: 'formal', isDemo: false, dataOrigin: 'real' },
-      { _id: 'real-booking', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'real-package', subject: '数学', status: 'completed', scheduledAt: '2026-12-20T10:00:00.000Z', type: 'formal', isDemo: false, dataOrigin: 'real' },
+      { _id: 'real-booking', studentId: 'student-1', teacherId: 'teacher-1', studentName: '真实学员', teacherName: '真实教师', packageId: 'real-package', subject: '数学', status: 'completed', scheduledAt: '2026-12-20T10:00:00.000Z', type: 'formal', isDemo: false, dataOrigin: 'real' },
       { _id: 'demo-booking', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'real-package', subject: '数学', status: 'completed', scheduledAt: '2026-12-20T11:00:00.000Z', type: 'formal', isDemo: true, dataOrigin: 'demo' },
       { _id: 'wrong-subject', studentId: 'student-1', teacherId: 'teacher-1', packageId: 'real-package', subject: '英语', status: 'completed', scheduledAt: '2026-12-20T12:00:00.000Z', type: 'formal', isDemo: false, dataOrigin: 'real' }
     ],

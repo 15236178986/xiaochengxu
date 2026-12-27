@@ -1,3 +1,5 @@
+const { detectProvider, isCloudFileId } = require('./linkProviders');
+
 function cleanText(value, maxLength = 500) {
   return String(value == null ? '' : value).trim().slice(0, maxLength);
 }
@@ -31,11 +33,17 @@ function sanitizeTeacher(t) {
 
   const videos = orderedItems(t.portfolioVideos, 20, (item, index) => {
     if (!item || !cleanMediaUrl(item.url)) return null;
+    const url = cleanMediaUrl(item.url);
+    const provider = isCloudFileId(url)
+      ? { key: 'legacy_cloud', label: '历史云存储（需复制链接）' }
+      : detectProvider(url);
     return {
       id: cleanText(item.id, 80) || `video_${index}`,
       title: cleanText(item.title, 80) || `授课视频 ${index + 1}`,
       description: cleanText(item.description, 500),
-      url: cleanMediaUrl(item.url),
+      url,
+      linkProvider: provider.key,
+      linkLabel: provider.label,
       code: cleanText(item.code, 30),
       duration: cleanText(item.duration, 30),
       coverUrl: cleanMediaUrl(item.coverUrl),
@@ -43,11 +51,17 @@ function sanitizeTeacher(t) {
     };
   });
   if (!videos.length && cleanMediaUrl(t.videoUrl)) {
+    const legacyUrl = cleanMediaUrl(t.videoUrl);
+    const provider = isCloudFileId(legacyUrl)
+      ? { key: 'legacy_cloud', label: '历史云存储（需复制链接）' }
+      : detectProvider(legacyUrl);
     videos.push({
       id: 'legacy-video',
       title: cleanText(t.videoTitle, 80) || '原试讲视频',
       description: '',
-      url: cleanMediaUrl(t.videoUrl),
+      url: legacyUrl,
+      linkProvider: provider.key,
+      linkLabel: provider.label,
       code: cleanText(t.videoCode, 30),
       duration: cleanText(t.videoDuration, 30),
       coverUrl: cleanMediaUrl(t.videoCoverUrl),
@@ -81,6 +95,7 @@ function sanitizeTeacher(t) {
     photoUrl: firstImage.url || '',
     videoTitle: firstVideo.title || '',
     videoUrl: firstVideo.url || '',
+    videoLabel: firstVideo.linkLabel || '',
     videoCode: firstVideo.code || '',
     videoDuration: firstVideo.duration || '',
     videoCoverUrl: firstVideo.coverUrl || ''

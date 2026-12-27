@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const demoData = require('../cloudfunctions/admin/demoData');
+const seedUsers = require('../db-init/users.json');
+const seedOpenid = id => (seedUsers.find(row => row._id === id) || {})._openid || '';
 
 function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
   const removed = [];
@@ -206,8 +208,8 @@ test('verified package linked to known demo student and teacher is included in e
   const db = fakeDb({
     rows: {
       users: [
-        { _id: 'user_student_001', role: 'student', isDemo: true, dataOrigin: 'demo' },
-        { _id: 'user_teacher_001', role: 'teacher', teacherId: 'teacher_001', isDemo: true, dataOrigin: 'demo' }
+        { _id: 'user_student_001', _openid: seedOpenid('user_student_001'), role: 'student', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'user_teacher_001', _openid: seedOpenid('user_teacher_001'), role: 'teacher', teacherId: 'teacher_001', isDemo: true, dataOrigin: 'demo' }
       ],
       teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001', isDemo: true, dataOrigin: 'demo' }],
       packages: [{
@@ -290,12 +292,12 @@ test('known demo tagging retains a seed invite code already used by a real admin
   const db = fakeDb({
     rows: {
       users: [
-        demo({ _id: 'user_admin_demo', _openid: 'seed-admin-openid', role: 'admin' }),
-        demo({ _id: 'user_student_001', _openid: 'demo_openid_student_001', role: 'student' }),
-        demo({ _id: 'user_student_002', _openid: 'demo_openid_student_002', role: 'student' }),
-        demo({ _id: 'user_teacher_001', _openid: 'demo_openid_teacher_001', role: 'teacher', teacherId: 'teacher_001' }),
-        demo({ _id: 'user_teacher_002', _openid: 'demo_openid_teacher_002', role: 'teacher', teacherId: 'teacher_002' }),
-        demo({ _id: 'user_teacher_003', _openid: 'demo_openid_teacher_003', role: 'teacher', teacherId: 'teacher_003' }),
+        demo({ _id: 'user_admin_demo', _openid: seedOpenid('user_admin_demo'), role: 'admin' }),
+        demo({ _id: 'user_student_001', _openid: seedOpenid('user_student_001'), role: 'student' }),
+        demo({ _id: 'user_student_002', _openid: seedOpenid('user_student_002'), role: 'student' }),
+        demo({ _id: 'user_teacher_001', _openid: seedOpenid('user_teacher_001'), role: 'teacher', teacherId: 'teacher_001' }),
+        demo({ _id: 'user_teacher_002', _openid: seedOpenid('user_teacher_002'), role: 'teacher', teacherId: 'teacher_002' }),
+        demo({ _id: 'user_teacher_003', _openid: seedOpenid('user_teacher_003'), role: 'teacher', teacherId: 'teacher_003' }),
         { _id: 'real-admin', _openid: 'real-admin-openid', role: 'admin', isDemo: false, dataOrigin: 'real', teacherId: 'real-teacher' }
       ],
       teachers: [
@@ -323,7 +325,7 @@ test('known demo tagging retains a seed invite code already used by a real admin
       invite_codes: [
         demo({ _id: 'code_demo_001', usedByOpenid: '' }),
         { _id: 'code_demo_002', usedByOpenid: 'real-admin-openid', status: 'used' },
-        demo({ _id: 'code_demo_003', usedByOpenid: 'demo_openid_student_001' })
+        demo({ _id: 'code_demo_003', usedByOpenid: seedOpenid('user_student_001') })
       ]
     }
   });
@@ -429,6 +431,25 @@ test('known demo tagging skips every administrator account even when its seed id
     }
   });
   const result = await demoData.tagKnownDemoRecords(db, 'current-admin-openid');
-  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.ok, false, JSON.stringify(result.errors));
+  assert.ok(result.errors.some(message => message.includes('已知种子记录不存在')));
   assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'), false);
+});
+
+
+test('seed account whose WeChat identity changed is protected from demo tagging with its linked course data', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'user_student_001', _openid: 'changed-real-openid', role: 'student' }],
+      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
+      packages: [{ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001', status: 'active' }],
+      bookings: [{ _id: 'bkg_001', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: '7a5dc1ed6b2f84300097796a3bfa1e8c', type: 'formal' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(message => message.includes('当前微信身份与种子身份不一致')));
+  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'), false);
+  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c'), false);
+  assert.equal(db.updated.some(item => item.name === 'bookings' && item.id === 'bkg_001'), false);
 });

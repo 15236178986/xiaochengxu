@@ -98,8 +98,8 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
       { id: 'img-2', url: 'https://cdn.example/image-2.jpg', title: '板书', sortOrder: 1 }
     ],
     portfolioVideos: [
-      { id: 'video-1', url: 'cloud://env/video-1.mp4', title: '第一课', description: '讲解一', code: 'A1', sortOrder: 0 },
-      { id: 'video-2', url: 'https://cdn.example/video-2.mp4', title: '第二课', description: '讲解二', sortOrder: 1 }
+      { id: 'video-1', url: 'https://meeting.tencent.com/dm/video-1', title: '第一课', description: '讲解一', code: 'A1', sortOrder: 0 },
+      { id: 'video-2', url: 'https://pan.baidu.com/s/1second', title: '第二课', description: '讲解二', sortOrder: 1 }
     ],
     internalGrade: 'S',
     internalScore: 100,
@@ -117,8 +117,10 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
   assert.equal(saved.portfolioImages.length, 2);
   assert.equal(saved.portfolioVideos.length, 2);
   assert.equal(saved.photoUrl, 'cloud://env/image-1');
-  assert.equal(saved.videoUrl, 'cloud://env/video-1.mp4');
+  assert.equal(saved.videoUrl, 'https://meeting.tencent.com/dm/video-1');
   assert.equal(saved.videoCode, 'A1');
+  assert.equal(saved.portfolioVideos[0].linkProvider, 'tencent_meeting');
+  assert.equal(saved.portfolioVideos[0].linkLabel, '腾讯会议回放');
   assert.equal('internalGrade' in saved, false);
   assert.equal('internalScore' in saved, false);
   assert.equal('teacherGiftQuota' in saved, false);
@@ -134,6 +136,6 @@ test('teacher updateProfile rejects invalid portfolio URLs without writing', asy
   });
 
   assert.equal(result.ok, false);
-  assert.match(result.message, /地址无效/);
+  assert.match(result.message, /授课视频请填写/);
   assert.equal(fixture.updates.length, 0);
 });
