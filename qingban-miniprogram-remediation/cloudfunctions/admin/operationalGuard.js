@@ -33,9 +33,20 @@ function assertOperationalPackage(pkg) {
   return pkg;
 }
 
+function assertOperationalPackageOwnership(pkg, student, teacher, owner) {
+  assertOperationalPackage(pkg);
+  assertOperationalStudent(student);
+  assertOperationalTeacher(teacher, owner);
+  if (pkg.studentId !== student._id || pkg.teacherId !== teacher._id) {
+    throw new Error('课时包归属不匹配，已停止操作');
+  }
+  return pkg;
+}
+
 module.exports = {
   isDemoRecord,
   assertOperationalStudent,
   assertOperationalTeacher,
-  assertOperationalPackage
+  assertOperationalPackage,
+  assertOperationalPackageOwnership
 };
