@@ -45,7 +45,7 @@
 ### Task 5：学员端展示
 **Files:** `cloudfunctions/student/index.js`、`miniprogram/pages/student/detail/*`
 - [x] 公开接口返回清洗后的作品集，不泄露内部字段。
-- [x] 多视频独立展示/打开，旧单视频兼容且不重复。
+- [x] 多视频独立展示；CloudBase 文件 ID 转临时 HTTPS，支持小程序原生 video 播放器；直链 MP4/HLS 等可播放，第三方平台链接保留复制回退；旧版单视频字段兼容。
 
 ### Task 6：XLSX 导出
 **Files:** `cloudfunctions/admin/package.json`、锁文件、`cloudfunctions/admin/index.js`、管理端 dashboard。
@@ -58,3 +58,10 @@
 - [x] JS 语法、JSON、Node 测试及 WXML 标签结构本地检查通过；微信开发者工具编译仍待验证。
 - [ ] 管理员/真实教师/真实学员回归上述功能及原有预约消课流程（待真机；不使用真实业务数据做破坏性测试）。
 - [ ] 新归档和 SHA256；未经确认不部署、不发布。
+
+
+### Task 8：管理员分页读取运行时缺陷
+**Files:** `cloudfunctions/admin/index.js`、`cloudfunctions/admin/paginatedRows.js`、`tests/adminPagination.test.js`
+- [x] 修复管理员云函数调用未定义 `getAllRows()` 的问题，统一导入分页 helper。
+- [x] 覆盖 235 条跨页读取、管理员云函数接线，以及注入隔离数据库执行 `getDashboard` handler。
+- [x] GitHub Actions 最新运行 123/123 测试通过；五个函数 ZIP 构建成功。此项不代表真实 CloudBase 生产部署或真机联调完成。
