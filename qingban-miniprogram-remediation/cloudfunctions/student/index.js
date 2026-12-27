@@ -65,12 +65,14 @@ exports.main = async (event) => {
       const adminUsers = allUsers.filter(user => user.role === 'admin');
       const adminIds = new Set(adminUsers.map(u => u._id));
       const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
+      const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
       const usersById = new Map(allUsers.map(user => [user._id, user]));
       let list = teachers.filter(t => {
         const owner = usersById.get(t.userId);
         return Boolean(
           !isDemoRecord(t) &&
           !t.isAdmin &&
+          !demoUserIds.has(t.userId) &&
           owner &&
           !isDemoRecord(owner) &&
           owner.role === 'teacher' &&
