@@ -1,9 +1,25 @@
+const crypto = require('crypto');
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
+
+function stableStringify(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ':' + stableStringify(value[key])
+    ).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function teacherGiftRequestFingerprint(payload) {
+  return crypto.createHash('sha256').update(stableStringify(payload)).digest('hex');
+}
+
 
 function cleanStr(val, maxLen = 300) {
   return String(val == null ? '' : val).trim().slice(0, maxLen);
@@ -282,6 +298,19 @@ exports.main = async (event) => {
       if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
       const requestId = cleanStr(event.requestId, 100);
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok: false, message: '缺少有效请求标识，请刷新后重试' };
+      const normalizedLessonLog = {
+        ...lessonLog,
+        replayLink: cleanUrl(lessonLog.replayLink)
+      };
+      const requestPayload = {
+        teacherId: teacher._id,
+        studentId,
+        subject: String(subject || '学科答疑').trim(),
+        durationHours: hrs,
+        scheduledAt: scheduledAt ? String(scheduledAt) : null,
+        lessonLog: normalizedLessonLog
+      };
+      const requestFingerprint = teacherGiftRequestFingerprint(requestPayload);
       const due = new Date(Date.parse(nowIso) + 86400000).toISOString();
       const bookingId = await db.runTransaction(async tx => {
         const bookingRef = tx.collection('bookings').doc(requestId);
@@ -289,6 +318,21 @@ exports.main = async (event) => {
         const existing = existingRes.data;
         if (existing) {
           if (existing.teacherId !== teacher._id || existing.studentId !== studentId) throw Error('请求标识已被占用');
+          const existingPayload = {
+            teacherId: existing.teacherId,
+            studentId: existing.studentId,
+            subject: String(existing.subject || '学科答疑').trim(),
+            durationHours: Number(existing.durationHours || 1),
+            scheduledAt: existing.requestScheduledAt !== undefined
+              ? existing.requestScheduledAt
+              : (scheduledAt ? String(existing.scheduledAt || '') : null),
+            lessonLog: {
+              ...(existing.lessonLog || {}),
+              replayLink: cleanUrl(existing.lessonLog && existing.lessonLog.replayLink)
+            }
+          };
+          const existingFingerprint = existing.requestFingerprint || teacherGiftRequestFingerprint(existingPayload);
+          if (existingFingerprint !== requestFingerprint) throw Error('请求标识已被占用：提交内容与原请求不一致');
           return requestId;
         }
 
@@ -308,9 +352,11 @@ exports.main = async (event) => {
           isDemo: false, dataOrigin: 'real', clientRequestId: requestId,
           studentId, studentName: currentStudent.name || '学员',
           teacherId: teacher._id, teacherName: currentTeacher.name,
-          packageId: '', subject: subject || '学科答疑',
+          packageId: '', subject: requestPayload.subject,
+          requestFingerprint,
+          requestScheduledAt: requestPayload.scheduledAt,
           type: lessonType, lessonTag: lessonType, status: 'pending_review',
-          scheduledAt: scheduledAt || nowIso, durationHours: hrs, lessonLog,
+          scheduledAt: scheduledAt || nowIso, durationHours: hrs, lessonLog: normalizedLessonLog,
           lessonLogVersion: 1, operationHistory: [{ action: 'teacher_submit', by: teacher._id, at: nowIso, version: 1, requestId }],
           submittedAt: nowIso, reviewDeadlineAt: due, createdAt: nowIso, updatedAt: nowIso
         }});
