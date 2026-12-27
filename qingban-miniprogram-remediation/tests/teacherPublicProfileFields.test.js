@@ -95,3 +95,13 @@ test('student detail and home card display backend platform labels without local
   assert.match(card, /teacher\.videoLabel/);
   assert.doesNotMatch(card, /试讲预览/);
 });
+
+
+test('admin teacher detail expands the public portfolio media and provider labels', () => {
+  const wxml = read('miniprogram/pages/admin/teachers/index.wxml');
+  assert.match(wxml, /公开作品集/);
+  assert.match(wxml, /selected\.portfolioImages/);
+  assert.match(wxml, /selected\.portfolioVideos/);
+  assert.match(wxml, /item\.linkLabel/);
+  assert.match(wxml, /item\.url/);
+});
