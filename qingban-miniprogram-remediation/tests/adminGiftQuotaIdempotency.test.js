@@ -78,3 +78,15 @@ test('admin teacher-gift request id cannot be reused with a different grant amou
   assert.equal(state.teachers[0].teacherGiftQuota, 7);
   assert.equal(state.teachers[0].teacherGiftHistory.length, 1);
 });
+
+test('admin teacher gift grant UI reuses request id and locks the grant controls while pending', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const js = fs.readFileSync(path.join(root, 'miniprogram/pages/admin/teachers/index.js'), 'utf8');
+  const wxml = fs.readFileSync(path.join(root, 'miniprogram/pages/admin/teachers/index.wxml'), 'utf8');
+  assert.match(js, /requestId, reason: '管理员分配老师赠课额度'/);
+  assert.match(js, /giftGrantRequestId/);
+  assert.match(wxml, /disabled="{{giftGrantRequestId \|\| giftGranting}}"/);
+  assert.match(wxml, /loading="{{giftGranting}}"/);
+});
