@@ -80,10 +80,22 @@ async function inspectForDeletion(db, openid) {
   const teacherIds = ids('teachers');
   const packageIds = ids('packages');
   const bookingIds = ids('bookings');
+  const adminUsers = data.users.filter(row => row.role === 'admin');
+  const adminUserIds = new Set(adminUsers.map(row => row._id));
+  const protectedAdminTeacherIds = new Set(adminUsers.map(row => row.teacherId).filter(Boolean));
   const userOpenids = new Set(demos.users.map(row => row._openid).filter(Boolean));
   const blockers = [];
 
+  for (const item of demos.users) {
+    if (item.role === 'admin') {
+      blockers.push(`管理员账号 ${item._id} 被标记为示例数据，拒绝自动清理`);
+    }
+  }
+
   for (const item of data.teachers) {
+    if (protectedAdminTeacherIds.has(item._id) && isDemo(item)) {
+      blockers.push(`管理员关联教师档案 ${item._id} 被标记为示例数据，拒绝自动清理`);
+    }
     if (userIds.has(item.userId) && !isDemo(item)) {
       blockers.push(`真实教师档案 ${item._id} 关联示例账号`);
     }
@@ -93,14 +105,14 @@ async function inspectForDeletion(db, openid) {
   }
 
   for (const item of data.packages) {
-    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId);
+    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId) || protectedAdminTeacherIds.has(item.teacherId);
     if (linked && !isDemo(item)) blockers.push(`真实课时包 ${item._id} 关联示例账号`);
     if (isDemo(item) && ((item.studentId && !userIds.has(item.studentId)) || (item.teacherId && !teacherIds.has(item.teacherId)))) {
       blockers.push(`示例课时包 ${item._id} 关联非示例账号`);
     }
   }
   for (const item of data.bookings) {
-    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId) || packageIds.has(item.packageId);
+    const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId) || protectedAdminTeacherIds.has(item.teacherId) || packageIds.has(item.packageId);
     if (linked && !isDemo(item)) blockers.push(`真实课程 ${item._id} 关联示例数据`);
     if (isDemo(item) && ((item.studentId && !userIds.has(item.studentId)) || (item.teacherId && !teacherIds.has(item.teacherId)) || (item.packageId && !packageIds.has(item.packageId)))) {
       blockers.push(`示例课程 ${item._id} 关联非示例数据`);
@@ -115,10 +127,10 @@ async function inspectForDeletion(db, openid) {
     }
   }
   for (const item of data.teacher_internal) {
-    if (teacherIds.has(item.teacherId) && !isDemo(item)) {
+    if ((teacherIds.has(item.teacherId) || protectedAdminTeacherIds.has(item.teacherId)) && !isDemo(item)) {
       blockers.push(`教师内部档案 ${item._id} 未标记为示例`);
     }
-    if (isDemo(item) && item.teacherId && !teacherIds.has(item.teacherId)) {
+    if (isDemo(item) && item.teacherId && (!teacherIds.has(item.teacherId) || protectedAdminTeacherIds.has(item.teacherId))) {
       blockers.push(`示例教师内部档案 ${item._id} 关联非示例教师或未知教师`);
     }
   }
@@ -133,8 +145,8 @@ async function inspectForDeletion(db, openid) {
   }
   const internalRows = data.teacher_internal.filter(row => teacherIds.has(row.teacherId));
   const planned = {
-    users: demos.users.filter(row => row._openid !== openid),
-    teachers: demos.teachers,
+    users: demos.users.filter(row => row.role !== 'admin' && row._openid !== openid),
+    teachers: demos.teachers.filter(row => !protectedAdminTeacherIds.has(row._id)),
     packages: demos.packages,
     bookings: demos.bookings,
     invite_codes: demos.invite_codes,
