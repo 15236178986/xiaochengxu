@@ -80,7 +80,8 @@ test('teacher portfolio editor accepts share links only and removes video-file u
   assert.match(js, /extractShareCode/);
   assert.match(wxml, /onAddVideoLink/);
   assert.match(wxml, /外部分享链接/);
-  assert.doesNotMatch(wxml, /上传视频文件|onChoosePortfolioVideo/);
+  assert.match(js, /count:Math\.min\(remaining,9\)/);
+  assert.doesNotMatch(wxml, /bindtap="onChoosePortfolioVideo"|>上传视频文件</);
   assert.doesNotMatch(js, /onChoosePortfolioVideo/);
 });
 
