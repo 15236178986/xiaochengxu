@@ -409,7 +409,7 @@ exports.main = async (event) => {
         const tRes=await tx.collection('teachers').doc(teacherId).get();
         assertOperationalStudent(sRes.data);
         const ownerRes=tRes.data&&tRes.data.userId?await tx.collection('users').doc(tRes.data.userId).get():{data:null};
-        assertOperationalTeacher(tRes.data,ownerRes.data);
+        assertOperationalTeacher(tRes.data, ownerRes.data);
         await tx.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0}],createdAt:nowIso,updatedAt:nowIso}});
       });
       return {ok:true,message:`已分配新正课课时包（${qty} 节）`};
