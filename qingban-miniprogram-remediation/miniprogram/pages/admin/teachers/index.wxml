@@ -55,6 +55,22 @@
           <view class="section-sub">覆盖年级：{{selected.gradesText}}</view>
           <view class="section-sub">形象图片：{{selected.portfolioImageCount}} 张 · 授课视频：{{selected.portfolioVideoCount}} 条</view>
         </view>
+        <view class="detail-section" wx:if="{{(selected.portfolioImages && selected.portfolioImages.length) || (selected.portfolioVideos && selected.portfolioVideos.length)}}">
+          <view class="section-title">公开作品集</view>
+          <view class="admin-portfolio-images" wx:if="{{selected.portfolioImages && selected.portfolioImages.length}}">
+            <image class="admin-portfolio-image" wx:for="{{selected.portfolioImages}}" wx:key="id" src="{{item.url}}" mode="aspectFill" />
+          </view>
+          <view class="admin-portfolio-video" wx:for="{{selected.portfolioVideos}}" wx:key="id">
+            <view class="admin-portfolio-video-heading">
+              <text>{{item.title || '授课视频'}}</text>
+              <text class="tag">{{item.linkLabel || '外部链接'}}</text>
+            </view>
+            <image wx:if="{{item.coverUrl}}" class="admin-portfolio-video-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+            <text class="section-sub" selectable="true">{{item.url}}</text>
+            <text class="section-sub" wx:if="{{item.code}}">提取码：{{item.code}}</text>
+            <text class="section-sub" wx:if="{{item.duration}}">时长：{{item.duration}}</text>
+          </view>
+        </view>
         <view class="detail-section"><view class="section-title">内部评估</view><text class="field-label">内部评级（A/B/C/D）</text><input class="input" data-field="gradeInput" value="{{gradeInput}}" bindinput="onInput"/><text class="field-label">内部评分（0-100）</text><input class="input" type="number" data-field="scoreInput" value="{{scoreInput}}" bindinput="onInput"/><text class="field-label">内部试讲评语</text><textarea class="textarea" data-field="evalNoteInput" value="{{evalNoteInput}}" bindinput="onInput"/></view>
         <view class="detail-section gift-quota-card"><view class="detail-section-heading"><view><view class="section-title">赠课额度管理</view><view class="section-sub">当前可发放余额</view></view><view class="gift-balance">{{selected.teacherGiftQuota || 0}} <text>节</text></view></view><text class="field-label">本次发放数量</text><input class="input" type="number" data-field="giftQuotaInput" value="{{giftQuotaInput}}" disabled="{{giftGrantRequestId || giftGranting}}" bindinput="onInput" placeholder="请输入 1–200 节"/><button class="btn btn-primary btn-sm gift-grant-button" loading="{{giftGranting}}" disabled="{{giftGranting}}" bindtap="onGrantTeacherGift">确认发放赠课额度</button><view class="gift-history" wx:if="{{selected.teacherGiftHistory && selected.teacherGiftHistory.length}}"><view class="field-label">最近发放记录</view><view class="gift-history-row" wx:for="{{selected.teacherGiftHistory}}" wx:key="at"><text>{{item.at}}</text><text class="gift-history-delta">{{item.action === 'grant' ? '+' : '-'}}{{item.delta || 1}} 节</text></view></view></view>
         <view class="detail-section"><view class="section-title">审核状态</view><view class="btn-row"><button class="btn btn-primary btn-sm" data-status="approved" bindtap="onAudit">审核通过</button><button class="btn btn-outline btn-sm" data-status="rejected" bindtap="onAudit">暂不通过</button></view></view>
