@@ -37,7 +37,10 @@ Page({
     scoreInput: '88',
     evalNoteInput: '',
     vioMemo: '',
-    giftQuotaInput: '1'
+    giftQuotaInput: '1',
+    giftGranting: false,
+    giftGrantRequestId: '',
+    giftGrantDelta: null
   },
   onShow() {
     if (!ensureRole('admin')) return;
@@ -89,6 +92,7 @@ Page({
     this.setData({ activeFilter: e.currentTarget.dataset.key }, () => this.applyFilter());
   },
   onSelectTeacher(e) {
+    if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
     const id = e.currentTarget.dataset.id;
     const t = this.data.teachers.find((x) => x._id === id);
     if (!t) return;
@@ -101,7 +105,7 @@ Page({
       giftQuotaInput: '1'
     });
   },
-  onCloseDetails() { this.setData({ detailModalVisible: false }); },
+  onCloseDetails() { if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' }); this.setData({ detailModalVisible: false }); },
   noop() {},
   onInput(e) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
@@ -121,7 +125,27 @@ Page({
       this.loadData();
     }
   },
-  async onGrantTeacherGift() { const delta = Number(this.data.giftQuotaInput || 0); const r = await callCloud("admin", { action: "adjustTeacherGiftQuota", teacherId: this.data.selected._id, delta, reason: "管理员分配老师赠课额度" }); if (r.ok) { wx.showToast({ title: "赠课额度已发放", icon: "success" }); this.loadData(); } },
+  async onGrantTeacherGift() {
+    if (this.data.giftGranting) return;
+    const teacherId = this.data.selected && this.data.selected._id;
+    const delta = Number(this.data.giftQuotaInput || 0);
+    if (!teacherId || !Number.isInteger(delta) || delta < 1 || delta > 200) return wx.showToast({ title: '请输入1至200的整数额度', icon: 'none' });
+    if (this.data.giftGrantRequestId && Number(this.data.giftGrantDelta) !== delta) return wx.showToast({ title: '上次发放结果待确认，请按原数量重试', icon: 'none' });
+    const requestId = this.data.giftGrantRequestId || ('ag_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
+    this.setData({ giftGranting: true, giftGrantRequestId: requestId, giftGrantDelta: delta });
+    try {
+      const r = await callCloud('admin', { action: 'adjustTeacherGiftQuota', teacherId, delta, requestId, reason: '管理员分配老师赠课额度' });
+      if (r.ok) {
+        wx.showToast({ title: r.alreadyApplied ? '该次发放已完成' : '赠课额度已发放', icon: 'success' });
+        this.setData({ giftGrantRequestId: '', giftGrantDelta: null });
+        this.loadData();
+      } else wx.showToast({ title: r.message || '发放失败，请重试', icon: 'none' });
+    } catch (error) {
+      wx.showToast({ title: error.message || '发放失败，请重试', icon: 'none' });
+    } finally {
+      this.setData({ giftGranting: false });
+    }
+  },
   async onViolation(e) {
     const vType = e.currentTarget.dataset.type;
     const res = await callCloud('admin', {
