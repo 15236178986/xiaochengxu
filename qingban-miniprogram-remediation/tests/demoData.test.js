@@ -254,3 +254,9 @@ test('known demo tagging refuses to mark an invite code used by a real account',
   assert.equal(result.ok, false);
   assert.equal(db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'), false);
 });
+
+test('explicit real-data markers take precedence over contradictory demo flags', () => {
+  assert.equal(demoData.isDemo({ isDemo: true, dataOrigin: 'real' }), false);
+  assert.equal(demoData.isDemo({ isDemo: false, dataOrigin: 'demo' }), false);
+  assert.equal(demoData.isDemo({ isDemo: true, dataOrigin: 'demo' }), true);
+});
