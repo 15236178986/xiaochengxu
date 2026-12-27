@@ -81,6 +81,15 @@ async function inspectForDeletion(db, openid) {
   const userOpenids = new Set(demos.users.map(row => row._openid).filter(Boolean));
   const blockers = [];
 
+  for (const item of data.teachers) {
+    if (userIds.has(item.userId) && !isDemo(item)) {
+      blockers.push(`真实教师档案 ${item._id} 关联示例账号`);
+    }
+    if (isDemo(item) && item.userId && !userIds.has(item.userId)) {
+      blockers.push(`示例教师档案 ${item._id} 关联非示例账号`);
+    }
+  }
+
   for (const item of data.packages) {
     const linked = userIds.has(item.studentId) || teacherIds.has(item.teacherId);
     if (linked && !isDemo(item)) blockers.push(`真实课时包 ${item._id} 关联示例账号`);
