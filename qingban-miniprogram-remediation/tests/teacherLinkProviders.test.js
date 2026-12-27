@@ -1,4 +1,5 @@
 const test = require('node:test');
+const shareLink = require('../miniprogram/utils/shareLink');
 const assert = require('node:assert/strict');
 const {
   normalizeExternalLink,
@@ -30,4 +31,11 @@ test('does not treat cloud file IDs as external share links', () => {
   assert.equal(isCloudFileId('cloud://env/file.mp4'), true);
   assert.equal(normalizeExternalLink('cloud://env/file.mp4'), '');
   assert.equal(normalizeExternalLink('javascript:alert(1)'), '');
+});
+
+
+test('mini program parser accepts bare hosts and extracts share codes from pasted text', () => {
+  const text = '回放地址：meeting.tencent.com/meeting/abc 提取码：T9X2';
+  assert.equal(shareLink.normalizeShareLink(text), 'https://meeting.tencent.com/meeting/abc');
+  assert.equal(shareLink.extractShareCode(text), 'T9X2');
 });
