@@ -283,3 +283,74 @@ test('known demo tagging refuses an unmarked seed student linked to a real packa
     'a seed identity linked to a real package must not be tagged as demo'
   );
 });
+
+
+test('known demo tagging retains a seed invite code already used by a real administrator', async () => {
+  const demo = (row) => ({ ...row, isDemo: true, dataOrigin: 'demo' });
+  const db = fakeDb({
+    rows: {
+      users: [
+        demo({ _id: 'user_admin_demo', _openid: 'seed-admin-openid', role: 'admin' }),
+        demo({ _id: 'user_student_001', _openid: 'demo_openid_student_001', role: 'student' }),
+        demo({ _id: 'user_student_002', _openid: 'demo_openid_student_002', role: 'student' }),
+        demo({ _id: 'user_teacher_001', _openid: 'demo_openid_teacher_001', role: 'teacher', teacherId: 'teacher_001' }),
+        demo({ _id: 'user_teacher_002', _openid: 'demo_openid_teacher_002', role: 'teacher', teacherId: 'teacher_002' }),
+        demo({ _id: 'user_teacher_003', _openid: 'demo_openid_teacher_003', role: 'teacher', teacherId: 'teacher_003' }),
+        { _id: 'real-admin', _openid: 'real-admin-openid', role: 'admin', isDemo: false, dataOrigin: 'real', teacherId: 'real-teacher' }
+      ],
+      teachers: [
+        demo({ _id: 'teacher_001', userId: 'user_teacher_001' }),
+        demo({ _id: 'teacher_002', userId: 'user_teacher_002' }),
+        demo({ _id: 'teacher_003', userId: 'user_teacher_003' }),
+        { _id: 'real-teacher', userId: 'real-admin', isDemo: false, dataOrigin: 'real' }
+      ],
+      teacher_internal: [
+        demo({ _id: 'ti_teacher_001', teacherId: 'teacher_001' }),
+        demo({ _id: 'ti_teacher_002', teacherId: 'teacher_002' }),
+        demo({ _id: 'ti_teacher_003', teacherId: 'teacher_003' }),
+        { _id: 'real-internal', teacherId: 'real-teacher', isDemo: false, dataOrigin: 'real' }
+      ],
+      packages: [
+        demo({ _id: 'pkg_001', studentId: 'user_student_001', teacherId: 'teacher_001' }),
+        demo({ _id: 'pkg_002', studentId: 'user_student_002', teacherId: 'teacher_002' }),
+        demo({ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001' })
+      ],
+      bookings: [
+        demo({ _id: 'bkg_001', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: 'pkg_001', type: 'formal' }),
+        demo({ _id: 'bkg_002', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: 'pkg_001', type: 'formal' }),
+        demo({ _id: 'bkg_003', studentId: 'user_student_001', teacherId: 'teacher_001', packageId: '', type: 'courtesy' })
+      ],
+      invite_codes: [
+        demo({ _id: 'code_demo_001', usedByOpenid: '' }),
+        { _id: 'code_demo_002', usedByOpenid: 'real-admin-openid', status: 'used' },
+        demo({ _id: 'code_demo_003', usedByOpenid: 'demo_openid_student_001' })
+      ]
+    }
+  });
+
+  const result = await demoData.tagKnownDemoRecords(db, 'different-admin-openid');
+
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.tagged.invite_codes, 2);
+  assert.equal(
+    db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
+    false,
+    'an invite code already used by a real account must remain untouched'
+  );
+  assert.equal(
+    db.updated.some(item => item.name === 'users' && item.id === 'real-admin'),
+    false,
+    'the real administrator account must remain untouched'
+  );
+  assert.equal(
+    db.updated.some(item => item.name === 'teachers' && item.id === 'real-teacher'),
+    false,
+    'the real administrator-linked teacher profile must remain untouched'
+  );
+  assert.equal(
+    db.updated.some(item => item.name === 'teacher_internal' && item.id === 'real-internal'),
+    false,
+    'the real administrator-linked internal profile must remain untouched'
+  );
+});
