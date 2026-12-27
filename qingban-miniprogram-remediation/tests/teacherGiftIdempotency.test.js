@@ -1,0 +1,122 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+
+function makeHarness() {
+  const state = {
+    users: [
+      { _id: 'teacher-user', _openid: 'teacher-openid', role: 'teacher', teacherId: 'teacher-1', isDemo: false, dataOrigin: 'real' },
+      { _id: 'student-1', role: 'student', name: '学员甲', isDemo: false, dataOrigin: 'real' }
+    ],
+    teachers: [
+      { _id: 'teacher-1', userId: 'teacher-user', name: '教师甲', teacherGiftQuota: 3, teacherGiftUsed: 0, teacherGiftHistory: [], isDemo: false, dataOrigin: 'real' }
+    ],
+    bookings: new Map(),
+    versions: []
+  };
+
+  const collection = name => ({
+    criteria: null,
+    where(criteria) { this.criteria = criteria; return this; },
+    limit() { return this; },
+    async get() {
+      const rows = state[name] || [];
+      return { data: rows.filter(row => !this.criteria || Object.entries(this.criteria).every(([key, value]) => row[key] === value)) };
+    },
+    doc(id) {
+      return {
+        async get() {
+          if (name === 'bookings') return { data: state.bookings.get(id) || null };
+          return { data: (state[name] || []).find(row => row._id === id) || null };
+        },
+        async set({ data }) {
+          if (name !== 'bookings') throw new Error('unexpected set collection: ' + name);
+          if (state.bookings.has(id)) throw new Error('duplicate booking id');
+          state.bookings.set(id, { _id: id, ...data });
+        },
+        async update({ data }) {
+          const row = (state[name] || []).find(item => item._id === id);
+          if (!row) throw new Error('missing row: ' + name + '/' + id);
+          Object.assign(row, data);
+        }
+      };
+    },
+    async add({ data }) {
+      if (name !== 'lesson_log_versions') throw new Error('unexpected add collection: ' + name);
+      state.versions.push(data);
+      return { _id: 'version-' + state.versions.length };
+    }
+  });
+
+  const db = {
+    command: {},
+    collection,
+    async runTransaction(callback) { return callback({ collection }); }
+  };
+  const cloud = { DYNAMIC_CURRENT_ENV: 'test', init() {}, database() { return db; }, getWXContext() { return { OPENID: 'teacher-openid' }; } };
+  return { state, cloud };
+}
+
+async function loadTeacherFunction(cloud) {
+  const originalLoad = Module._load;
+  Module._load = function(request, parent, isMain) {
+    if (request === 'wx-server-sdk') return cloud;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const file = require.resolve('../cloudfunctions/teacher/index');
+    delete require.cache[file];
+    return require(file);
+  } finally {
+    Module._load = originalLoad;
+  }
+}
+
+test('repeating the same teacher-gift request does not create a duplicate booking or consume quota twice', async () => {
+  const { state, cloud } = makeHarness();
+  const teacher = await loadTeacherFunction(cloud);
+  const event = {
+    action: 'createCourtesyLesson',
+    requestId: 'tg_request_0001',
+    studentId: 'student-1',
+    subject: '数学',
+    durationHours: 1,
+    scheduledAt: '2026-12-27T12:00:00.000Z',
+    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+  };
+
+  const first = await teacher.main(event);
+  const second = await teacher.main(event);
+
+  assert.equal(first.ok, true, first.message);
+  assert.equal(second.ok, true, second.message);
+  assert.equal(first.bookingId, 'tg_request_0001');
+  assert.equal(second.bookingId, first.bookingId);
+  assert.equal(state.bookings.size, 1);
+  assert.equal(state.versions.length, 1);
+  assert.equal(state.teachers[0].teacherGiftQuota, 2);
+  assert.equal(state.teachers[0].teacherGiftUsed, 1);
+  assert.equal(state.teachers[0].teacherGiftHistory.filter(item => item.action === 'consume').length, 1);
+});
+
+test('teacher-gift request id cannot be reused for a different student', async () => {
+  const { state, cloud } = makeHarness();
+  const teacher = await loadTeacherFunction(cloud);
+  const base = {
+    action: 'createCourtesyLesson',
+    requestId: 'tg_request_0002',
+    studentId: 'student-1',
+    subject: '数学',
+    durationHours: 1,
+    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+  };
+  const first = await teacher.main(base);
+  state.users.push({ _id: 'student-2', role: 'student', name: '学员乙', isDemo: false, dataOrigin: 'real' });
+  const second = await teacher.main({ ...base, studentId: 'student-2' });
+
+  assert.equal(first.ok, true, first.message);
+  assert.equal(second.ok, false);
+  assert.match(second.message, /请求标识已被占用/);
+  assert.equal(state.bookings.size, 1);
+  assert.equal(state.teachers[0].teacherGiftQuota, 2);
+});
