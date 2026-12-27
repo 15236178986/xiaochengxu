@@ -11,10 +11,10 @@ function filterOperationalTeachers(teachers = [], users = []) {
   const adminIds = new Set(adminUsers.map(row => row._id));
   const adminTeacherIds = new Set(adminUsers.map(row => row.teacherId).filter(Boolean));
   return (Array.isArray(teachers) ? teachers : []).filter(teacher => {
-    if (!teacher || isDemoRecord(teacher) || teacher.isAdmin || !teacher.userId) return false;
+    if (!teacher || teacher.isAdmin || !teacher.userId) return false;
     if (adminIds.has(teacher.userId) || adminTeacherIds.has(teacher._id)) return false;
     const owner = usersById.get(teacher.userId);
-    return Boolean(owner && !isDemoRecord(owner) && owner.role === 'teacher' && owner.teacherId === teacher._id);
+    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === teacher._id);
   });
 }
 
