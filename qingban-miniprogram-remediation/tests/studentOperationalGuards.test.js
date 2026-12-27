@@ -73,6 +73,6 @@ test('student teacher discovery and detail exclude demo or mismatched teacher ow
   assert.match(list, /usersById/, 'teacher discovery must resolve each teacher owner');
   assert.match(list, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
   assert.match(list, /owner\.teacherId === t\._id/, 'teacher profile must match its owner account');
-  assert.match(detail, /activePackages\.filter\(pkg => !isDemoRecord\(pkg\)\)/,
+  assert.match(detail, /\\.filter\\(pkg => !isDemoRecord\\(pkg\\)\\)/,
     'teacher detail must not expose directly marked demo packages');
 });
