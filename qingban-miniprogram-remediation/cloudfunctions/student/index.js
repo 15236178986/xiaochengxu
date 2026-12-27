@@ -1,6 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
+const { filterStudentOperationalPackages, filterStudentOperationalBookings } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -133,13 +134,34 @@ exports.main = async (event) => {
     }
 
     if (action === 'listMyPackages') {
-      const packages = await getAllRows(db.collection('packages').where({ studentId: student._id }).orderBy('updatedAt', 'desc'));
-      return { ok: true, packages: packages.filter(pkg => !isDemoRecord(pkg)) };
+      const [packages, teachers, teacherUsers] = await Promise.all([
+        getAllRows(db.collection('packages').where({ studentId: student._id }).orderBy('updatedAt', 'desc')),
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users').where({ role: 'teacher' }))
+      ]);
+      return {
+        ok: true,
+        packages: filterStudentOperationalPackages(packages, student._id, teachers, teacherUsers)
+      };
     }
 
     if (action === 'listMyBookings') {
-      const bookings = await getAllRows(db.collection('bookings').where({ studentId: student._id }).orderBy('createdAt', 'desc'));
-      return { ok: true, bookings: bookings.filter(b => !isDemoRecord(b)).map(b => { const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b; return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe; }) };
+      const [bookings, teachers, teacherUsers, packages] = await Promise.all([
+        getAllRows(db.collection('bookings').where({ studentId: student._id }).orderBy('createdAt', 'desc')),
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users').where({ role: 'teacher' })),
+        getAllRows(db.collection('packages').where({ studentId: student._id }))
+      ]);
+      const operationalBookings = filterStudentOperationalBookings(
+        bookings, student._id, teachers, teacherUsers, packages
+      );
+      return {
+        ok: true,
+        bookings: operationalBookings.map(b => {
+          const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b;
+          return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe;
+        })
+      };
     }
 
     if (action === 'createBooking') {
