@@ -16,7 +16,22 @@ function resolvePortfolioVideos(videos, tempUrlByFileId = {}) {
 }
 
 function getPortfolioVideos(teacher) {
-  return [];
+  const profile = teacher || {};
+  if (Array.isArray(profile.portfolioVideos) && profile.portfolioVideos.length) {
+    return profile.portfolioVideos;
+  }
+  const legacyUrl = String(profile.videoUrl || '').trim();
+  if (!legacyUrl) return [];
+  return [{
+    id: 'legacy-video',
+    title: String(profile.videoTitle || '').trim() || '原试讲视频',
+    description: '',
+    url: legacyUrl,
+    code: String(profile.videoCode || '').trim(),
+    duration: String(profile.videoDuration || '').trim(),
+    coverUrl: String(profile.videoCoverUrl || '').trim(),
+    sortOrder: 0
+  }];
 }
 
 module.exports = { resolvePortfolioVideos, getPortfolioVideos };
