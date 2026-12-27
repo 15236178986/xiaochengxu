@@ -40,6 +40,18 @@
 
 说明：线上 teacher/admin 已有部分旧功能（例如 teacherGiftQuota 字段），不能据此推断新版资料、示例隔离和消课流程已部署。线上源码与分支源码不是同一版本；Active 只代表函数当前可用，不代表接口契约一致。上述核对只读，没有部署或修改生产函数。
 
+### 前后端 action 与字段契约差异
+
+将当前前端调用的 action 与线上 `CodeInfo` 中的 action 处理分支逐项比对，发现：
+
+- 管理端前端调用的 `exportXlsx`、`listDemoData`、`previewDeleteDemoData`、`tagKnownDemoRecords`、`deleteDemoData`，线上 admin 均没有对应处理分支。当前页面点击这些功能会得到未知操作/失败响应。
+- 教师端 `updateProfile` action 在线上存在，但线上代码没有 `portfolioImages` / `portfolioVideos` 字段处理；多媒体编辑表单提交后无法按新版结构持久化。
+- 学员端 `getTeacherDetail` action 在线上存在，但线上代码没有 `teacherProfileSerializer` / `portfolioVideos`；当前页面依赖多视频数组，旧后端只返回单视频字段，导致视频列表为空。
+- auth 的 `login` / `redeemInviteCode` action 在线上存在，但旧版创建账号逻辑未写 `isDemo:false`、`dataOrigin:'real'`。
+- autoConfirm 线上代码有期限字段处理，但没有整改版的示例数据候选过滤与关联所有权校验。
+
+因此不是简单“前端调用了不存在的云函数名”，而是更隐蔽的**同名 action、参数字段和返回结构不兼容**。仅检查 action 名称是否存在，仍不足以证明接口适配。
+
 ## CI 与测试证据
 
 - 已修正 `.github/workflows/ci-qingban.yml`，使审计分支也能触发工作流；此前工作流仅监听旧整改分支。
