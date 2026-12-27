@@ -38,22 +38,9 @@ function withinRange(isoStr, startDate, endDate) {
   return true;
 }
 
-function isDemoRecord(row) { return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo')); }
-
-async function getAllRows(collectionName, where = {}) {
-  const rows = [];
-  let offset = 0;
-  const pageSize = 100;
-  while (true) {
-    let query = db.collection(collectionName);
-    if (where && Object.keys(where).length) query = query.where(where);
-    const res = await query.skip(offset).limit(pageSize).get();
-    const batch = res.data || [];
-    rows.push(...batch);
-    if (batch.length < pageSize) break;
-    offset += batch.length;
-  }
-  return { data: rows };
+function isDemoRecord(row) {
+  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
+  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 exports.main = async (event) => {
   const { action } = event || {};
