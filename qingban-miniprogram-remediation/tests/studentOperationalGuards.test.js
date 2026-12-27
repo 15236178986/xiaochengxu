@@ -55,3 +55,13 @@ test('student package and booking lists do not expose directly marked demo recor
   assert.match(packages, /filter\([^)]*isDemoRecord/, 'student package list must filter demo packages');
   assert.match(bookings, /filter\([^)]*isDemoRecord/, 'student booking list must filter demo bookings');
 });
+
+test('student cancellation records the reason and prior status for every cancellation path', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
+  assert.equal((cancel.match(/operationHistory:/g) || []).length, 3,
+    'formal early cancel, formal no-show, and non-formal cancel each need an operation-history entry');
+  assert.match(cancel, /action: 'student_cancel'/, 'ordinary cancellation must be identified');
+  assert.match(cancel, /action: 'student_no_show'/, 'late formal cancellation must be identified as no-show');
+  assert.match(cancel, /fromStatus: b\.status/, 'history must preserve the prior booking status');
+});
