@@ -333,6 +333,11 @@ test('known demo tagging retains a seed invite code already used by a real admin
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.equal(result.tagged.invite_codes, 2);
   assert.equal(
+    db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'),
+    false,
+    'administrator identities must never be tagged as demo accounts'
+  );
+  assert.equal(
     db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
     false,
     'an invite code already used by a real account must remain untouched'
@@ -414,4 +419,16 @@ test('demo cleanup never deletes administrator accounts or their linked teacher 
   assert.equal(result.ok, false);
   assert.equal(result.blocked, true);
   assert.deepEqual(db.removed, []);
+});
+
+
+test('known demo tagging skips every administrator account even when its seed id is listed', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'user_admin_demo', _openid: 'old-admin-openid', role: 'admin' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'current-admin-openid');
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'), false);
 });
