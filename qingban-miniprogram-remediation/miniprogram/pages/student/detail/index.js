@@ -61,7 +61,7 @@ Page({
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
         bookingType: firstPkg ? 'formal' : 'trial',
-        videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : ((portfolioVideos[0] && portfolioVideos[0].linkLabel) || '外部链接'),
+        videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].linkLabel) || '外部链接',
         selectedVideo: portfolioVideos[0] || null
       });
     }
@@ -74,7 +74,7 @@ Page({
     this.setData({
       showVideoModal: true,
       selectedVideo: video,
-      videoPlatformHint: video.playable ? '小程序内播放' : (video.linkLabel || '外部链接')
+      videoPlatformHint: video.linkLabel || '外部链接'
     });
   },
   onCloseVideoModal() {
