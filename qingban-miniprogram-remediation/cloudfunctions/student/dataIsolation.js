@@ -1,7 +1,6 @@
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
-}
+const demoMark = require('./demoMark');
+
+function isDemoRecord(row) { return demoMark.isDemoRecord(row); }
 
 function indexById(rows) {
   return new Map((Array.isArray(rows) ? rows : []).filter(Boolean).map(row => [row._id, row]));
