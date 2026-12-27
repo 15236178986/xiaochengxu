@@ -1,7 +1,8 @@
 const NAMES = ['users', 'teachers', 'packages', 'bookings', 'invite_codes', 'teacher_internal', 'lesson_log_versions'];
 
 function isDemo(row) {
-  return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo'));
+  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
+  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
 function filterOperationalData({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}) {
