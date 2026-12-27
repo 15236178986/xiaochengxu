@@ -35,6 +35,7 @@ test('teacher profile editor loads, edits and saves the public education and exp
   const js = read('miniprogram/pages/teacher/profile/index.js');
   const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
   const backend = read('cloudfunctions/teacher/index.js');
+  const adminDetails = read('miniprogram/pages/admin/teachers/index.wxml');
 
   for (const field of ['education', 'degree', 'teachingExperience']) {
     assert.match(js, new RegExp(field));
@@ -44,6 +45,9 @@ test('teacher profile editor loads, edits and saves the public education and exp
   assert.match(wxml, /data-field="specialtiesText"/);
   assert.match(js, /specialties:this\.splitTags\(this\.data\.specialtiesText\)/);
   assert.match(backend, /specialties/);
+  for (const field of ['education', 'degree', 'teachingExperience', 'specialties']) {
+    assert.ok(adminDetails.includes('selected.' + field), 'admin teacher detail should show selected.' + field);
+  }
 });
 
 test('student teacher detail renders the public education, degree, experience and specialties', () => {
