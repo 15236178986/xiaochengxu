@@ -19,21 +19,50 @@
 - 所有新写入记录必须显式标记 isDemo/dataOrigin。
 - 关联记录必须同模式，禁止跨模式引用。
 
-## Task 1：模式隔离纯函数与测试（先RED）
+## 安全执行顺序
+
+**必须先完成后端鉴权，再开放前端全局模式切换。** 不得先上线一个能够切换 dataMode、但云函数仍按旧逻辑读写的前端入口。以下 Task 2 必须完成并通过负向测试后，才允许执行 Task 3 的可见模式切换入口。
+
+## Task 1：模式隔离纯函数与测试（已完成）
+
 **Files:**
 - Modify: cloudfunctions/admin/demoData.js
 - Modify: cloudfunctions/student/dataIsolation.js
 - Modify: cloudfunctions/teacher/dataIsolation.js
-- Create/Modify: tests/dataModeIsolation.test.js
+- Create: tests/dataModeIsolation.test.js
 
-- [ ] 为 real/demo/unclassified 过滤、关联记录归属、跨模式拒绝建立测试。
-- [ ] 先运行测试确认因缺少 demo operational filtering / mode assertions 而失败。
-- [ ] 实现可测试的纯函数，确保 demo 集合只包含 demo 标记和 demo 关联记录，real 集合只包含 real 标记和 real 关联记录。
-- [ ] 增加交叉引用、缺失标记、关联对象不完整的负向测试。
+- [x] 为 real/demo/unclassified 过滤、关联记录归属、跨模式拒绝建立测试。
+- [x] 先运行测试确认因缺少 demo operational filtering / mode assertions 而失败（RED：7项测试均因新函数不存在而失败）。
+- [x] 实现 admin、student、teacher 三处纯函数过滤能力；real 只收显式双标记记录，demo 可收示例标记或安全关联的旧记录，并拒绝显式 real 标记的交叉引用。
+- [x] 增加交叉引用、缺失标记、关联对象不完整、身份角色不匹配的负向测试。
 
-**Task 1 执行结果（本地隔离副本）：** 定向测试 7/7 通过；全量测试 215/215 通过，0 failed/0 skipped；项目 JS 语法检查通过；37 份 JSON 解析通过。该批只建立纯函数能力，尚未接入任何页面或云函数业务动作。
+**本地隔离副本执行结果：**
+- 定向测试：7/7通过。
+- 全量 Node 测试：215/215通过，0 failed，0 skipped。
+- 项目 JS 语法检查通过。
+- 37份 JSON 解析通过。
 
-## Task 2：全局 dataMode 与管理端入口
+**验证边界：** 上述测试是在本地隔离副本上完成；该副本基于 PR #4 Actions 源码归档，并叠加本地 PR #5/#6相关改动。PR #9远端分支没有触发 GitHub Actions，且远端文件 blob 未与本地副本逐文件完全匹配，因此不得声称 PR #9 远端提交已通过同一套完整测试。后续应在安全的可复现构建环境中对精确远端提交重跑。
+
+## Task 2：管理员预览身份选择与后端鉴权
+
+**Files:**
+- Modify: cloudfunctions/student/index.js
+- Modify: cloudfunctions/teacher/index.js
+- Modify: cloudfunctions/admin/index.js
+- Modify: cloudfunctions/admin/operationalGuard.js
+- Modify: miniprogram/pages/admin/dashboard/*
+- Modify: miniprogram/pages/admin/examples/*
+
+- [ ] real 模式只允许选择 real 教师/学生；预览只读。
+- [ ] demo 模式只允许选择 demo 教师/学生；写操作仅作用于 demo。
+- [ ] 建立明确的目标身份选择交互；不自动回退到真实账号。
+- [ ] 后端每次请求重新校验目标账号、教师档案和关联记录的模式。
+- [ ] 任何跨模式引用、错误身份或未分类记录写入都必须拒绝。
+- [ ] 覆盖预约、课时包、回执版本、操作记录和邀请码等关联对象。
+
+## Task 3：全局 dataMode 与管理端入口
+
 **Files:**
 - Modify: miniprogram/app.js
 - Modify: miniprogram/utils/api.js
@@ -41,37 +70,28 @@
 - Modify: all miniprogram/pages/admin/* page JSON/WXML/JS that need shared mode state
 
 - [ ] 默认 real，跨页面保存；登出清除并回到 real。
-- [ ] 任一管理端页面切换模式后，全局状态同步并重新加载。
-- [ ] 切换时清空 previewTeacherId/previewStudentId，避免跨模式身份复用。
+- [ ] 所有管理端页面共享同一模式状态；切换后页面重新加载。
+- [ ] 切换模式时清空 previewTeacherId/previewStudentId，避免跨模式身份复用。
 - [ ] 模式入口显示当前模式，且不与管理端/教师端/学生端角色切换混淆。
-
-## Task 3：管理员预览身份选择与后端鉴权
-**Files:**
-- Modify: cloudfunctions/student/index.js
-- Modify: cloudfunctions/teacher/index.js
-- Modify: miniprogram/pages/admin/dashboard/*
-- Modify: miniprogram/pages/admin/examples/*
-
-- [ ] real 模式只允许选择 real 教师/学生；预览只读。
-- [ ] demo 模式只允许选择 demo 教师/学生；写操作仅作用于 demo。
-- [ ] 为 demo 模式建立明确的目标身份选择交互；不自动回退到真实账号。
-- [ ] 后端每次请求重新校验目标账号、教师档案和关联记录的模式。
+- [ ] 只有 Task 2 后端鉴权通过后，才允许显示并启用该切换入口。
 
 ## Task 4：管理端查询、操作与导出按模式隔离
+
 **Files:**
 - Modify: cloudfunctions/admin/index.js
-- Modify: admin pages that list/edit/export teachers, students, packages, bookings and invite codes
-- Modify: cloudfunctions/admin/exportXlsx.js and CSV export path
+- Modify: 管理端教师、学生、课时包、预约、邀请码等页面
+- Modify: cloudfunctions/admin/exportXlsx.js 和其他导出路径
 
 - [ ] getDashboard、所有列表、详情、统计、写操作和导出均按 dataMode 选择集合。
 - [ ] demo 写操作写入 isDemo:true/dataOrigin:'demo'；real 写操作写入 isDemo:false/dataOrigin:'real'。
-- [ ] data management center API 固定 scope=real，不能由客户端传 demo 绕过。
+- [ ] 数据管理中心 API 固定 scope=real，不能由客户端传 demo 绕过。
 
 ## Task 5：学生/教师端示例模式完整业务链
+
 **Files:**
 - Modify: cloudfunctions/student/index.js
 - Modify: cloudfunctions/teacher/index.js
-- Modify: lessonFlow and any helper that creates bookings, packages or lesson log versions
+- Modify: lessonFlow 及创建预约、课时包、回执版本的辅助逻辑
 - Modify: student/teacher preview pages
 
 - [ ] demo 模式 listTeachers 只显示 demo 教师。
@@ -81,12 +101,13 @@
 - [ ] real 模式预览端所有写入口继续被前后端拒绝。
 
 ## Task 6：自动消课、导出和安全回归
+
 **Files:**
 - Modify: autoConfirm and related tests if required
-- Modify: exportXlsx/CSV tests
+- Modify: XLSX/CSV export tests
 - Create/Modify: end-to-end isolated fixtures
 
-- [ ] 自动消课不依赖UI dataMode，逐条按记录模式及关联数据安全处理。
+- [ ] 自动消课不依赖 UI dataMode，逐条按记录模式及关联数据安全处理。
 - [ ] 测试 demo 导出只含 demo，real 导出只含 real，unclassified 不进入两者。
 - [ ] 测试跨模式关联、错误身份、绕过前端直接调用云函数等负向路径。
 - [ ] 全量 Node 测试、JS 语法、JSON、WXML 结构检查通过。
