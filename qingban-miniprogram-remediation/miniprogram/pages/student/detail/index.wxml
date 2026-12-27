@@ -85,7 +85,7 @@
     </picker>
 
     <text class="field-label">期望上课时间（可参考上方时段）</text>
-    <input class="input" value="{{scheduledAt}}" bindinput="onTimeInput" placeholder="如 2026-12-29T11:00:00.000Z" />
+    <input class="input" value="{{scheduledAt}}" bindinput="onTimeInput" placeholder="请输入 ISO 格式时间（UTC）" />
 
     <view class="tip-box" style="margin-top: 4rpx; margin-bottom: 20rpx;">
       课前 2 小时及以上取消可退回 1 节正课课时；课前不足 2 小时取消将按爽约规则扣除 1 节正课课时，不自动增加试课次数。
