@@ -302,6 +302,7 @@ async function validateKnownDemoTagging(db, openid) {
   for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
     for (const id of ids) {
       const row = byId[name].get(id);
+      if (name === 'users' && row && row.role === 'admin') continue;
       if (row && row._openid === openid) continue;
       if (row && !safeIds[name].has(id)
         && !errors.some(message => message.startsWith(name + '/' + id + ':'))) {
@@ -313,94 +314,65 @@ async function validateKnownDemoTagging(db, openid) {
   return { safeIds, errors: [...new Set(errors)] };
 }
 async function tagKnownDemoRecords(db, openid) {
-  const preflight = await validateKnownDemoTagging(db, openid);
-  const safeIds = preflight.safeIds;
-  const counts = {};
-  const skipped = {};
-  const errors = [...preflight.errors];
-  const getById = async (collection, id) => {
-    if (!id) return null;
-    const result = await db.collection(collection).doc(id).get();
-    return result && result.data ? result.data : null;
-  };
-  const requireDemoLink = async (collection, id, description) => {
-    const linked = await getById(collection, id);
-    if (!linked) throw new Error(`${description}不存在或无法读取`);
-    if (!isDemo(linked)) throw new Error(`${description}未明确标记为示例`);
-    return linked;
-  };
-
-  for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
-    let count = 0;
-    let skippedCurrentAdmin = 0;
-    for (const id of ids) {
-      if (!safeIds[name].has(id)) continue;
-      try {
-        const result = await db.collection(name).where({ _id: id }).limit(1).get();
-        if (!result || !Array.isArray(result.data)) {
-          errors.push(`${name}/${id}: 查询返回无效结果，无法核验记录`);
-          continue;
-        }
-        const record = result.data[0];
-        if (!record) {
-          errors.push(`${name}/${id}: 已知种子记录不存在，无法确认是否可标记`);
-          continue;
-        }
-        if (record._openid === openid) {
-          skippedCurrentAdmin++;
-          continue;
-        }
-        if (record.isDemo === false || record.dataOrigin === 'real') {
-          errors.push(`${name}/${id}: 记录已明确标记为真实数据，拒绝覆盖示例标记`);
-          continue;
-        }
-
-        // Do not mark a known seed row as demo if its current relationships point
-        // to a real or unknown account. The link check runs after parent rows have
-        // been tagged, because KNOWN_DEMO_IDS is ordered parent-first.
-        if (name === 'teachers') {
-          await requireDemoLink('users', record.userId, '教师所属账号');
-        } else if (name === 'packages') {
-          await requireDemoLink('users', record.studentId, '课时包所属学员');
-          const teacher = await requireDemoLink('teachers', record.teacherId, '课时包所属教师');
-          await requireDemoLink('users', teacher.userId, '教师所属账号');
-        } else if (name === 'bookings') {
-          await requireDemoLink('users', record.studentId, '课程所属学员');
-          const teacher = await requireDemoLink('teachers', record.teacherId, '课程所属教师');
-          await requireDemoLink('users', teacher.userId, '教师所属账号');
-          if (record.packageId) {
-            const pkg = await requireDemoLink('packages', record.packageId, '课程关联课时包');
-            if (pkg.studentId !== record.studentId || pkg.teacherId !== record.teacherId) {
-              throw new Error('课程与课时包归属不匹配');
-            }
-          } else if (record.type === 'formal') {
-            throw new Error('正课课程缺少关联课时包');
-          }
-        } else if (name === 'invite_codes' && record.usedByOpenid) {
-          const linked = await db.collection('users').where({ _openid: record.usedByOpenid }).limit(1).get();
-          if (!linked || !Array.isArray(linked.data) || !linked.data[0] || !isDemo(linked.data[0])) {
-            throw new Error('邀请码已被真实账号或未知账号使用');
-          }
-        } else if (name === 'teacher_internal') {
-          const teacher = await requireDemoLink('teachers', record.teacherId, '内部档案所属教师');
-          await requireDemoLink('users', teacher.userId, '教师所属账号');
-        }
-
-        await db.collection(name).doc(id).update({
-          data: { isDemo: true, dataOrigin: 'demo', demoTaggedAt: new Date().toISOString() }
-        });
-        count++;
-      } catch (error) {
-        errors.push(`${name}/${id}: ${error.message || '更新失败'}`);
+  try {
+    return await db.runTransaction(async tx => {
+      const preflight = await validateKnownDemoTagging(tx, openid);
+      if (preflight.errors.length) {
+        return {
+          ok: false,
+          tagged: {},
+          skipped: {},
+          errors: preflight.errors,
+          message: '示例数据预检未通过，未修改任何数据；请先核对失败清单。'
+        };
       }
-    }
-    counts[name] = count;
-    if (skippedCurrentAdmin) skipped[name] = skippedCurrentAdmin;
+
+      const counts = {};
+      const skipped = {};
+      for (const [name, ids] of Object.entries(KNOWN_DEMO_IDS)) {
+        let count = 0;
+        let skippedAdmin = 0;
+        for (const id of ids) {
+          if (!preflight.safeIds[name].has(id)) continue;
+          const ref = tx.collection(name).doc(id);
+          const result = await ref.get();
+          const record = result && result.data;
+          if (!record) throw new Error(`${name}/${id}: 预检后记录不存在，事务已取消`);
+          if (name === 'users' && record.role === 'admin') {
+            skippedAdmin++;
+            continue;
+          }
+          if (record._openid === openid) {
+            skippedAdmin++;
+            continue;
+          }
+          if (record.isDemo === false || record.dataOrigin === 'real') {
+            throw new Error(`${name}/${id}: 记录已明确标记为真实数据，事务已取消`);
+          }
+          await ref.update({
+            data: { isDemo: true, dataOrigin: 'demo', demoTaggedAt: new Date().toISOString() }
+          });
+          count++;
+        }
+        counts[name] = count;
+        if (skippedAdmin) skipped[name] = skippedAdmin;
+      }
+      return {
+        ok: true,
+        tagged: counts,
+        skipped,
+        message: '已核验并标记已知示例记录；管理员账号和当前管理员身份均已跳过'
+      };
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      tagged: {},
+      skipped: {},
+      errors: [error.message || '示例数据标记失败'],
+      message: '示例数据标记失败，事务已回滚；未提交任何标记。'
+    };
   }
-  if (errors.length) {
-    return { ok: false, tagged: counts, skipped, errors, message: '部分示例记录未能标记，请检查失败清单；不得据此清理数据。' };
-  }
-  return { ok: true, tagged: counts, skipped, message: '已核验并标记已知示例记录；当前管理员账号已跳过' };
 }
 
 module.exports = { isDemo, filterOperationalData, list, previewDelete, deleteAll, tagKnownDemoRecords };
