@@ -201,3 +201,23 @@ test('demo cleanup blocks unmarked lesson-log versions linked to demo bookings',
   assert.ok(result.blockers.some(x => x.includes('未明确标记为示例')));
   assert.deepEqual(db.removed, []);
 });
+
+test('verified package linked to known demo student and teacher is included in exact seed tagging', async () => {
+  const db = fakeDb({
+    rows: {
+      packages: [{
+        _id: '7a5dc1ed6b2f84300097796a3bfa1e8c',
+        studentId: 'user_student_001',
+        teacherId: 'teacher_001',
+        status: 'active'
+      }]
+    }
+  });
+  await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.ok(db.updated.some(item =>
+    item.name === 'packages' &&
+    item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c' &&
+    item.payload.data.isDemo === true &&
+    item.payload.data.dataOrigin === 'demo'
+  ));
+});
