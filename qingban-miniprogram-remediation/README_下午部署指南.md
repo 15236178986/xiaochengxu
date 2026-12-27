@@ -47,7 +47,7 @@
 ## 第四步：准备并部署 5 个云函数 + 定时触发器
 
 1. 先确认对应整改 PR 的最新 GitHub Actions 验证成功，且 CI 运行 SHA 与 PR 最新提交 SHA 完全一致。
-2. 成功的 CI 会生成 `qingban-cloudfunctions-<commit>` 构建产物，包含 `auth.zip`、`student.zip`、`teacher.zip`、`admin.zip`、`autoConfirm.zip` 五个自包含部署包。每个 ZIP 根目录均含 `index.js`、`package.json` 和运行依赖 `node_modules`；`admin.zip` 额外包含固定版本 SheetJS CE 0.20.3。
+2. 成功的 CI 会生成 `qingban-cloudfunctions-<commit>` 构建产物（GitHub Actions 保留 14 天），包含 `auth.zip`、`student.zip`、`teacher.zip`、`admin.zip`、`autoConfirm.zip` 五个自包含部署包。每个 ZIP 根目录均含 `index.js`、`package.json` 和运行依赖 `node_modules`；`admin.zip` 额外包含固定版本 SheetJS CE 0.20.3。
 3. 部署时必须使用与本次验收提交 SHA 一致的构建产物。将每个 ZIP 解压到对应云函数目录后，使用微信开发者工具的「上传并部署：所有文件（包括 node_modules）」；不要选择「云端安装依赖（不上传 node_modules）」作为本版本的首选部署方式，以免漏装运行依赖。
 4. 五个云函数分别为 `auth`、`student`、`teacher`、`admin`、`autoConfirm`。部署后逐个确认状态为 Active/Available，并检查日志中没有依赖加载错误。
 5. `autoConfirm/config.json` 只保留一个定时触发器：`autoConfirmEvery5Min`，cron 为 `0 */5 * * * * *`。部署 `autoConfirm` 后上传触发器，并在云开发控制台确认该触发器处于开启状态；若线上存在旧的重复触发器，先核实名称与运行记录，再清理重复项，避免重复调度。
