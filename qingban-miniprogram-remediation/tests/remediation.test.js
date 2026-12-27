@@ -53,4 +53,5 @@ test('auto-confirm skips demo and demo-linked bookings before status transitions
   has(a, /filterOperationalCandidates\(legacyRows\)/, 'legacy candidates must be filtered');
   has(a, /owner\.role !== 'teacher'/, 'teacher ownership must be verified');
   has(a, /pkg\.studentId !== booking\.studentId/, 'package ownership must match booking student');
+  has(a, /!booking\.studentId \|\| !booking\.teacherId/, 'auto-confirm must require student and teacher references');
 });
