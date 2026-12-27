@@ -3,6 +3,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 const flow = require('./lessonFlow');
+const { isDeadlineExpired } = require('./deadlines');
 
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
@@ -56,21 +57,24 @@ async function filterOperationalCandidates(rows) {
 
 exports.main = async () => {
   const nowIso = new Date().toISOString();
-  const cutoff = new Date(Date.now() - 172800000).toISOString();
-  const [reviewRows, parentRows, legacyRows] = await Promise.all([
-    getAllRows(db.collection('bookings').where({
-      status: 'pending_review',
-      reviewDeadlineAt: _.lte(nowIso)
-    })),
-    getAllRows(db.collection('bookings').where({
-      status: 'pending_parent_confirm',
-      parentDeadlineAt: _.lte(nowIso)
-    })),
-    getAllRows(db.collection('bookings').where({
-      status: 'pending_confirm',
-      submittedAt: _.lte(cutoff)
-    }))
+  const nowMs = Date.parse(nowIso);
+  const [pendingReviewRows, pendingParentRows, pendingLegacyRows] = await Promise.all([
+    getAllRows(db.collection('bookings').where({ status: 'pending_review' })),
+    getAllRows(db.collection('bookings').where({ status: 'pending_parent_confirm' })),
+    getAllRows(db.collection('bookings').where({ status: 'pending_confirm' }))
   ]);
+
+  // Older records may predate explicit deadline fields. Use submittedAt + 24h/48h
+  // only when the explicit deadline is absent; malformed explicit deadlines fail closed.
+  const reviewRows = pendingReviewRows.filter(row =>
+    isDeadlineExpired(row, 'reviewDeadlineAt', 86400000, nowMs)
+  );
+  const parentRows = pendingParentRows.filter(row =>
+    isDeadlineExpired(row, 'parentDeadlineAt', 172800000, nowMs)
+  );
+  const legacyRows = pendingLegacyRows.filter(row =>
+    isDeadlineExpired(row, 'parentDeadlineAt', 172800000, nowMs)
+  );
 
   const [safeReviewRows, safeParentRows, safeLegacyRows] = await Promise.all([
     filterOperationalCandidates(reviewRows),
@@ -103,9 +107,12 @@ exports.main = async () => {
 
   return {
     ok: true,
-    reviewScanned: reviewRows.length,
-    parentScanned: parentRows.length,
-    legacyScanned: legacyRows.length,
+    reviewScanned: pendingReviewRows.length,
+    parentScanned: pendingParentRows.length,
+    legacyScanned: pendingLegacyRows.length,
+    expiredReviewCandidates: reviewRows.length,
+    expiredParentCandidates: parentRows.length,
+    expiredLegacyCandidates: legacyRows.length,
     skippedNonOperational: reviewRows.length + parentRows.length + legacyRows.length - safeReviewRows.length - safeParentRows.length - safeLegacyRows.length,
     released,
     completed,
