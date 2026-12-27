@@ -194,6 +194,10 @@ async function tagKnownDemoRecords(db, openid) {
         const result = await db.collection(name).where({ _id: id }).limit(1).get();
         const record = result && Array.isArray(result.data) ? result.data[0] : null;
         if (!record || record._openid === openid) continue;
+        if (record.isDemo === false || record.dataOrigin === 'real') {
+          errors.push(`${name}/${id}: 记录已明确标记为真实数据，拒绝覆盖示例标记`);
+          continue;
+        }
         await db.collection(name).doc(id).update({
           data: { isDemo: true, dataOrigin: 'demo', demoTaggedAt: new Date().toISOString() }
         });
