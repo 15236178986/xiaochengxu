@@ -10,7 +10,8 @@ test('admin teacher list preview opens the selected teacher profile editor', () 
   const js = read('miniprogram/pages/admin/teachers/index.js');
   const wxml = read('miniprogram/pages/admin/teachers/index.wxml');
   assert.match(js, /onEditPublicProfile\s*\(/);
-  assert.match(js, /previewTeacherId\s*=\s*this\.data\.selected\._id/);
+  assert.match(js, /const target = this\.data\.selected/);
+  assert.match(js, /previewTeacherId\s*=\s*target\._id/);
   assert.match(wxml, /bindtap="onEditPublicProfile"/);
   assert.match(wxml, /编辑教师展示资料/);
 });
