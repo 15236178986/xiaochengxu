@@ -1,2 +1,2 @@
 GitHub connector smoke test
-stage=create
+stage=update-verified
