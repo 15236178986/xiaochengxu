@@ -236,7 +236,7 @@ exports.main = async (event) => {
           if(!p||isDemoRecord(p)||p.studentId!==student._id||p.teacherId!==b.teacherId) throw Error('关联课时包不存在、属于示例数据或归属不匹配');
           const diff=(new Date(b.scheduledAt).getTime()-now.getTime())/3600000;
           if(b.status==='pending_teacher'||diff>=CANCEL_THRESHOLD_HOURS){
-            await tx.collection('packages').doc(b.packageId).update({data:{remainingLessons:Number(p.remainingLessons||0)+1,pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),updatedAt:nowIso}});
+            await tx.collection('packages').doc(b.packageId).update({data:{remainingLessons:Number(p.remainingLessons||0)+1,pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),operationHistory:[...(p.operationHistory||[]),{action:'student_cancel_formal',by:student._id,at:nowIso,remainingBefore:Number(p.remainingLessons||0),remainingAfter:Number(p.remainingLessons||0)+1,pendingBefore:Number(p.pendingLessons||0),pendingAfter:Math.max(0,Number(p.pendingLessons||0)-1)}],updatedAt:nowIso}});
             await br.update({data:{
               status:'cancelled',cancelledAt:nowIso,cancelReason:memo,
               operationHistory:[...(b.operationHistory||[]),{action:'student_cancel',by:student._id,at:nowIso,reason:memo,fromStatus:b.status}],
@@ -244,7 +244,7 @@ exports.main = async (event) => {
             }});
             return {ok:true,noShow:false,message:'预约已取消，正课课时已退回'};
           }
-          await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),noShowLessons:Number(p.noShowLessons||0)+1,updatedAt:nowIso}});
+          await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),noShowLessons:Number(p.noShowLessons||0)+1,operationHistory:[...(p.operationHistory||[]),{action:'student_no_show_formal',by:student._id,at:nowIso,pendingBefore:Number(p.pendingLessons||0),pendingAfter:Math.max(0,Number(p.pendingLessons||0)-1),noShowBefore:Number(p.noShowLessons||0),noShowAfter:Number(p.noShowLessons||0)+1}],updatedAt:nowIso}});
           await br.update({data:{
             status:'no_show',cancelledAt:nowIso,cancelReason:memo,
             operationHistory:[...(b.operationHistory||[]),{action:'student_no_show',by:student._id,at:nowIso,reason:memo,fromStatus:b.status}],
@@ -255,9 +255,9 @@ exports.main = async (event) => {
         if(b.type==='trial'||b.type==='comp_trial'||b.type==='management_gift'){
           const ur=tx.collection('users').doc(student._id), userRes=await ur.get(), u=userRes.data;
           if(!u) throw Error('学员账号不存在，无法退回权益');
-          if(b.type==='trial') await ur.update({data:{trialUsedCount:Math.max(0,Number(u.trialUsedCount||0)-1),trialQuota:Number(u.trialQuota||0)+1,updatedAt:nowIso}});
-          if(b.type==='comp_trial') await ur.update({data:{compTrialQuota:Number(u.compTrialQuota||0)+1,updatedAt:nowIso}});
-          if(b.type==='management_gift') await ur.update({data:{managementGiftQuota:Number(u.managementGiftQuota||0)+1,updatedAt:nowIso}});
+          if(b.type==='trial') await ur.update({data:{trialUsedCount:Math.max(0,Number(u.trialUsedCount||0)-1),trialQuota:Number(u.trialQuota||0)+1,trialQuotaHistory:[...(u.trialQuotaHistory||[]).slice(-49),{action:'student_cancel_trial',delta:1,before:Number(u.trialQuota||0),after:Number(u.trialQuota||0)+1,usedBefore:Number(u.trialUsedCount||0),usedAfter:Math.max(0,Number(u.trialUsedCount||0)-1),by:student._id,at:nowIso}],updatedAt:nowIso}});
+          if(b.type==='comp_trial') await ur.update({data:{compTrialQuota:Number(u.compTrialQuota||0)+1,compTrialQuotaHistory:[...(u.compTrialQuotaHistory||[]).slice(-49),{action:'student_cancel_comp_trial',delta:1,by:student._id,at:nowIso}],updatedAt:nowIso}});
+          if(b.type==='management_gift') await ur.update({data:{managementGiftQuota:Number(u.managementGiftQuota||0)+1,managementGiftHistory:[...(u.managementGiftHistory||[]).slice(-49),{action:'student_cancel_management_gift',delta:1,before:Number(u.managementGiftQuota||0),after:Number(u.managementGiftQuota||0)+1,by:student._id,at:nowIso}],updatedAt:nowIso}});
         }
         await br.update({data:{
               status:'cancelled',cancelledAt:nowIso,cancelReason:memo,
