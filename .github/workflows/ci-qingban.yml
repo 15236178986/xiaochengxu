@@ -84,6 +84,8 @@ jobs:
           else
             echo "Source tree already materialized; validating existing branch files."
           fi
+      - name: Verify shared Cloud Function modules are synchronized
+        run: node qingban-miniprogram-remediation/scripts/sync-shared.js --check
       - name: Install locked dependencies for all Cloud Functions
         shell: bash
         run: |
