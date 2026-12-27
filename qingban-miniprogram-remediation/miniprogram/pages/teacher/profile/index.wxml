@@ -52,10 +52,10 @@
 
   <view class="card" wx:if="{{!isRealAdmin}}">
     <view class="section-title">多条授课视频</view>
-    <view class="section-sub">支持上传视频或添加外部链接，每条视频可设置标题、说明、提取码、时长和封面。</view>
+    <view class="section-sub">只添加外部分享链接，不上传视频文件本体。支持完整 URL、裸域名和整段分享文案，自动识别平台并提取分享码；可上传封面。</view>
     <view class="portfolio-video-item" wx:for="{{portfolioVideos}}" wx:key="id">
       <view class="portfolio-video-heading">
-        <text class="portfolio-video-name">{{item.title || '授课视频'}}</text>
+        <view><text class="portfolio-video-name">{{item.title || '授课视频'}}</text><text class="tag tag-muted">{{item.linkLabel || '保存后识别平台'}}</text></view>
         <view class="portfolio-actions">
           <button class="btn btn-outline btn-xs" data-id="{{item.id}}" data-dir="up" bindtap="onMovePortfolioVideo">上移</button>
           <button class="btn btn-outline btn-xs" data-id="{{item.id}}" data-dir="down" bindtap="onMovePortfolioVideo">下移</button>
@@ -74,6 +74,7 @@
       </view>
       <text class="field-label">封面链接（选填）</text>
       <input class="input" data-id="{{item.id}}" data-field="coverUrl" value="{{item.coverUrl}}" bindinput="onVideoFieldInput" />
+      <button class="btn btn-outline btn-xs" data-id="{{item.id}}" loading="{{uploadingVideoCover}}" bindtap="onChooseVideoCover">上传此视频封面</button>
     </view>
     <view class="portfolio-empty" wx:if="{{!portfolioVideos.length}}">暂未添加授课视频</view>
     <view class="section-title" style="margin-top:20rpx;">添加新视频</view>
@@ -81,8 +82,8 @@
     <input class="input" data-field="newVideoTitle" value="{{newVideoTitle}}" bindinput="onVideoInput" placeholder="如：初中数学函数专题" />
     <text class="field-label">说明</text>
     <textarea class="textarea" data-field="newVideoDescription" value="{{newVideoDescription}}" bindinput="onVideoInput" placeholder="简要介绍视频内容" />
-    <text class="field-label">外部视频链接（可选）</text>
-    <input class="input" data-field="newVideoUrl" value="{{newVideoUrl}}" bindinput="onVideoInput" placeholder="https://... 或 cloud://..." />
+    <text class="field-label">外部分享链接</text>
+    <input class="input" data-field="newVideoUrl" value="{{newVideoUrl}}" bindinput="onVideoInput" placeholder="粘贴完整URL、裸域名或整段分享文案" />
     <view class="grid-2">
       <view class="grid-item"><text class="field-label">提取码</text><input class="input" data-field="newVideoCode" value="{{newVideoCode}}" bindinput="onVideoInput" /></view>
       <view class="grid-item"><text class="field-label">时长</text><input class="input" data-field="newVideoDuration" value="{{newVideoDuration}}" bindinput="onVideoInput" placeholder="如：15分钟" /></view>
@@ -90,9 +91,8 @@
     <text class="field-label">封面地址（选填）</text>
     <input class="input" data-field="newVideoCoverUrl" value="{{newVideoCoverUrl}}" bindinput="onVideoInput" />
     <view class="portfolio-actions portfolio-add-actions">
-      <button class="btn btn-outline btn-sm" loading="{{uploadingPortfolioVideo}}" bindtap="onChoosePortfolioVideo">上传视频文件</button>
       <button class="btn btn-outline btn-sm" loading="{{uploadingVideoCover}}" bindtap="onChooseVideoCover">上传封面</button>
-      <button class="btn btn-primary btn-sm" bindtap="onAddVideoLink">添加链接</button>
+      <button class="btn btn-primary btn-sm" bindtap="onAddVideoLink">添加外链</button>
     </view>
   </view>
 
