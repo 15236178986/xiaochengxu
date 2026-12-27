@@ -73,3 +73,11 @@ test('new multi-video portfolio takes precedence over legacy single-video fields
 
   assert.deepEqual(videos.map(video => video.id), ['new-1', 'new-2']);
 });
+
+
+test('video playback resolver preserves server-provided platform labels', () => {
+  const videos = resolvePortfolioVideos([
+    { id: 'meeting', url: 'https://meeting.tencent.com/meeting/abc', linkLabel: '腾讯会议回放' }
+  ]);
+  assert.equal(videos[0].linkLabel, '腾讯会议回放');
+});
