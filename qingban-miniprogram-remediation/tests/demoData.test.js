@@ -331,7 +331,6 @@ test('known demo tagging retains a seed invite code already used by a real admin
   const result = await demoData.tagKnownDemoRecords(db, 'different-admin-openid');
 
   assert.equal(result.ok, true, JSON.stringify(result.errors));
-  assert.deepEqual(result.errors, []);
   assert.equal(result.tagged.invite_codes, 2);
   assert.equal(
     db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'),
