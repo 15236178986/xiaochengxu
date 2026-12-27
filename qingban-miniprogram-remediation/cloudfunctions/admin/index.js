@@ -349,8 +349,34 @@ exports.main = async (event) => {
     }
     if (action === 'resetUserBinding') {
       const { userId } = event;
-      await db.collection('users').doc(userId).update({
-        data: { _openid: `RESET_${Date.now()}_${userId}`, status: 'unbound', updatedAt: nowIso }
+      if (!userId) return { ok: false, message: '缺少用户ID' };
+      await db.runTransaction(async tx => {
+        const ref = tx.collection('users').doc(userId);
+        const userRes = await ref.get();
+        const target = userRes.data;
+        if (!target || isDemoRecord(target) || target.role === 'admin') {
+          throw Error('目标账号不存在、属于示例数据或不允许重置管理员绑定');
+        }
+        if (target.role === 'student') {
+          assertOperationalStudent(target);
+        } else if (target.role === 'teacher') {
+          const teacherRes = await tx.collection('teachers').where({ userId }).limit(1).get();
+          const teacher = teacherRes.data && teacherRes.data[0];
+          assertOperationalTeacher(teacher, target);
+        } else {
+          throw Error('仅支持重置真实学员或教师账号绑定');
+        }
+        await ref.update({
+          data: {
+            _openid: `RESET_${Date.now()}_${userId}`,
+            status: 'unbound',
+            operationHistory: [...(target.operationHistory || []), {
+              action: 'admin_reset_user_binding', by: openid, at: nowIso,
+              role: target.role, previousStatus: target.status || ''
+            }],
+            updatedAt: nowIso
+          }
+        });
       });
       return { ok: true, message: '已重置该用户微信绑定' };
     }
