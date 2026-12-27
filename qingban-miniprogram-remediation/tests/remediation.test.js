@@ -83,3 +83,14 @@ test('student confirmation displays backend errors such as an expired 48-hour de
   has(api, /if\s*\(!result\.ok\s*&&\s*result\.message\)\s*wx\.showToast\(\{\s*title:\s*result\.message/,
     'shared cloud response handler must display backend error messages');
 });
+
+
+test('first real administrator setup explicitly converts the seeded admin identity from demo to real', () => {
+  const guide = read('README_下午部署指南.md');
+  const start = guide.indexOf('## 第五步：配置首位管理员');
+  const end = guide.indexOf('## 第六步：', start);
+  assert.ok(start >= 0 && end > start, 'administrator setup section must exist');
+  const section = guide.slice(start, end);
+  has(section, /isDemo.{0,30}false/, 'admin seed must be explicitly changed to isDemo:false');
+  has(section, /dataOrigin.{0,30}real/, 'admin seed must be explicitly changed to dataOrigin:real');
+});
