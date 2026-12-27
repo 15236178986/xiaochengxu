@@ -16,7 +16,7 @@ test('every literal frontend callCloud action has a handler in its matching clou
   for (const name of functionNames) {
     const source = fs.readFileSync(path.join(root, 'cloudfunctions', name, 'index.js'), 'utf8');
     backendActions[name] = new Set(
-      [...source.matchAll(/action\\s*===?\\s*['"]([^'"]+)['"]/g)].map(match => match[1])
+      [...source.matchAll(/action\s*===?\s*['"]([^'"]+)['"]/g)].map(match => match[1])
     );
   }
 
@@ -24,12 +24,12 @@ test('every literal frontend callCloud action has a handler in its matching clou
   const pageFiles = walkJs(path.join(root, 'miniprogram', 'pages'));
   for (const file of pageFiles) {
     const source = fs.readFileSync(file, 'utf8');
-    const calls = /callCloud\\(\\s*['"]([^'"]+)['"]\\s*,\\s*\\{/g;
+    const calls = /callCloud\(\s*['"]([^'"]+)['"]\s*,\s*\{/g;
     let match;
     while ((match = calls.exec(source))) {
       const functionName = match[1];
       const snippet = source.slice(match.index, match.index + 500);
-      const actionMatch = snippet.match(/action\\s*:\\s*['"]([^'"]+)['"]/);
+      const actionMatch = snippet.match(/action\s*:\s*['"]([^'"]+)['"]/);
       if (!actionMatch) {
         missing.push(path.relative(root, file) + ': callCloud action is not a literal');
         continue;
@@ -41,5 +41,5 @@ test('every literal frontend callCloud action has a handler in its matching clou
     }
   }
 
-  assert.deepEqual(missing, [], missing.join('\\n'));
+  assert.deepEqual(missing, [], missing.join('\n'));
 });
