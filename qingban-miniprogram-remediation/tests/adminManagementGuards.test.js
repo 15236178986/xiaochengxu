@@ -42,3 +42,13 @@ test('trial quota changes and invite-code creation preserve administrator audit 
   assert.match(invite, /createdBy: openid/, 'invite codes must identify their creator');
   assert.match(invite, /operationHistory/, 'invite-code creation needs an operation record');
 });
+
+test('admin package assignment and renewal are transactional and record before/after balances', () => {
+  const admin = read('cloudfunctions/admin/index.js');
+  const packages = block(admin, "if (action === 'assignOrRenewPackage')", "if (action === 'confirmClosePackage')");
+  assert.match(packages, /await db\.runTransaction\(async tx =>/);
+  assert.match(packages, /assertOperationalStudent\(sRes\.data\)/);
+  assert.match(packages, /assertOperationalTeacher\(tRes\.data,ownerRes\.data\)/);
+  assert.match(packages, /totalBefore,totalAfter,remainingBefore,remainingAfter/);
+  assert.match(packages, /totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0/);
+});
