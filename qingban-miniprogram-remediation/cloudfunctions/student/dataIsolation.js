@@ -3,6 +3,41 @@ function isDemoRecord(row) {
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
+function isExplicitRealRecord(row) {
+  return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
+}
+
+function isRecordForMode(row, mode, linkedDemo = false) {
+  if (mode === 'real') return isExplicitRealRecord(row);
+  if (mode === 'demo') {
+    if (row && (row.isDemo === false || row.dataOrigin === 'real')) return false;
+    return isDemoRecord(row) || linkedDemo;
+  }
+  throw new Error('invalid data mode: expected real or demo');
+}
+
+function filterStudentDataForMode({ student, packages = [], bookings = [], teachers = [], teacherUsers = [], mode } = {}) {
+  if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
+  if (!student || !isRecordForMode(student, mode)) throw new Error('identity does not match data mode');
+  const teachersById = indexById(teachers);
+  const usersById = indexById(teacherUsers);
+  const hasTeacherInMode = teacherId => {
+    const teacher = teachersById.get(teacherId);
+    if (!teacher || !teacher.userId) return false;
+    const owner = usersById.get(teacher.userId);
+    const linkedDemo = mode === 'demo' && Boolean(owner && isDemoRecord(owner));
+    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === teacher._id && isRecordForMode(teacher, mode, linkedDemo) && isRecordForMode(owner, mode));
+  };
+  const modePackages = packages.filter(pkg => pkg && pkg.studentId === student._id && hasTeacherInMode(pkg.teacherId) && isRecordForMode(pkg, mode, mode === 'demo'));
+  const packageIds = new Set(modePackages.map(pkg => pkg._id));
+  const modeBookings = bookings.filter(booking => {
+    if (!booking || booking.studentId !== student._id || !hasTeacherInMode(booking.teacherId) || !isRecordForMode(booking, mode, mode === 'demo')) return false;
+    if (booking.packageId) return packageIds.has(booking.packageId);
+    return booking.type !== 'formal';
+  });
+  return { packages: modePackages, bookings: modeBookings };
+}
+
 function indexById(rows) {
   return new Map((Array.isArray(rows) ? rows : []).filter(Boolean).map(row => [row._id, row]));
 }
@@ -51,5 +86,9 @@ function filterStudentOperationalBookings(bookings, studentId, teachers, teacher
 
 module.exports = {
   filterStudentOperationalPackages,
-  filterStudentOperationalBookings
+  filterStudentOperationalBookings,
+  isDemoRecord,
+  isExplicitRealRecord,
+  isRecordForMode,
+  filterStudentDataForMode
 };

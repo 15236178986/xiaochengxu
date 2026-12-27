@@ -5,6 +5,62 @@ function isDemo(row) {
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
+function isExplicitRealRecord(row) {
+  return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
+}
+
+function hasExplicitRealMarker(row) {
+  return Boolean(row && (row.isDemo === false || row.dataOrigin === 'real'));
+}
+
+function belongsToMode(row, mode, linkedDemo = false) {
+  if (mode === 'real') return isExplicitRealRecord(row);
+  if (mode === 'demo') {
+    if (hasExplicitRealMarker(row)) return false;
+    return isDemo(row) || linkedDemo;
+  }
+  throw new Error('invalid data mode: expected real or demo');
+}
+
+function filterDataForMode({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}, mode) {
+  if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
+  const modeUsers = users.filter(row => belongsToMode(row, mode));
+  const usersById = new Map(modeUsers.map(row => [row._id, row]));
+  const modeUserIds = new Set(modeUsers.map(row => row._id));
+  const modeOpenids = new Set(modeUsers.map(row => row._openid).filter(Boolean));
+  const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
+
+  const modeTeachers = teachers.filter(row => {
+    if (!row || !row.userId || adminTeacherIds.has(row._id)) return false;
+    const owner = usersById.get(row.userId);
+    const linkedDemo = mode === 'demo' && Boolean(owner && isDemo(owner));
+    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === row._id && belongsToMode(row, mode, linkedDemo));
+  });
+  const modeTeacherIds = new Set(modeTeachers.map(row => row._id));
+
+  const modePackages = packages.filter(row => {
+    if (!row || !modeUserIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
+    return belongsToMode(row, mode, mode === 'demo');
+  });
+  const modePackageIds = new Set(modePackages.map(row => row._id));
+
+  const modeBookings = bookings.filter(row => {
+    if (!row || !modeUserIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
+    if (!belongsToMode(row, mode, mode === 'demo')) return false;
+    if (row.packageId) return modePackageIds.has(row.packageId);
+    return row.type !== 'formal';
+  });
+
+  const modeCodes = codes.filter(row => {
+    if (!row) return false;
+    if (row.usedByOpenid) return modeOpenids.has(row.usedByOpenid) && belongsToMode(row, mode, mode === 'demo');
+    return belongsToMode(row, mode);
+  });
+  const modeInternals = internals.filter(row => row && modeTeacherIds.has(row.teacherId) && belongsToMode(row, mode, mode === 'demo'));
+
+  return { mode, users: modeUsers, teachers: modeTeachers, packages: modePackages, bookings: modeBookings, codes: modeCodes, internals: modeInternals };
+}
+
 function filterOperationalData({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}) {
   const demoUsers = users.filter(isDemo);
   const demoUserIds = new Set(demoUsers.map(row => row._id));
@@ -419,4 +475,4 @@ async function tagKnownDemoRecords(db, openid) {
   return { ok: true, tagged: counts, skipped, message: '已核验并标记已知示例记录；当前管理员账号已跳过' };
 }
 
-module.exports = { isDemo, filterOperationalData, list, previewDelete, deleteAll, tagKnownDemoRecords };
+module.exports = { isDemo, isExplicitRealRecord, belongsToMode, filterDataForMode, filterOperationalData, list, previewDelete, deleteAll, tagKnownDemoRecords };

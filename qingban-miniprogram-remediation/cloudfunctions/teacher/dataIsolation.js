@@ -5,6 +5,35 @@ function isDemoRecord(row) {
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
+function isExplicitRealRecord(row) {
+  return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
+}
+
+function isRecordForMode(row, mode, linkedDemo = false) {
+  if (mode === 'real') return isExplicitRealRecord(row);
+  if (mode === 'demo') {
+    if (row && (row.isDemo === false || row.dataOrigin === 'real')) return false;
+    return isDemoRecord(row) || linkedDemo;
+  }
+  throw new Error('invalid data mode: expected real or demo');
+}
+
+function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packages = [], bookings = [], mode } = {}) {
+  if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
+  const ownerMatches = Boolean(teacherOwner && teacherOwner.role === 'teacher' && teacherOwner.teacherId === (teacher && teacher._id) && isRecordForMode(teacherOwner, mode));
+  if (!teacher || !ownerMatches || !isRecordForMode(teacher, mode, mode === 'demo' && isDemoRecord(teacherOwner))) throw new Error('identity does not match data mode');
+  const modeStudents = students.filter(row => isRecordForMode(row, mode));
+  const studentIds = new Set(modeStudents.map(row => row._id));
+  const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode, mode === 'demo'));
+  const packageIds = new Set(modePackages.map(row => row._id));
+  const modeBookings = bookings.filter(row => {
+    if (!row || row.teacherId !== teacher._id || !studentIds.has(row.studentId) || !isRecordForMode(row, mode, mode === 'demo')) return false;
+    if (row.packageId) return packageIds.has(row.packageId);
+    return row.type !== 'formal';
+  });
+  return { students: modeStudents, packages: modePackages, bookings: modeBookings };
+}
+
 function filterTeacherOperationalData({ students = [], packages = [], bookings = [] } = {}) {
   const demoStudentIds = new Set(students.filter(isDemoRecord).map(row => row._id));
   const operationalStudents = students.filter(row => !isDemoRecord(row));
@@ -27,4 +56,4 @@ function filterTeacherOperationalData({ students = [], packages = [], bookings =
   };
 }
 
-module.exports = { isDemoRecord, filterTeacherOperationalData };
+module.exports = { isDemoRecord, isExplicitRealRecord, isRecordForMode, filterTeacherOperationalData, filterTeacherDataForMode };

@@ -364,3 +364,4 @@
 - 每项状态变化必须记录源码证据、测试命令、通过/失败/跳过数量和未完成验收。
 - 需求原文不覆盖；后续补充追加并注明时间/来源。
 - 任何用户未确认的方案排序、页面设计、字段定义都标注为助手建议。
+\n\n### PR #9（当前基础过滤函数批次）\n- 分支：qb-pr4-wave5-data-mode-core-20261228。\n- 本批新增：filterDataForMode、filterStudentDataForMode、filterTeacherDataForMode 等纯函数；real 模式仅接受 isDemo:false 与 dataOrigin:'real' 双标记；demo 模式允许示例标记或可验证的示例关联旧记录，并拒绝显式 real 标记的跨模式引用。\n- 本地隔离副本测试：7 项定向测试通过；全量215/215通过；JS语法检查通过；37份JSON解析通过。\n- 本批尚未接入页面、云函数业务动作、导出或自动消课；不得称全局模式已完成。\n- GitHub Actions、真机、云端和真实数据验证均未执行。\n

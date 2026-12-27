@@ -31,7 +31,7 @@
 - [ ] 实现可测试的纯函数，确保 demo 集合只包含 demo 标记和 demo 关联记录，real 集合只包含 real 标记和 real 关联记录。
 - [ ] 增加交叉引用、缺失标记、关联对象不完整的负向测试。
 
-## Task 2：全局 dataMode 与管理端入口
+**Task 1 执行结果（本地隔离副本）：** 定向测试 7/7 通过；全量测试 215/215 通过，0 failed/0 skipped；项目 JS 语法检查通过；37 份 JSON 解析通过。该批只建立纯函数能力，尚未接入任何页面或云函数业务动作。\n\n## Task 2：全局 dataMode 与管理端入口
 **Files:**
 - Modify: miniprogram/app.js
 - Modify: miniprogram/utils/api.js
