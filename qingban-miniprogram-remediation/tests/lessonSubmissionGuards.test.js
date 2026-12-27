@@ -103,4 +103,17 @@ for (const flowPath of flows) {
     );
     assert.deepEqual(writes, []);
   });
+  for (const blockedStatus of ['pending_review', 'pending_parent_confirm', 'pending_confirm']) {
+    test(`${flowPath} refuses duplicate receipt submission while a prior receipt is awaiting review or parent confirmation (${blockedStatus})`, async () => {
+      const data = fixture({ booking: { status: blockedStatus, lessonLogVersion: 1, lessonLog: { knowledgePoints: '旧回执', replayLink: 'https://example.com/old' } } });
+      const writes = [];
+      const flow = loadFlow(flowPath, data.records, writes);
+      await assert.rejects(
+        flow.submit('booking-1', 'teacher-1', { knowledgePoints: '重复提交', replayLink: 'https://example.com/new' }, '2026-12-27T10:00:00.000Z'),
+        /当前状态不允许提交回执/
+      );
+      assert.deepEqual(writes, []);
+    });
+  }
+
 }
