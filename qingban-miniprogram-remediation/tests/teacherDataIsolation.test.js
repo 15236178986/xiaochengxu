@@ -48,8 +48,8 @@ test('teacher cloud function applies isolation to dashboard, students, packages,
 test('teacher mutations reject demo-linked booking and package records', () => {
   const teacher = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/index.js'), 'utf8');
   const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
-  assert.match(teacher, /if \(isDemoRecord\(pkg\)\) throw Error\('示例课时包不可提交结单'\)/);
-  assert.match(teacher, /if \(isDemoRecord\(b\)\) throw Error\('示例课程不可由教师工作台操作'\)/);
-  assert.match(lessonFlow, /if\(isDemoRecord\(b\)\)throw Error\('示例课程不可提交回执'\)/);
+  assert.match(teacher, /if\s*\(\s*isDemoRecord\(pkg\)\s*\)\s*throw Error\('示例课时包不可提交结单'\)/);
+  assert.match(teacher, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可由教师工作台操作'\)/);
+  assert.match(lessonFlow, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可提交回执'\)/);
   assert.match(lessonFlow, /if\(!student\|\|isDemoRecord\(student\)\)/);
 });
