@@ -110,3 +110,17 @@ test('demo cleanup refuses linked real records and leaves every collection untou
   assert.equal(result.blocked, true);
   assert.deepEqual(db.removed, []);
 });
+
+
+test('demo cleanup blocks an unmarked teacher profile linked to a demo user', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      teachers: [{ _id: 'teacher-linked-to-demo', userId: 'demo-user', isDemo: false }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('教师档案')));
+  assert.deepEqual(db.removed, []);
+});
