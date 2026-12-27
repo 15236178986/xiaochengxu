@@ -18,7 +18,17 @@
 
 **边界：** GitHub CI 不能替代微信开发者工具和真机播放验证；实际播放还需检查文件编码、平台支持、域名策略及网络环境。
 
-### 2. 管理员云函数缺少分页读取函数
+### 2. 家长 48 小时确认窗口的旧记录回退基准错误
+
+新版回执流程在管理员放行时写入 `releasedAt`，家长确认期限应为 `releasedAt + 48h`。旧记录缺少 `parentDeadlineAt` 时，原先多个流程和页面都错误地回退到 `submittedAt + 48h`，会导致管理员较晚审核时家长确认窗口被提前截断，甚至前台倒计时与自动消课时间不一致。
+
+**修复：**
+- `autoConfirm/deadlines.js` 对 `parentDeadlineAt` 优先使用 `releasedAt`，缺少 release 时间才回退 `submittedAt`。
+- admin、teacher、student、autoConfirm 四份 `lessonFlow.complete` 统一使用相同回退基准。
+- 管理端和学员端课程列表倒计时统一使用 `releasedAt || submittedAt`。
+- 增加跨四份流程的边界测试：教师提交后超过 48 小时但管理员刚放行未满 48 小时时，家长仍可确认，自动消课不得提前执行；放行满 48 小时后自动消课才允许执行。
+
+### 3. 管理员云函数缺少分页读取函数
 `cloudfunctions/admin/index.js` 在总览、课程列表、回执版本和 XLSX/CSV 导出等路径调用 `getAllRows()`，但文件既未定义该函数，也未导入它。该路径会在运行时触发 `ReferenceError`。原测试没有调用云函数入口，未能发现。
 
 **修复：**
@@ -56,10 +66,10 @@
 ## CI 与测试证据
 
 - 已修正 `.github/workflows/ci-qingban.yml`，使审计分支也能触发工作流；此前工作流仅监听旧整改分支。
-- 在提交 `a80f52a07cd198f9e963843e8ba174a2b5c21d45` 上，Actions Run `52106100527` 完成，结论 success。
-- 最新运行：123 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
-- 构建产物：Artifact `17975141235`（五个云函数包）。
-- 测试包含：云视频临时 URL 与播放器分类、第三方链接回退、旧版单视频兼容、多视频优先级、管理员分页 helper 跨页读取、admin/index.js 接线，以及注入隔离数据库实际执行 admin getDashboard handler。
+- 在提交 `f5b13d1b73380f6f77b45c2077fc19b3f05761de` 上，Actions Run `52107010722` 完成，结论 success。
+- 最新运行：145 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
+- 构建产物：Artifact `17974673011`（五个云函数包）。
+- 测试包含：视频 URL 解析、端内播放器与旧版单视频兼容；前后端 action 名称契约；教师公开资料更新 handler；学员教师详情 handler 的公开字段隔离；管理员分页读取与 getDashboard handler；24/48 小时边界、放行后家长窗口、重复提交回执状态守卫。
 
 ## 尚未验收
 
