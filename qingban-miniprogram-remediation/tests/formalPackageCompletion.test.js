@@ -49,7 +49,7 @@ function fixture() {
         studentId: 'student-1', teacherId: 'teacher-1', packageId: 'package-1',
         type: 'formal', status: 'pending_parent_confirm',
         submittedAt: '2026-12-24T00:00:00.000Z',
-        parentDeadlineAt: '2026-12-26T00:00:00.000Z',
+        parentDeadlineAt: '2026-12-28T00:00:00.000Z',
         operationHistory: []
       }
     },
@@ -78,6 +78,7 @@ for (const item of [
 ]) {
   test(item.folder + ' formal completion updates balances and appends a transactional audit record', async () => {
     const records = fixture();
+    if (item.source === 'auto') records.bookings['booking-1'].parentDeadlineAt = '2026-12-26T00:00:00.000Z';
     const flow = loadFlow(item.folder, records);
     const result = await flow.complete(
       'booking-1', item.source, '2026-12-27T10:00:00.000Z', item.actor
@@ -101,3 +102,18 @@ for (const item of [
     assert.equal(records.bookings['booking-1'].status, 'completed');
   });
 }
+
+test('student cannot manually confirm a formal lesson at or after the 48-hour deadline', async () => {
+  const records = fixture();
+  records.bookings['booking-1'].parentDeadlineAt = '2026-12-27T10:00:00.000Z';
+  const flow = loadFlow('student', records);
+
+  await assert.rejects(
+    flow.complete('booking-1', 'parent', '2026-12-27T10:00:00.000Z', 'student-1'),
+    /家长确认期限已过/
+  );
+  assert.equal(records.packages['package-1'].pendingLessons, 1);
+  assert.equal(records.packages['package-1'].usedLessons, 2);
+  assert.equal(records.packages['package-1'].operationHistory.length, 0);
+  assert.equal(records.bookings['booking-1'].status, 'pending_parent_confirm');
+});
