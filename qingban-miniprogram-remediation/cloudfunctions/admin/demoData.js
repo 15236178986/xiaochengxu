@@ -10,27 +10,28 @@ function filterOperationalData({ users = [], teachers = [], packages = [], booki
   const demoUserIds = new Set(demoUsers.map(row => row._id));
   const demoOpenids = new Set(demoUsers.map(row => row._openid).filter(Boolean));
 
+  const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
   const demoTeachers = teachers.filter(row => isDemo(row) || demoUserIds.has(row.userId));
-  const demoTeacherIds = new Set(demoTeachers.map(row => row._id));
+  const excludedTeacherIds = new Set([...demoTeachers.map(row => row._id), ...adminTeacherIds]);
 
   const demoPackages = packages.filter(row =>
-    isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId)
+    isDemo(row) || demoUserIds.has(row.studentId) || excludedTeacherIds.has(row.teacherId)
   );
   const demoPackageIds = new Set(demoPackages.map(row => row._id));
 
   const demoBookings = bookings.filter(row =>
-    isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId) || demoPackageIds.has(row.packageId)
+    isDemo(row) || demoUserIds.has(row.studentId) || excludedTeacherIds.has(row.teacherId) || demoPackageIds.has(row.packageId)
   );
   const demoCodes = codes.filter(row => isDemo(row) || demoOpenids.has(row.usedByOpenid));
   const demoInternals = internals.filter(row => isDemo(row) || demoTeacherIds.has(row.teacherId));
 
   return {
     users: users.filter(row => !isDemo(row)),
-    teachers: teachers.filter(row => !demoTeacherIds.has(row._id)),
+    teachers: teachers.filter(row => !excludedTeacherIds.has(row._id)),
     packages: packages.filter(row => !demoPackages.includes(row)),
     bookings: bookings.filter(row => !demoBookings.includes(row)),
     codes: codes.filter(row => !demoCodes.includes(row)),
-    internals: internals.filter(row => !demoInternals.includes(row))
+    internals: internals.filter(row => !demoInternals.includes(row) && !adminTeacherIds.has(row.teacherId))
   };
 }
 
