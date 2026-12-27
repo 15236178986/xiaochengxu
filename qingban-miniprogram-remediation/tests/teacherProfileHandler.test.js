@@ -98,8 +98,8 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
       { id: 'img-2', url: 'https://cdn.example/image-2.jpg', title: '板书', sortOrder: 1 }
     ],
     portfolioVideos: [
-      { id: 'video-1', url: 'cloud://env/video-1.mp4', title: '第一课', description: '讲解一', code: 'A1', sortOrder: 0 },
-      { id: 'video-2', url: 'https://cdn.example/video-2.mp4', title: '第二课', description: '讲解二', sortOrder: 1 }
+      { id: 'video-1', url: '会议回放链接：meeting.tencent.com/meeting/abc123 提取码：A1B2', title: '第一课', description: '讲解一', sortOrder: 0 },
+      { id: 'video-2', url: 'pan.baidu.com/s/xyz789 提取码：B2C3', title: '第二课', description: '讲解二', sortOrder: 1 }
     ],
     internalGrade: 'S',
     internalScore: 100,
@@ -117,8 +117,13 @@ test('teacher updateProfile persists multi-image and multi-video public fields w
   assert.equal(saved.portfolioImages.length, 2);
   assert.equal(saved.portfolioVideos.length, 2);
   assert.equal(saved.photoUrl, 'cloud://env/image-1');
-  assert.equal(saved.videoUrl, 'cloud://env/video-1.mp4');
-  assert.equal(saved.videoCode, 'A1');
+  assert.equal(saved.videoUrl, 'https://meeting.tencent.com/meeting/abc123');
+  assert.equal(saved.videoCode, 'A1B2');
+  assert.equal(saved.portfolioVideos[0].linkProvider, 'tencent_meeting');
+  assert.equal(saved.portfolioVideos[0].linkLabel, '腾讯会议回放');
+  assert.equal(saved.portfolioVideos[1].url, 'https://pan.baidu.com/s/xyz789');
+  assert.equal(saved.portfolioVideos[1].code, 'B2C3');
+  assert.equal(saved.portfolioVideos[1].linkLabel, '百度网盘');
   assert.equal('internalGrade' in saved, false);
   assert.equal('internalScore' in saved, false);
   assert.equal('teacherGiftQuota' in saved, false);
@@ -136,4 +141,31 @@ test('teacher updateProfile rejects invalid portfolio URLs without writing', asy
   assert.equal(result.ok, false);
   assert.match(result.message, /地址无效/);
   assert.equal(fixture.updates.length, 0);
+});
+
+
+test('teacher updateProfile rejects new cloud video file uploads but preserves existing legacy cloud videos', async () => {
+  const fixture = createDb();
+  const handler = loadTeacherHandler(fixture.db, 'teacher-openid');
+  const rejected = await handler.main({
+    action: 'updateProfile',
+    portfolioVideos: [{ id: 'new-file', url: 'cloud://env/new-video.mp4', title: '不允许的新视频文件' }]
+  });
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.message, /视频文件|外部分享链接/);
+  assert.equal(fixture.updates.length, 0);
+
+  fixture.teacher.portfolioVideos = [{
+    id: 'legacy-video', url: 'cloud://env/legacy-video.mp4', title: '历史视频',
+    description: '', code: '', duration: '', coverUrl: '', sortOrder: 0
+  }];
+  const preserved = await handler.main({
+    action: 'updateProfile',
+    portfolioVideos: [{
+      id: 'legacy-video', url: 'cloud://env/legacy-video.mp4', title: '历史视频',
+      description: '', code: '', duration: '', coverUrl: '', sortOrder: 0
+    }]
+  });
+  assert.equal(preserved.ok, true, preserved.message);
+  assert.equal(fixture.teacher.portfolioVideos[0].url, 'cloud://env/legacy-video.mp4');
 });
