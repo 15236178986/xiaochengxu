@@ -26,13 +26,27 @@
 - 将管理员云函数中的集合读取全部改为显式调用 `getAllRows(db, collectionName, where)`。
 - 新增 235 条跨页读取行为测试及 admin/index.js 接线测试。
 
+## 线上实际部署源码核对（只读）
+
+通过 CloudBase `getFunctionDetail` 读取了线上五个云函数的 `CodeInfo`，并与审计分支源码直接比较。五个线上函数均显示 Active/Available，但源码不是当前整改分支版本：
+
+| 云函数 | 线上运行时 / 修改时间（北京时间） | 线上源码缺失的关键标记 |
+|---|---|---|
+| admin | Nodejs20.19 / 2026-12-27 01:44:45 | 没有 `./demoData`、`exportXlsx`、`isDemoRecord` |
+| teacher | Nodejs20.19 / 2026-12-27 01:40:34 | 没有 `portfolioVideos`、`isDemoRecord` |
+| student | Nodejs20.19 / 2026-12-27 01:15:49 | 没有 `portfolioVideos`、`teacherProfileSerializer`、`isDemoRecord` |
+| auth | Nodejs20.19 / 2026-12-27 01:16:40 | 没有 `isDemoRecord` / 示例标记隔离逻辑 |
+| autoConfirm | Nodejs20.19 / 2026-12-27 01:10:49 | 没有 `isDemoRecord` 和操作数据关联过滤 |
+
+说明：线上 teacher/admin 已有部分旧功能（例如 teacherGiftQuota 字段），不能据此推断新版资料、示例隔离和消课流程已部署。线上源码与分支源码不是同一版本；Active 只代表函数当前可用，不代表接口契约一致。上述核对只读，没有部署或修改生产函数。
+
 ## CI 与测试证据
 
 - 已修正 `.github/workflows/ci-qingban.yml`，使审计分支也能触发工作流；此前工作流仅监听旧整改分支。
-- 在提交 `ab53a09b5340de922ce857f87518d0e6b94551f3` 上，Actions Run `52105131133` 完成，结论 success。
-- 该次运行：119 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
-- 该次构建产物：Artifact `17973769268`（五个云函数包）。
-- 随后增加了 admin/index.js 与分页 helper 的接线测试；最新提交 `f7ea54992bc57de958ddf7987b8eca33779ca465` 的新 CI 运行需单独核实，不能沿用前一次 119/119 的结果。
+- 在提交 `7a5909815ed827efdfa0e22a57a1fb94e9bd7591` 上，Actions Run `52105436403` 完成，结论 success。
+- 最新运行：121 项测试全部通过；JavaScript 语法检查通过；JSON/WXML 结构检查通过；五个 CloudBase 云函数部署 ZIP 构建并上传成功。
+- 构建产物：Artifact `17974158170`（五个云函数包）。
+- 测试包含：云视频临时 URL 与播放器分类、管理员分页 helper 跨页读取、admin/index.js 接线，以及注入隔离数据库实际执行 admin getDashboard handler。
 
 ## 尚未验收
 
