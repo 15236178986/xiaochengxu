@@ -1,5 +1,6 @@
 const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
 const { getDefaultScheduledAt } = require('../../../utils/schedule');
+const { resolvePortfolioVideos } = require('../../../utils/videoPlayback');
 
 function inferPlatformHint(url) {
   const s = String(url || '').toLowerCase();
@@ -37,22 +38,41 @@ Page({
     });
     this.loadDetail();
   },
+  async resolveVideos(videos) {
+    const cloudFileIds = (Array.isArray(videos) ? videos : [])
+      .map(item => String((item && item.url) || ''))
+      .filter(url => url.startsWith('cloud://'));
+    const tempUrlByFileId = {};
+    if (cloudFileIds.length) {
+      try {
+        const result = await wx.cloud.getTempFileURL({ fileList: [...new Set(cloudFileIds)] });
+        (result.fileList || []).forEach(file => {
+          if (file.fileID && file.tempFileURL) tempUrlByFileId[file.fileID] = file.tempFileURL;
+        });
+      } catch (error) {
+        console.warn('[student video] failed to resolve cloud file URLs', error);
+      }
+    }
+    return resolvePortfolioVideos(videos, tempUrlByFileId);
+  },
   async loadDetail() {
     const res = await callCloud('student', { action: 'getTeacherDetail', teacherId: this.data.teacherId });
     if (res.ok && res.teacher) {
+      const portfolioVideos = await this.resolveVideos(res.teacher.portfolioVideos || []);
+      const teacher = { ...res.teacher, portfolioVideos };
       const firstSub = (res.teacher.subjects && res.teacher.subjects[0]) || '数学';
       const firstSlot = (res.teacher.availableSlots && res.teacher.availableSlots[0]) || '';
       const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
       this.setData({
-        teacher: res.teacher,
+        teacher,
         activePackages: res.activePackages || [],
         quota: res.quota || this.data.quota,
         selectedSubject: firstSub,
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
         bookingType: firstPkg ? 'formal' : 'trial',
-        videoPlatformHint: inferPlatformHint((res.teacher.portfolioVideos || [])[0]?.url || res.teacher.videoUrl),
-        selectedVideo: (res.teacher.portfolioVideos || [])[0] || null
+        videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : inferPlatformHint((portfolioVideos[0] && portfolioVideos[0].url) || res.teacher.videoUrl),
+        selectedVideo: portfolioVideos[0] || null
       });
     }
   },
@@ -64,7 +84,7 @@ Page({
     this.setData({
       showVideoModal: true,
       selectedVideo: video,
-      videoPlatformHint: inferPlatformHint(video.url)
+      videoPlatformHint: video.playable ? '小程序内播放' : inferPlatformHint(video.url)
     });
   },
   onCloseVideoModal() {
@@ -74,7 +94,8 @@ Page({
   onCopyVideoLink() {
     const video = this.data.selectedVideo;
     if (!video || !video.url) return;
-    const text = video.code ? `${video.url} 提取码：${video.code}` : video.url;
+    const link = video.playUrl || video.url;
+    const text = video.code ? `${link} 提取码：${video.code}` : link;
     wx.setClipboardData({
       data: text,
       success: () => {
