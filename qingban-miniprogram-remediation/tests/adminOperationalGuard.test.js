@@ -80,3 +80,11 @@ test('explicit real-data markers override stale demo flags in administrator guar
   assert.equal(guard.assertOperationalTeacher(teacher, owner)._id, 'teacher-real');
   assert.equal(guard.assertOperationalPackage(pkg)._id, 'package-real');
 });
+
+test('admin lesson workflow reuses the shared real-data marker precedence', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/lessonFlow.js'), 'utf8');
+  assert.match(source, /const \{ isDemoRecord \} = require\('\.\/operationalGuard'\)/);
+  assert.doesNotMatch(source, /function isDemoRecord\(/);
+});
