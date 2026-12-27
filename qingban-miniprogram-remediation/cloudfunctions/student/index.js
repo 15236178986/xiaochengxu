@@ -206,11 +206,19 @@ exports.main = async (event) => {
           const diff=(new Date(b.scheduledAt).getTime()-now.getTime())/3600000;
           if(b.status==='pending_teacher'||diff>=CANCEL_THRESHOLD_HOURS){
             await tx.collection('packages').doc(b.packageId).update({data:{remainingLessons:Number(p.remainingLessons||0)+1,pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),updatedAt:nowIso}});
-            await br.update({data:{status:'cancelled',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+            await br.update({data:{
+              status:'cancelled',cancelledAt:nowIso,cancelReason:memo,
+              operationHistory:[...(b.operationHistory||[]),{action:'student_cancel',by:student._id,at:nowIso,reason:memo,fromStatus:b.status}],
+              updatedAt:nowIso
+            }});
             return {ok:true,noShow:false,message:'预约已取消，正课课时已退回'};
           }
           await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:Math.max(0,Number(p.pendingLessons||0)-1),noShowLessons:Number(p.noShowLessons||0)+1,updatedAt:nowIso}});
-          await br.update({data:{status:'no_show',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+          await br.update({data:{
+            status:'no_show',cancelledAt:nowIso,cancelReason:memo,
+            operationHistory:[...(b.operationHistory||[]),{action:'student_no_show',by:student._id,at:nowIso,reason:memo,fromStatus:b.status}],
+            updatedAt:nowIso
+          }});
           return {ok:true,noShow:true,message:'按爽约规则扣除正课课时'};
         }
         if(b.type==='trial'||b.type==='comp_trial'||b.type==='management_gift'){
@@ -220,7 +228,11 @@ exports.main = async (event) => {
           if(b.type==='comp_trial') await ur.update({data:{compTrialQuota:Number(u.compTrialQuota||0)+1,updatedAt:nowIso}});
           if(b.type==='management_gift') await ur.update({data:{managementGiftQuota:Number(u.managementGiftQuota||0)+1,updatedAt:nowIso}});
         }
-        await br.update({data:{status:'cancelled',cancelledAt:nowIso,cancelReason:memo,updatedAt:nowIso}});
+        await br.update({data:{
+              status:'cancelled',cancelledAt:nowIso,cancelReason:memo,
+              operationHistory:[...(b.operationHistory||[]),{action:'student_cancel',by:student._id,at:nowIso,reason:memo,fromStatus:b.status}],
+              updatedAt:nowIso
+            }});
         return {ok:true,message:'预约已取消，对应权益已退回'};
       });
       return result;
