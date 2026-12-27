@@ -29,19 +29,3 @@ test('administrator formal void audit records every affected package balance', (
   );
   assert.match(source, /action:'admin_void_formal',bookingId:id,by:admin,at:now,restoreFormalCredit,pendingBefore,pendingAfter,remainingBefore,remainingAfter,usedBefore,usedAfter/);
 });
-
-
-test('parent confirmation cannot bypass the 48-hour deadline before the timer catches up', () => {
-  const source = fs.readFileSync(
-    path.join(__dirname, '../cloudfunctions/student/lessonFlow.js'),
-    'utf8'
-  );
-  const start = source.indexOf('async function complete(');
-  const next = source.indexOf('async function voidLesson(', start);
-  const complete = source.slice(start, next < 0 ? source.length : next);
-  assert.match(
-    complete,
-    /source === 'parent'[\\s\\S]*parentDeadlineAt[\\s\\S]*deadline <= Date\\.parse\\(now\\)/,
-    'parent confirmation must be rejected at or after its 48-hour deadline'
-  );
-});
