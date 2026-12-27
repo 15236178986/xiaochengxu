@@ -49,3 +49,63 @@ test('admin cloud function imports and uses the paginated reader for list and ex
   assert.match(source, /getAllRows\(db, 'lesson_log_versions', \{ bookingId: event\.bookingId \}\)/);
   assert.doesNotMatch(source, /getAllRows\(['"](?:users|teachers|teacher_internal|packages|bookings|invite_codes|lesson_log_versions)['"]/);
 });
+
+test('admin getDashboard executes with an injected database instead of failing on an undefined reader', async () => {
+  const Module = require('node:module');
+  const originalLoad = Module._load;
+  const adminUser = { _id: 'admin-1', _openid: 'admin-openid', role: 'admin', name: '测试管理员', isDemo: false, dataOrigin: 'real' };
+  const collections = { users: [adminUser], teachers: [], teacher_internal: [], packages: [], bookings: [], invite_codes: [] };
+  const db = {
+    command: {},
+    collection(name) {
+      const rows = collections[name] || [];
+      return {
+        where(criteria) {
+          this.criteria = criteria;
+          return this;
+        },
+        skip(offset) {
+          this.offset = offset;
+          return this;
+        },
+        limit(limit) {
+          this.pageSize = limit;
+          return this;
+        },
+        async get() {
+          const filtered = this.criteria
+            ? rows.filter(row => Object.entries(this.criteria).every(([key, value]) => row[key] === value))
+            : rows;
+          return { data: filtered.slice(this.offset || 0, (this.offset || 0) + (this.pageSize || 100)) };
+        },
+        doc() {
+          return { async get() { return { data: {} }; } };
+        }
+      };
+    }
+  };
+  const cloud = {
+    DYNAMIC_CURRENT_ENV: 'test-env',
+    init() {},
+    database() { return db; },
+    getWXContext() { return { OPENID: 'admin-openid' }; }
+  };
+
+  Module._load = function(request, parent, isMain) {
+    if (request === 'wx-server-sdk') return cloud;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  let result;
+  try {
+    const modulePath = require.resolve('../cloudfunctions/admin/index');
+    delete require.cache[modulePath];
+    const admin = require(modulePath);
+    result = await admin.main({ action: 'getDashboard' });
+  } finally {
+    Module._load = originalLoad;
+  }
+
+  assert.equal(result.ok, true, result.message || 'admin getDashboard should complete');
+  assert.equal(result.adminInfo.name, '测试管理员');
+  assert.equal(result.metrics.totalBookings, 0);
+});
