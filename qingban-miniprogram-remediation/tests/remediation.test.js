@@ -14,7 +14,7 @@ test('every JavaScript source and patch script parses', () => {
   const { spawnSync } = require('node:child_process');
   const walk = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
     const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) return walk(rel);
+    if (entry.isDirectory()) return ['node_modules', '.git'].includes(entry.name) ? [] : walk(rel);
     return entry.isFile() && entry.name.endsWith('.js') ? [rel] : [];
   });
   const files = walk('.');
