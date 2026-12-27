@@ -2,7 +2,7 @@ const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
+const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
 
 function cleanStr(val, maxLen = 300) {
