@@ -186,3 +186,18 @@ test('known demo tagging reports missing seed IDs instead of silently skipping t
   assert.ok(result.errors.some(x => x.includes('users/user_student_001') && x.includes('不存在')));
   assert.deepEqual(db.updated, []);
 });
+
+
+test('demo cleanup blocks unmarked lesson-log versions linked to demo bookings', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'demo-user', _openid: 'demo-openid', isDemo: true }],
+      bookings: [{ _id: 'demo-booking', studentId: 'demo-user', isDemo: true }],
+      lesson_log_versions: [{ _id: 'unmarked-version', bookingId: 'demo-booking' }]
+    }
+  });
+  const result = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(result.blocked, true);
+  assert.ok(result.blockers.some(x => x.includes('未明确标记为示例')));
+  assert.deepEqual(db.removed, []);
+});
