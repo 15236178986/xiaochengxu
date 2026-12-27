@@ -161,3 +161,28 @@ test('teacher profile no longer exposes video-file upload controls', () => {
   assert.doesNotMatch(js, /onChoosePortfolioVideo|teacher-portfolio-videos/);
   assert.match(wxml, /外部分享链接/);
 });
+
+
+test('cloud media helper resolves uploaded image and cover file IDs for rendering without replacing stored IDs', async () => {
+  const { resolveCloudMedia } = require('../miniprogram/utils/cloudMedia');
+  const originalWx = global.wx;
+  global.wx = { cloud: { async getTempFileURL({ fileList }) {
+    assert.deepStrictEqual(fileList.sort(), ['cloud://env.bucket/cover.jpg', 'cloud://env.bucket/photo.jpg']);
+    return { fileList: [
+      { fileID: 'cloud://env.bucket/photo.jpg', tempFileURL: 'https://temp.example/photo.jpg' },
+      { fileID: 'cloud://env.bucket/cover.jpg', tempFileURL: 'https://temp.example/cover.jpg' }
+    ] };
+  } } };
+  try {
+    const result = await resolveCloudMedia([
+      { id: 'image-1', url: 'cloud://env.bucket/photo.jpg' },
+      { id: 'video-1', coverUrl: 'cloud://env.bucket/cover.jpg' }
+    ], ['url', 'coverUrl']);
+    assert.strictEqual(result[0].url, 'cloud://env.bucket/photo.jpg');
+    assert.strictEqual(result[0].displayUrl, 'https://temp.example/photo.jpg');
+    assert.strictEqual(result[1].coverUrl, 'cloud://env.bucket/cover.jpg');
+    assert.strictEqual(result[1].displayCoverUrl, 'https://temp.example/cover.jpg');
+  } finally {
+    global.wx = originalWx;
+  }
+});

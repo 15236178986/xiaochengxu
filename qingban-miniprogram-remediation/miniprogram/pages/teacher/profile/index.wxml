@@ -20,7 +20,7 @@
     <view class="section-sub">课堂特点：{{highlightsText || '未填写'}}</view>
     <view class="section-sub">形象图片：{{portfolioImages.length}} 张</view>
     <view class="portfolio-readonly-media" wx:if="{{portfolioImages.length}}">
-      <image wx:for="{{portfolioImages}}" wx:key="id" src="{{item.url}}" mode="aspectFill" />
+      <image wx:for="{{portfolioImages}}" wx:key="id" src="{{item.displayUrl || item.url}}" mode="aspectFill" />
     </view>
     <view class="section-sub">授课视频：{{portfolioVideos.length}} 条</view>
     <view class="section-sub" wx:for="{{portfolioVideos}}" wx:key="id">{{item.title}} · {{item.duration || '未填写时长'}}</view>
@@ -38,7 +38,7 @@
     <view class="section-sub">最多12张，可修改标题、设定主图和删除；保存后同步展示给学员。</view>
     <view class="portfolio-image-grid" wx:if="{{portfolioImages.length}}">
       <view class="portfolio-image-item" wx:for="{{portfolioImages}}" wx:key="id">
-        <image class="portfolio-image-preview" src="{{item.url}}" mode="aspectFill" />
+        <image class="portfolio-image-preview" src="{{item.displayUrl || item.url}}" mode="aspectFill" />
         <input class="input portfolio-title-input" data-id="{{item.id}}" data-field="title" value="{{item.title}}" bindinput="onImageFieldInput" placeholder="图片说明" />
         <view class="portfolio-actions">
           <button class="btn btn-outline btn-xs" data-id="{{item.id}}" bindtap="onSetPrimaryImage">设为主图</button>

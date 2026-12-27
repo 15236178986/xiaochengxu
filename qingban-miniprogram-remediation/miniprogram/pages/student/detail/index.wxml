@@ -43,11 +43,11 @@
   <view class="card">
     <view class="section-title" style="margin-bottom: 14rpx;">教学形象与授课视频</view>
     <view class="portfolio-photo-grid" wx:if="{{teacher.portfolioImages && teacher.portfolioImages.length}}">
-      <image wx:for="{{teacher.portfolioImages}}" wx:key="id" class="portfolio-photo" src="{{item.url}}" mode="aspectFill" />
+      <image wx:for="{{teacher.portfolioImages}}" wx:key="id" class="portfolio-photo" src="{{item.displayUrl || item.url}}" mode="aspectFill" />
     </view>
     <view class="video-portfolio-list" wx:if="{{teacher.portfolioVideos && teacher.portfolioVideos.length}}">
       <view class="video-portfolio-item" wx:for="{{teacher.portfolioVideos}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenVideoModal">
-        <image wx:if="{{item.coverUrl}}" class="video-portfolio-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+        <image wx:if="{{item.coverUrl}}" class="video-portfolio-cover" src="{{item.displayCoverUrl || item.coverUrl}}" mode="aspectFill" />
         <view wx:else class="video-portfolio-cover video-portfolio-cover-empty"><text>▶</text></view>
         <view class="video-portfolio-meta">
           <view class="video-portfolio-title">{{item.title || '授课视频'}}</view>
