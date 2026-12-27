@@ -55,13 +55,15 @@ test('teacher mutations reject demo-linked booking and package records', () => {
 });
 
 test('admin and automatic lesson transitions validate operational ownership', () => {
-  const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
-  assert.match(lessonFlow, /async function assertOperationalBooking/);
-  for (const method of ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall']) {
-    const start = lessonFlow.indexOf('async function ' + method + '(');
-    assert.ok(start >= 0, method + ' method missing');
-    const next = lessonFlow.indexOf('\nasync function ', start + 1);
-    const body = lessonFlow.slice(start, next < 0 ? lessonFlow.length : next);
-    assert.match(body, /assertOperationalBooking\(tx,b\)/, method + ' must validate related records');
+  for (const folder of ['teacher', 'admin', 'autoConfirm']) {
+    const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions', folder, 'lessonFlow.js'), 'utf8');
+    assert.match(lessonFlow, /async function assertOperationalBooking/);
+    for (const method of ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall']) {
+      const start = lessonFlow.indexOf('async function ' + method + '(');
+      assert.ok(start >= 0, folder + '/' + method + ' method missing');
+      const next = lessonFlow.indexOf('\nasync function ', start + 1);
+      const body = lessonFlow.slice(start, next < 0 ? lessonFlow.length : next);
+      assert.match(body, /assertOperationalBooking\(tx,b\)/, folder + '/' + method + ' must validate related records');
+    }
   }
 });
