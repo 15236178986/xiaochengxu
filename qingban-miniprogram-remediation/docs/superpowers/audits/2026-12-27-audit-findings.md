@@ -84,3 +84,40 @@
 ## 交付边界
 
 当前分支仅用于审计和修复。CI 构建的 ZIP 是候选部署包，不代表已部署。不得合并 PR、部署云函数或发布小程序，直至隔离环境和端到端验收完成。
+
+## 第二轮业务状态机审计与修复（CI Run 294）
+
+在补充状态机回归测试后，又定位并修复以下问题：
+
+### 1. 教师重复提交会重置审核时限
+
+**复现：** admin、teacher、student 三套 lessonFlow.submit() 均曾允许在 pending_review、pending_parent_confirm、pending_confirm 状态再次提交。这样会覆盖当前回执、增加版本并重启24小时审核时钟，已放行的家长确认也可能被重新打回审核。
+
+**修复：** 四份 lessonFlow（admin、teacher、student、autoConfirm）统一只允许 confirmed 首次提交或 revision_required 驳回后修改重提。新增三种阻断状态在三套业务入口中的回归用例；CI 曾先得到9项预期失败（RED），修复后通过。
+
+### 2. 旧记录的48小时家长确认期限起算点错误
+
+**复现：** 对没有显式 parentDeadlineAt 的旧记录，后端原先按 submittedAt + 48h 计算。若管理员在提交后较晚才放行，系统可能早于放行后48小时自动消课。前端管理员和学员倒计时也使用同一错误基准。
+
+**修复：**
+- 缺少显式 parentDeadlineAt 时，优先按 releasedAt + 48h 计算；只有旧版记录没有 releasedAt 时才回退到 submittedAt + 48h。
+- 修复 admin、teacher、student、autoConfirm 四套 lessonFlow 的手动确认/自动确认二次校验。
+- 修复 autoConfirm 候选筛选器及管理员、学员端倒计时。
+- 新增精确到48小时边界的回归测试，覆盖四套 lessonFlow、自动消课和页面倒计时。
+
+### 3. 管理员关联教师档案混入普通教师运营统计
+
+**复现：** 真实管理员账号关联了教师档案时，旧的运营过滤器只排除示例教师，没有排除 users.role === 'admin' 对应的 teacherId。该档案及其关联课时包、课程、内部档案可能混入普通教师列表和业务统计。
+
+**修复：** 运营视图从管理员账号的 teacherId 建立排除集合，并同步过滤其关联课时包、课程和内部档案。此操作仅影响运营查询结果，不修改、不删除管理员账号或其教师关联档案。新增关联隔离测试。
+
+## 最新 CI 证据
+
+- 分支提交：f5b13d1b73380f6f77b45c2077fc19b3f05761de
+- GitHub Actions Run：52107010722，结论 success。
+- Node 测试：145 项通过，0 失败，0 跳过。
+- JavaScript 语法检查通过；37 份 JSON 解析通过；16 份 WXML 结构检查通过。
+- 五个自包含 CloudBase 云函数 ZIP 构建及上传通过。
+- Artifact：17974673011；SHA256：b0d09454fe8e93361d95849792a45397fb4a7ba78258c53b766bc73ecd356258；有效期至 2027-01-10。
+
+**重要边界：** 这些是 GitHub 云端自动化测试与构建证据，不是微信开发者工具编译、真实微信身份联调或真机验收。当前仍无已确认的独立 staging 环境；没有部署生产云函数、修改生产数据库或发布小程序。
