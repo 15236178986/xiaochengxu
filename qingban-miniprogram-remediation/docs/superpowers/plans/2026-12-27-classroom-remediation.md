@@ -91,3 +91,16 @@
 - [ ] 最终微信项目完整归档及 SHA256 清单。
 
 最新云端 CI（提交 f5b13d1b73380f6f77b45c2077fc19b3f05761de）：145/145 Node 测试通过，0失败、0跳过；JS语法、37 JSON、16 WXML检查通过；五个自包含云函数部署包构建成功。此证据不等于产品上线验收。
+
+### Task 12：教师回执编辑入口状态保护
+- [x] 仅 confirmed、revision_required 状态显示教师回执编辑入口。
+- [x] onOpenLog 和 onSubmitLog 双重校验状态，拒绝过期或不允许的编辑请求。
+- [x] teacherReceiptUI.test.js 覆盖按钮、打开编辑器和提交处理器。
+
+### Task 13：完整项目交付归档
+- [x] CI 打包完整微信项目源码 ZIP，检查包含 project.config.json，排除安装后的 node_modules。
+- [x] 与五个自包含 CloudBase 云函数 ZIP 一起上传交付 Artifact。
+- [x] 最新 Run 52107456783：147/147 Node 测试通过；JS语法、37 JSON、16 WXML检查通过；源码和五个云函数包均打包成功。
+- [ ] 微信开发者工具编译、隔离环境联调、三角色真机验收仍未完成；不得部署生产。
+
+最新交付候选 Artifact：17975372974，SHA256 b6a65ea299c126d81999e8eb19bbb250121d9e26580e0dceebd93f03bb25a55a，有效期至2027-01-10。
