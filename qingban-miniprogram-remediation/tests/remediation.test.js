@@ -55,3 +55,17 @@ test('auto-confirm skips demo and demo-linked bookings before status transitions
   has(a, /pkg\.studentId !== booking\.studentId/, 'package ownership must match booking student');
   has(a, /!booking\.studentId \|\| !booking\.teacherId/, 'auto-confirm must require student and teacher references');
 });
+
+
+test('admin quota and package mutations are guarded against demo-linked records', () => {
+  const admin = read('cloudfunctions/admin/index.js');
+  const guard = read('cloudfunctions/admin/operationalGuard.js');
+  has(admin, /assertOperationalStudent\(s\)/, 'trial quota adjustment must reject demo students');
+  has(admin, /assertOperationalTeacher\(u, ownerRes\.data\)/, 'teacher gift grants must validate the real teacher account');
+  has(admin, /assertOperationalPackage\(pkg\)/, 'package renewal must reject demo packages');
+  has(admin, /assertOperationalStudent\(studentRes\.data\)/, 'package renewal must validate the real student');
+  has(admin, /assertOperationalTeacher\(teacher, ownerRes\.data\)/, 'package renewal must validate the real teacher account');
+  has(admin, /assertOperationalStudent\(sRes\.data\)/, 'new package assignment must validate the real student');
+  has(admin, /assertOperationalTeacher\(tRes\.data, ownerRes\.data\)/, 'new package assignment must validate the real teacher account');
+  has(guard, /dataOrigin === 'demo'/, 'admin guard must recognize demo-origin records');
+});
