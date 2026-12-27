@@ -29,7 +29,7 @@ test('admin teacher changes and package closure append operation history', () =>
   const close = block(admin, "if (action === 'confirmClosePackage')", "if (action === 'listLessonBookings')");
   assert.match(audit, /operationHistory/, 'teacher audit changes need an audit trail');
   assert.match(violation, /operationHistory/, 'teacher violation changes need an audit trail');
-  assert.match(close, /assertOperationalPackage\(pkg\)/, 'package closure must reject demo packages');
+  assert.match(close, /assertOperationalPackageOwnership\(pkg, studentRes\.data, teacher, ownerRes\.data\)/, 'package closure must validate real linked student and teacher ownership');
   assert.match(close, /operationHistory/, 'package closure needs an audit trail');
 });
 
