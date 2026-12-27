@@ -58,6 +58,10 @@ test('admin and automatic lesson transitions validate operational ownership', ()
   for (const folder of ['teacher', 'admin', 'autoConfirm']) {
     const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions', folder, 'lessonFlow.js'), 'utf8');
     assert.match(lessonFlow, /async function assertOperationalBooking/);
+    if (folder !== 'teacher') {
+      assert.match(lessonFlow, /function isDemoRecord/);
+      assert.doesNotMatch(lessonFlow, /require\(['"]\.\.\/teacher\//, folder + ' must not depend on sibling cloud function files');
+    }
     for (const method of ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall']) {
       const start = lessonFlow.indexOf('async function ' + method + '(');
       assert.ok(start >= 0, folder + '/' + method + ' method missing');
