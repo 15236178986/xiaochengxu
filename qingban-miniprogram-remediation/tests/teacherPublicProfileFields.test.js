@@ -32,8 +32,8 @@ test('public teacher profile keeps education, degree, experience and specialties
 });
 
 test('teacher profile editor loads, edits and saves the public education and experience fields', () => {
-  const js = read('miniprogram/pages/teacher/profile/index.js');
-  const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
+  const js = read('miniprogram/pages/teacher/profile-edit/index.js');
+  const wxml = read('miniprogram/pages/teacher/profile-edit/index.wxml');
   const backend = read('cloudfunctions/teacher/index.js');
   const adminDetails = read('miniprogram/pages/admin/teachers/index.wxml');
 

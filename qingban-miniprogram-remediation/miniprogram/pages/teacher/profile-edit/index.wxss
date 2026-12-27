@@ -1,0 +1,126 @@
+.color-dot {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  border: 4rpx solid transparent;
+}
+.color-dot.selected {
+  border-color: #0F172A;
+}
+.media-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 20rpx;
+}
+.photo-preview {
+  width: 144rpx;
+  height: 180rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  background: #F4F7F6;
+  border: 1rpx dashed rgba(15, 118, 110, 0.28);
+  flex-shrink: 0;
+}
+.preview-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.preview-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  color: #94A3B8;
+  text-align: center;
+  padding: 12rpx;
+}
+.media-actions {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+.media-actions .btn {
+  width: 100%;
+}
+.cover-preview {
+  width: 100%;
+  height: 220rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-bottom: 12rpx;
+  background: #F4F7F6;
+}
+.cover-preview-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.portfolio-image-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+  margin: 18rpx 0;
+}
+.portfolio-image-item,
+.portfolio-video-item {
+  min-width: 0;
+  padding: 18rpx;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 18rpx;
+  background: #FFFFFF;
+  margin-bottom: 16rpx;
+}
+.portfolio-image-preview {
+  width: 100%;
+  height: 190rpx;
+  border-radius: 12rpx;
+  background: #F1F5F9;
+}
+.portfolio-title-input { margin-top: 10rpx; }
+.portfolio-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 12rpx;
+}
+.portfolio-actions .btn { margin: 0; }
+.portfolio-actions .btn-xs {
+  min-width: 0;
+  padding: 8rpx 14rpx;
+  font-size: 21rpx;
+  line-height: 1.4;
+}
+.portfolio-video-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-bottom: 12rpx;
+}
+.portfolio-video-name { font-size: 27rpx; font-weight: 700; color: #0F172A; }
+.portfolio-empty {
+  padding: 24rpx;
+  margin: 14rpx 0;
+  border: 1rpx dashed #CBD5E1;
+  border-radius: 14rpx;
+  color: #64748B;
+  text-align: center;
+  font-size: 23rpx;
+}
+.portfolio-add-actions .btn { flex: 1; min-width: 0; }
+.portfolio-readonly-media {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.portfolio-readonly-media image {
+  width: 150rpx;
+  height: 120rpx;
+  border-radius: 12rpx;
+}
