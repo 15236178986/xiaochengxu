@@ -65,3 +65,14 @@ test('student cancellation records the reason and prior status for every cancell
   assert.match(cancel, /action:\s*'student_no_show'/, 'late formal cancellation must be identified as no-show');
   assert.match(cancel, /fromStatus:\s*b\.status/, 'history must preserve the prior booking status');
 });
+
+test('student teacher discovery and detail exclude demo or mismatched teacher ownership', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const list = block(source, "if (action === 'listTeachers')", "if (action === 'getTeacherDetail')");
+  const detail = block(source, "if (action === 'getTeacherDetail')", "if (action === 'listMyPackages')");
+  assert.match(list, /usersById/, 'teacher discovery must resolve each teacher owner');
+  assert.match(list, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
+  assert.match(list, /owner\.teacherId === t\._id/, 'teacher profile must match its owner account');
+  assert.match(detail, /activePackages\.filter\(pkg => !isDemoRecord\(pkg\)\)/,
+    'teacher detail must not expose directly marked demo packages');
+});
