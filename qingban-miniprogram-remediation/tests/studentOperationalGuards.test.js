@@ -52,8 +52,8 @@ test('student package and booking lists do not expose directly marked demo recor
   const source = read('cloudfunctions/student/index.js');
   const packages = block(source, "if (action === 'listMyPackages')", "if (action === 'listMyBookings')");
   const bookings = block(source, "if (action === 'listMyBookings')", "if (action === 'createBooking')");
-  assert.match(packages, /filter\([^)]*isDemoRecord/, 'student package list must filter demo packages');
-  assert.match(bookings, /filter\([^)]*isDemoRecord/, 'student booking list must filter demo bookings');
+  assert.match(packages, /filterStudentOperationalPackages/, 'student package list must filter demo and linked records');
+  assert.match(bookings, /filterStudentOperationalBookings/, 'student booking list must filter demo and linked records');
 });
 
 test('student cancellation records the reason and prior status for every cancellation path', () => {
