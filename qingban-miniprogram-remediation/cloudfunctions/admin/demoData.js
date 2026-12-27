@@ -4,6 +4,35 @@ function isDemo(row) {
   return Boolean(row && (row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo'));
 }
 
+function filterOperationalData({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}) {
+  const demoUsers = users.filter(isDemo);
+  const demoUserIds = new Set(demoUsers.map(row => row._id));
+  const demoOpenids = new Set(demoUsers.map(row => row._openid).filter(Boolean));
+
+  const demoTeachers = teachers.filter(row => isDemo(row) || demoUserIds.has(row.userId));
+  const demoTeacherIds = new Set(demoTeachers.map(row => row._id));
+
+  const demoPackages = packages.filter(row =>
+    isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId)
+  );
+  const demoPackageIds = new Set(demoPackages.map(row => row._id));
+
+  const demoBookings = bookings.filter(row =>
+    isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId) || demoPackageIds.has(row.packageId)
+  );
+  const demoCodes = codes.filter(row => isDemo(row) || demoOpenids.has(row.usedByOpenid));
+  const demoInternals = internals.filter(row => isDemo(row) || demoTeacherIds.has(row.teacherId));
+
+  return {
+    users: users.filter(row => !isDemo(row)),
+    teachers: teachers.filter(row => !demoTeacherIds.has(row._id)),
+    packages: packages.filter(row => !demoPackages.includes(row)),
+    bookings: bookings.filter(row => !demoBookings.includes(row)),
+    codes: codes.filter(row => !demoCodes.includes(row)),
+    internals: internals.filter(row => !demoInternals.includes(row))
+  };
+}
+
 async function all(db, name) {
   const rows = [];
   let offset = 0;
@@ -162,4 +191,4 @@ async function tagKnownDemoRecords(db, openid) {
   return { ok: true, tagged: counts, message: '已标记已知示例记录；当前管理员账号已跳过' };
 }
 
-module.exports = { isDemo, list, previewDelete, deleteAll, tagKnownDemoRecords };
+module.exports = { isDemo, filterOperationalData, list, previewDelete, deleteAll, tagKnownDemoRecords };
