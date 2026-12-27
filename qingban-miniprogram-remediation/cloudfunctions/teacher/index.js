@@ -214,7 +214,7 @@ exports.main = async (event) => {
       if (videoCoverUrl !== undefined && !rawVideos) updateData.videoCoverUrl = cleanUrl(videoCoverUrl);
 
       if (isPreviewAdmin) {
-        const changedFields = Object.keys(updateData).filter(key => key !== 'updatedAt');
+        const changedFields = Object.keys(event).filter(key => ['schoolTag','gradeYear','education','degree','teachingExperience','specialties','subjects','grades','mode','tagline','bio','availableSlots','highlights','themeColor','photoUrl','videoTitle','videoUrl','videoCode','videoDuration','videoCoverUrl','portfolioImages','portfolioVideos'].includes(key));
         updateData.profileEditHistory = [
           ...(Array.isArray(teacher.profileEditHistory) ? teacher.profileEditHistory : []).slice(-49),
           { action: 'admin_preview_update_public_profile', by: user._id, role: 'admin', at: nowIso, fields: changedFields }
