@@ -32,3 +32,15 @@ test('teacher detail modal has bounded scrolling layout and unique handlers', ()
   assert.equal((j.match(/^\s*detailModalVisible:\s*false,/gm) || []).length, 1, 'duplicate detailModalVisible state');
   assert.equal((j.match(/onCloseDetails\s*\(/g) || []).length, 1, 'duplicate onCloseDetails handler');
 });
+
+test('admin lesson booking list filters records linked to demo identities', () => {
+  const a = read('cloudfunctions/admin/index.js');
+  has(a, /if \(action === 'listLessonBookings'\)[\s\S]*filterOperationalData/, 'admin lesson list must use shared linked-demo filtering');
+});
+
+test('student public teacher lookup excludes demo-origin profiles and demo-linked owners', () => {
+  const a = read('cloudfunctions/student/index.js');
+  has(a, /function isDemoRecord/, 'student API needs a shared demo marker check');
+  has(a, /dataOrigin === 'demo'/, 'student API must recognize dataOrigin demo');
+  has(a, /demoUserIds/, 'public teacher list must exclude profiles linked to demo users');
+});
