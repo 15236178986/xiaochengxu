@@ -71,7 +71,7 @@ test('demo cleanup preview reports planned deletions without mutating data', asy
       bookings: [{ _id: 'demo-booking', studentId: 'demo-user', teacherId: 'demo-teacher', packageId: 'demo-package', isDemo: true }],
       invite_codes: [{ _id: 'demo-code', isDemo: true }],
       teacher_internal: [{ _id: 'demo-internal', teacherId: 'demo-teacher', isDemo: true }],
-      lesson_log_versions: [{ _id: 'demo-version', bookingId: 'demo-booking' }]
+      lesson_log_versions: [{ _id: 'demo-version', bookingId: 'demo-booking', isDemo: true, dataOrigin: 'demo' }]
     }
   });
   const result = await demoData.previewDelete(db, 'admin-openid');
