@@ -385,3 +385,33 @@ test('admin-linked teacher profiles are excluded from operational teacher and co
   assert.deepEqual(result.internals.map(row => row._id), ['real-internal']);
   assert.equal(result.users.some(row => row._id === 'admin-user'), true, 'admin account remains intact');
 });
+
+
+test('demo cleanup never deletes administrator accounts or their linked teacher profiles', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [
+        { _id: 'admin-user', _openid: 'admin-openid', role: 'admin', teacherId: 'admin-teacher', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'demo-student', _openid: 'demo-student-openid', role: 'student', isDemo: true, dataOrigin: 'demo' }
+      ],
+      teachers: [
+        { _id: 'admin-teacher', userId: 'admin-user', isDemo: true, dataOrigin: 'demo' },
+        { _id: 'demo-teacher', userId: 'demo-student', isDemo: true, dataOrigin: 'demo' }
+      ],
+      packages: [{ _id: 'admin-package', studentId: 'demo-student', teacherId: 'admin-teacher', isDemo: true, dataOrigin: 'demo' }],
+      bookings: [{ _id: 'admin-booking', studentId: 'demo-student', teacherId: 'admin-teacher', packageId: 'admin-package', isDemo: true, dataOrigin: 'demo' }],
+      teacher_internal: [{ _id: 'admin-internal', teacherId: 'admin-teacher', isDemo: true, dataOrigin: 'demo' }]
+    }
+  });
+
+  const preview = await demoData.previewDelete(db, 'admin-openid');
+  assert.equal(preview.blocked, true);
+  assert.ok(preview.blockers.some(item => item.includes('管理员账号')));
+  assert.ok(preview.blockers.some(item => item.includes('管理员关联教师档案')));
+  assert.deepEqual(db.removed, []);
+
+  const result = await demoData.deleteAll(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.equal(result.blocked, true);
+  assert.deepEqual(db.removed, []);
+});
