@@ -117,3 +117,67 @@ for (const flowPath of flows) {
   }
 
 }
+
+for (const flowPath of flows) {
+  test(`${flowPath} allows parent confirmation until 48 hours after release when explicit deadline is missing`, async () => {
+    const data = fixture({
+      booking: {
+        type: 'trial',
+        packageId: '',
+        status: 'pending_parent_confirm',
+        submittedAt: '2026-12-25T00:00:00.000Z',
+        releasedAt: '2026-12-26T12:00:00.000Z',
+        parentDeadlineAt: ''
+      }
+    });
+    const writes = [];
+    const flow = loadFlow(flowPath, data.records, writes);
+    const completed = await flow.complete(
+      'booking-1',
+      'parent',
+      '2026-12-27T00:00:00.000Z',
+      'student-1'
+    );
+
+    assert.equal(completed, true);
+    assert.ok(writes.some(write => write.collection === 'bookings' && write.data.status === 'completed'));
+  });
+}
+
+test('autoConfirm lesson flow does not auto-complete before 48 hours after release', async () => {
+  const data = fixture({
+    booking: {
+      type: 'trial',
+      packageId: '',
+      status: 'pending_parent_confirm',
+      submittedAt: '2026-12-25T00:00:00.000Z',
+      releasedAt: '2026-12-26T12:00:00.000Z',
+      parentDeadlineAt: ''
+    }
+  });
+  const writes = [];
+  const flow = loadFlow('cloudfunctions/autoConfirm/lessonFlow.js', data.records, writes);
+  const completed = await flow.complete('booking-1', 'auto', '2026-12-27T00:00:00.000Z');
+
+  assert.equal(completed, false);
+  assert.deepEqual(writes, []);
+});
+
+test('autoConfirm lesson flow completes at the exact 48-hour deadline after release', async () => {
+  const data = fixture({
+    booking: {
+      type: 'trial',
+      packageId: '',
+      status: 'pending_parent_confirm',
+      submittedAt: '2026-12-25T00:00:00.000Z',
+      releasedAt: '2026-12-26T12:00:00.000Z',
+      parentDeadlineAt: ''
+    }
+  });
+  const writes = [];
+  const flow = loadFlow('cloudfunctions/autoConfirm/lessonFlow.js', data.records, writes);
+  const completed = await flow.complete('booking-1', 'auto', '2026-12-28T12:00:00.000Z');
+
+  assert.equal(completed, true);
+  assert.ok(writes.some(write => write.collection === 'bookings' && write.data.status === 'completed'));
+});
