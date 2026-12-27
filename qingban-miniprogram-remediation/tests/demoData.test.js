@@ -205,6 +205,11 @@ test('demo cleanup blocks unmarked lesson-log versions linked to demo bookings',
 test('verified package linked to known demo student and teacher is included in exact seed tagging', async () => {
   const db = fakeDb({
     rows: {
+      users: [
+        { _id: 'user_student_001', role: 'student' },
+        { _id: 'user_teacher_001', role: 'teacher', teacherId: 'teacher_001' }
+      ],
+      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
       packages: [{
         _id: '7a5dc1ed6b2f84300097796a3bfa1e8c',
         studentId: 'user_student_001',
@@ -220,4 +225,32 @@ test('verified package linked to known demo student and teacher is included in e
     item.payload.data.isDemo === true &&
     item.payload.data.dataOrigin === 'demo'
   ));
+});
+
+test('known demo tagging refuses to mark a package linked to an explicitly real student', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [
+        { _id: 'user_student_001', _openid: 'real-openid', role: 'student', isDemo: false, dataOrigin: 'real' },
+        { _id: 'user_teacher_001', _openid: 'demo-teacher-openid', role: 'teacher' }
+      ],
+      teachers: [{ _id: 'teacher_001', userId: 'user_teacher_001' }],
+      packages: [{ _id: '7a5dc1ed6b2f84300097796a3bfa1e8c', studentId: 'user_student_001', teacherId: 'teacher_001' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.equal(db.updated.some(item => item.name === 'packages' && item.id === '7a5dc1ed6b2f84300097796a3bfa1e8c'), false);
+});
+
+test('known demo tagging refuses to mark an invite code used by a real account', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'real-user', _openid: 'real-openid', role: 'teacher', isDemo: false, dataOrigin: 'real' }],
+      invite_codes: [{ _id: 'code_demo_002', usedByOpenid: 'real-openid', status: 'used' }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.equal(db.updated.some(item => item.name === 'invite_codes' && item.id === 'code_demo_002'), false);
 });
