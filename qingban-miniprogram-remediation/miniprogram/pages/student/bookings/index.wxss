@@ -1,1 +1,9 @@
-/* 复用全局样式 */
+.tag-strong{background:#0F766E;color:#FFFFFF;border-color:#0F766E;}
+.tag-warn{background:#FFF7ED;color:#C2410C;border-color:#FDBA74;}
+.tag-danger{background:#FEF2F2;color:#B91C1C;border-color:#FECACA;}
+.tag-success{background:#ECFDF5;color:#047857;border-color:#A7F3D0;}
+.timeline{margin-top:14rpx;padding:14rpx 18rpx;background:#F8FAFC;border-radius:14rpx;}
+.timeline-row{display:flex;flex-direction:row;justify-content:space-between;gap:16rpx;padding:6rpx 0;border-bottom:1rpx solid #E2E8F0;}
+.timeline-row:last-child{border-bottom:0;}
+.timeline-label{font-size:22rpx;color:#64748B;flex-shrink:0;}
+.timeline-value{font-size:22rpx;color:#334155;text-align:right;font-variant-numeric:tabular-nums;}

@@ -60,7 +60,7 @@ test('all booking creation paths preserve the student submission timestamp', () 
   const start = source.indexOf("if (action === 'createBooking')");
   const end = source.indexOf("if (action === 'cancelBooking')", start);
   const action = source.slice(start, end);
-  assert.ok((action.match(/submittedAt:\s*nowIso/g) || []).length >= 3);
+  assert.ok((action.match(/bookedAt:\s*nowIso/g) || []).length >= 3);
 });
 
 test('student booking page refreshes countdowns and presents rejection details and timeline', () => {

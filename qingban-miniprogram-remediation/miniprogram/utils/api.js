@@ -18,7 +18,7 @@ function callCloud(name, data) {
 function isRealAdmin() { const app = getApp(); return Boolean(app.globalData.user && app.globalData.user.role === 'admin' && app.globalData.isRealAdmin === true); }
 function ensureRole(expectedRole) { const app = getApp(), user = app.globalData.user; if (!user) { wx.reLaunch({ url: '/pages/login/index' }); return false; } if (isRealAdmin()) { app.globalData.previewRole = expectedRole; return true; } if (user.role !== expectedRole) { wx.reLaunch({ url: app.getHomeByRole(user.role) }); return false; } return true; }
 function formatDateTime(iso) { if (!iso) return '未设置'; const d = new Date(iso); if (Number.isNaN(d.getTime())) return String(iso); const p = n => n < 10 ? `0${n}` : `${n}`; return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
-const STATUS_MAP = { pending_teacher:'待老师接课', confirmed:'已确认待上课', pending_review:'待管理员审核', revision_required:'待教师修改', pending_parent_confirm:'待家长确认', pending_confirm:'旧版待确认', completed:'已完成', reversed:'已冲正', recalled:'已追回', voided:'已作废', cancelled:'已取消', no_show:'爽约扣课时' };
+const STATUS_MAP = { pending_teacher:'待老师接受', confirmed:'待上课', teacher_rejected:'老师已拒绝', pending_review:'待管理员审核', revision_required:'待教师修改', pending_parent_confirm:'待家长确认', pending_confirm:'旧版待确认', completed:'已完成', reversed:'已冲正', recalled:'已追回', voided:'已作废', cancelled:'已取消', no_show:'爽约扣课时' };
 const TYPE_MAP = { trial:'试课', comp_trial:'补偿试课', formal:'正课', courtesy:'客情补偿', gift:'旧版赠课', teacher_gift:'老师赠课', management_gift:'管理赠课', other_nonformal:'其他非正课' };
 const PKG_STATUS_MAP = { active:'进行中', pending_close:'待确认结单', closed:'已结单' };
 module.exports = { callCloud, ensureRole, isRealAdmin, formatDateTime, STATUS_MAP, TYPE_MAP, PKG_STATUS_MAP };

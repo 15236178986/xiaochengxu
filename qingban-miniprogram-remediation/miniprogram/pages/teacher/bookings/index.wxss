@@ -3,3 +3,5 @@
   color: #FFFFFF;
   border-color: #0F766E;
 }
+
+.tag-danger{background:#FEF2F2;color:#B91C1C;border-color:#FECACA;}
