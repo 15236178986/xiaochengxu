@@ -36,11 +36,14 @@ test('teacher profile editor loads, edits and saves the public education and exp
   const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
   const backend = read('cloudfunctions/teacher/index.js');
 
-  for (const field of ['education', 'degree', 'teachingExperience', 'specialties']) {
+  for (const field of ['education', 'degree', 'teachingExperience']) {
     assert.match(js, new RegExp(field));
     assert.match(wxml, new RegExp('data-field="' + field + '"'));
     assert.match(backend, new RegExp(field));
   }
+  assert.match(wxml, /data-field="specialtiesText"/);
+  assert.match(js, /specialties:this\.splitTags\(this\.data\.specialtiesText\)/);
+  assert.match(backend, /specialties/);
 });
 
 test('student teacher detail renders the public education, degree, experience and specialties', () => {
