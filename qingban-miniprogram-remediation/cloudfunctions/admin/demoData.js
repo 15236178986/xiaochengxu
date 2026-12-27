@@ -1,38 +1,72 @@
 const NAMES = ['users', 'teachers', 'packages', 'bookings', 'invite_codes', 'teacher_internal', 'lesson_log_versions'];
+const demoMark = require('./demoMark');
 
 function isDemo(row) {
   if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
-function filterOperationalData({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}) {
+function applySeedMarks(name, rows = []) {
+  const seedIds = new Set((demoMark.DEMO_SEED_IDS && demoMark.DEMO_SEED_IDS[name]) || []);
+  return (Array.isArray(rows) ? rows : []).map(row => {
+    if (row && seedIds.has(row._id) && demoMark.isDemoRecord(row) && !isDemo(row)) {
+      return Object.assign({}, row, { isDemo: true, dataOrigin: 'demo' });
+    }
+    return row;
+  });
+}
+
+function isDemoRow(name, row) {
+  const seedIds = new Set((demoMark.DEMO_SEED_IDS && demoMark.DEMO_SEED_IDS[name]) || []);
+  return Boolean(row && (isDemo(row) || (seedIds.has(row._id) && demoMark.isDemoRecord(row))));
+}
+
+function normalizeScope(scope) {
+  return scope === 'demo' || scope === 'all' ? scope : 'real';
+}
+
+function computeDemoSets(input = {}) {
+  const users = applySeedMarks('users', input.users || []);
+  const teachers = applySeedMarks('teachers', input.teachers || []);
+  const packages = applySeedMarks('packages', input.packages || []);
+  const bookings = applySeedMarks('bookings', input.bookings || []);
+  const codes = applySeedMarks('invite_codes', input.codes || []);
+  const internals = applySeedMarks('teacher_internal', input.internals || []);
   const demoUsers = users.filter(isDemo);
   const demoUserIds = new Set(demoUsers.map(row => row._id));
   const demoOpenids = new Set(demoUsers.map(row => row._openid).filter(Boolean));
-
   const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
   const demoTeachers = teachers.filter(row => isDemo(row) || demoUserIds.has(row.userId));
-  const excludedTeacherIds = new Set([...demoTeachers.map(row => row._id), ...adminTeacherIds]);
-
-  const demoPackages = packages.filter(row =>
-    isDemo(row) || demoUserIds.has(row.studentId) || excludedTeacherIds.has(row.teacherId)
-  );
+  const demoTeacherIds = new Set(demoTeachers.map(row => row._id));
+  const demoPackages = packages.filter(row => isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId));
   const demoPackageIds = new Set(demoPackages.map(row => row._id));
-
-  const demoBookings = bookings.filter(row =>
-    isDemo(row) || demoUserIds.has(row.studentId) || excludedTeacherIds.has(row.teacherId) || demoPackageIds.has(row.packageId)
-  );
+  const demoBookings = bookings.filter(row => isDemo(row) || demoUserIds.has(row.studentId) || demoTeacherIds.has(row.teacherId) || demoPackageIds.has(row.packageId));
   const demoCodes = codes.filter(row => isDemo(row) || demoOpenids.has(row.usedByOpenid));
-  const demoInternals = internals.filter(row => isDemo(row) || excludedTeacherIds.has(row.teacherId));
-
+  const demoInternals = internals.filter(row => isDemo(row) || demoTeacherIds.has(row.teacherId));
   return {
-    users: users.filter(row => !isDemo(row)),
-    teachers: teachers.filter(row => !excludedTeacherIds.has(row._id)),
-    packages: packages.filter(row => !demoPackages.includes(row)),
-    bookings: bookings.filter(row => !demoBookings.includes(row)),
-    codes: codes.filter(row => !demoCodes.includes(row)),
-    internals: internals.filter(row => !demoInternals.includes(row))
+    demo: { users: demoUsers, teachers: demoTeachers, packages: demoPackages, bookings: demoBookings, codes: demoCodes, internals: demoInternals },
+    real: {
+      users: users.filter(row => !isDemo(row)),
+      teachers: teachers.filter(row => !isDemo(row) && !adminTeacherIds.has(row._id)),
+      packages: packages.filter(row => !demoPackages.includes(row) && !adminTeacherIds.has(row.teacherId)),
+      bookings: bookings.filter(row => !demoBookings.includes(row) && !adminTeacherIds.has(row.teacherId)),
+      codes: codes.filter(row => !demoCodes.includes(row)),
+      internals: internals.filter(row => !demoInternals.includes(row) && !adminTeacherIds.has(row.teacherId))
+    },
+    all: { users, teachers, packages, bookings, codes, internals }
   };
+}
+
+function filterOperationalData(input = {}) {
+  return computeDemoSets(input).real;
+}
+
+function filterDemoData(input = {}) {
+  return computeDemoSets(input).demo;
+}
+
+function scopedOperationalData(input = {}, scope) {
+  return computeDemoSets(input)[normalizeScope(scope)];
 }
 
 async function all(db, name) {
@@ -54,7 +88,7 @@ async function all(db, name) {
 async function list(db) {
   const result = {};
   for (const name of NAMES) {
-    const rows = await all(db, name);
+    const rows = applySeedMarks(name, await all(db, name));
     result[name] = rows.filter(isDemo).map(row => ({
       _id: row._id,
       name: row.name || row.studentName || row.teacherName || row.code || row.subject || row._id,
@@ -71,7 +105,7 @@ async function list(db) {
 
 async function inspectForDeletion(db, openid) {
   const data = {};
-  for (const name of NAMES) data[name] = await all(db, name);
+  for (const name of NAMES) data[name] = applySeedMarks(name, await all(db, name));
   const demos = {};
   for (const name of NAMES) demos[name] = data[name].filter(isDemo);
 
