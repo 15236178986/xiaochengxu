@@ -159,9 +159,18 @@ async function complete(id, source, now, studentId) {
       if (!pkg || isDemoRecord(pkg) || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
         throw Error('关联正课课时包不存在或归属不匹配');
       }
+      const pendingBefore = Number(pkg.pendingLessons || 0);
+      const usedBefore = Number(pkg.usedLessons || 0);
+      const pendingAfter = Math.max(0, pendingBefore - 1);
+      const usedAfter = usedBefore + 1;
       await packageRef.update({ data: {
-        pendingLessons: Math.max(0, Number(pkg.pendingLessons || 0) - 1),
-        usedLessons: Number(pkg.usedLessons || 0) + 1,
+        pendingLessons: pendingAfter,
+        usedLessons: usedAfter,
+        operationHistory: [...(pkg.operationHistory || []), {
+          action: source === 'auto' ? 'auto_complete_formal' : 'parent_confirm_formal',
+          bookingId: id, by: studentId || 'system', at: now,
+          pendingBefore, pendingAfter, usedBefore, usedAfter
+        }],
         updatedAt: now
       }});
     }
