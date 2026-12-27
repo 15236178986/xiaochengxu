@@ -1,6 +1,6 @@
 const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
 const { getDefaultScheduledAt } = require('../../../utils/schedule');
-const { resolvePortfolioVideos } = require('../../../utils/videoPlayback');
+const { resolvePortfolioVideos, getPortfolioVideos } = require('../../../utils/videoPlayback');
 
 function inferPlatformHint(url) {
   const s = String(url || '').toLowerCase();
@@ -58,7 +58,7 @@ Page({
   async loadDetail() {
     const res = await callCloud('student', { action: 'getTeacherDetail', teacherId: this.data.teacherId });
     if (res.ok && res.teacher) {
-      const portfolioVideos = await this.resolveVideos(res.teacher.portfolioVideos || []);
+      const portfolioVideos = await this.resolveVideos(getPortfolioVideos(res.teacher));
       const teacher = { ...res.teacher, portfolioVideos };
       const firstSub = (res.teacher.subjects && res.teacher.subjects[0]) || '数学';
       const firstSlot = (res.teacher.availableSlots && res.teacher.availableSlots[0]) || '';
