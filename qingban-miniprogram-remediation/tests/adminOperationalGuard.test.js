@@ -38,3 +38,17 @@ test('demo and missing packages are rejected before renewal', () => {
     _id: 'package-demo', isDemo: true, dataOrigin: 'demo'
   }), /示例课时包/);
 });
+
+test('package closure requires real student, real teacher and matching teacher account ownership', () => {
+  const pkg = { _id: 'package-real', studentId: 'student-real', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+  const student = { _id: 'student-real', role: 'student', isDemo: false, dataOrigin: 'real' };
+  const teacher = { _id: 'teacher-real', userId: 'teacher-user', isDemo: false, dataOrigin: 'real' };
+  const owner = { _id: 'teacher-user', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+  assert.equal(guard.assertOperationalPackageOwnership(pkg, student, teacher, owner)._id, 'package-real');
+  assert.throws(() => guard.assertOperationalPackageOwnership(
+    pkg, { ...student, isDemo: true, dataOrigin: 'demo' }, teacher, owner
+  ), /示例学员/);
+  assert.throws(() => guard.assertOperationalPackageOwnership(
+    pkg, student, teacher, { ...owner, teacherId: 'another-teacher' }
+  ), /账号关联不匹配/);
+});
