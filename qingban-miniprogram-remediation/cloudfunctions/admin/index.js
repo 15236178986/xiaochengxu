@@ -461,7 +461,7 @@ exports.main = async (event) => {
     if (action === 'reviewLessonLog') {
       const { bookingId, decision, reason } = event;
       const result = await lessonFlow.review(bookingId, decision, reason, (await requireAdmin(openid))._id, nowIso);
-      return { ok: true, ...result, message: decision === 'approve' ? '已放行，家长有48小时确认' : '已驳回，等待教师修改' };
+      return { ok: true, ...result, message: result.autoReleased ? '审核已超过24小时，系统自动放行，家长有48小时确认' : (decision === 'approve' ? '已放行，家长有48小时确认' : '已驳回，等待教师修改') };
     }
     if (action === 'recallLessonLog') {
       await lessonFlow.recall(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso);
