@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const block = (source, start, end) => {
+  const from = source.indexOf(start);
+  const to = source.indexOf(end, from + start.length);
+  assert.ok(from >= 0 && to > from, `missing source block: ${start}`);
+  return source.slice(from, to);
+};
+
+test('student authentication and admin preview reject demo identities', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const auth = block(source, 'async function requireStudent', 'function isPublicTeacher');
+  assert.match(auth, /isDemoRecord\(user\)/, 'demo student accounts must not enter operational student flows');
+  assert.match(auth, /isDemoRecord\(target\)/, 'admin preview must reject demo students');
+});
+
+test('formal booking cannot reserve a demo or mismatched package', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const create = block(source, "if (action === 'createBooking')", "if (action === 'cancelBooking')");
+  assert.match(create, /isDemoRecord\(pkg\)/, 'formal booking must reject demo packages');
+  assert.match(create, /pkg\.studentId !== student\._id/, 'package must belong to the authenticated student');
+  assert.match(create, /pkg\.teacherId !== teacher\._id/, 'package must belong to the selected teacher');
+});
+
+test('student cancellation rejects demo bookings and invalid linked packages', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
+  assert.match(cancel, /isDemoRecord\(b\)/, 'student cancellation must reject demo bookings');
+  assert.match(cancel, /isDemoRecord\(p\)/, 'student cancellation must reject demo packages');
+  assert.match(cancel, /p\.studentId !== student\._id/, 'linked package student must match');
+  assert.match(cancel, /p\.teacherId !== b\.teacherId/, 'linked package teacher must match');
+});
+
+test('parent confirmation validates operational booking relationships transactionally', () => {
+  const source = read('cloudfunctions/student/lessonFlow.js');
+  assert.match(source, /async function assertOperationalBooking/, 'student lesson flow needs its own deployable operational guard');
+  const complete = block(source, 'async function complete', 'async function voidLesson');
+  assert.match(complete, /assertOperationalBooking\(tx, b\)/, 'parent confirmation must validate the booking and all linked records');
+  const guard = block(source, 'async function assertOperationalBooking', 'async function submit');
+  assert.match(guard, /isDemoRecord\(booking\)/, 'guard must reject demo bookings');
+  assert.match(guard, /student\.role !== 'student'/, 'guard must verify the student role');
+  assert.match(guard, /owner\.teacherId !== teacher\._id/, 'guard must verify teacher account ownership');
+  assert.match(guard, /pkg\.studentId !== booking\.studentId/, 'guard must verify package student ownership');
+});
+
+test('student package and booking lists do not expose directly marked demo records', () => {
+  const source = read('cloudfunctions/student/index.js');
+  const packages = block(source, "if (action === 'listMyPackages')", "if (action === 'listMyBookings')");
+  const bookings = block(source, "if (action === 'listMyBookings')", "if (action === 'createBooking')");
+  assert.match(packages, /filter\([^)]*isDemoRecord/, 'student package list must filter demo packages');
+  assert.match(bookings, /filter\([^)]*isDemoRecord/, 'student booking list must filter demo bookings');
+});
