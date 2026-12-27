@@ -322,6 +322,7 @@ exports.main = async (event) => {
 
       return {
         ok: true,
+        dataScope,
         todos: {
           pendingTeachers,
           pendingReview,
