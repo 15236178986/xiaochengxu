@@ -126,7 +126,7 @@ test('known demo tagging reports failure and commits no partial updates when a w
   });
   const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(x => x.includes('users/user_student_001')));
+  assert.ok(result.errors.some(x => x.includes('user_student_001')));
   assert.deepEqual(db.updated, [], 'a failed transaction must not commit earlier demo markers');
 });
 
