@@ -22,41 +22,45 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -d qingban-miniprogram-remediation/miniprogram ]; then
-            python3 - <<'PY'
-            import pathlib, stat, zipfile
-            archive = pathlib.Path('qingban-miniprogram-remediation.zip')
-            if not archive.is_file():
-                raise SystemExit('missing uploaded remediation archive')
-            with zipfile.ZipFile(archive) as z:
-                bad = z.testzip()
-                if bad:
-                    raise SystemExit(f'corrupt ZIP member: {bad}')
-                for info in z.infolist():
-                    try:
-                        raw = info.filename.encode('cp437')
-                        name = raw.decode('utf-8') if not (info.flag_bits & 0x800) else info.filename
-                    except (UnicodeEncodeError, UnicodeDecodeError):
-                        name = info.filename
-                    name = name.replace('\\\\', '/')
-                    rel = pathlib.PurePosixPath(name)
-                    mode = info.external_attr >> 16
-                    if rel.is_absolute() or '..' in rel.parts or stat.S_ISLNK(mode):
-                        raise SystemExit(f'unsafe ZIP member: {name}')
-                    out = pathlib.Path(*rel.parts).resolve()
-                    if pathlib.Path('.').resolve() not in out.parents and out != pathlib.Path('.').resolve():
-                        raise SystemExit(f'path escape: {name}')
-                    if info.is_dir():
-                        out.mkdir(parents=True, exist_ok=True)
-                    else:
-                        out.parent.mkdir(parents=True, exist_ok=True)
-                        with z.open(info) as src, out.open('wb') as dst:
-                            while True:
-                                chunk = src.read(1024 * 1024)
-                                if not chunk:
-                                    break
-                                dst.write(chunk)
-            PY
+          NEEDS_PATCH=0
+          if [ ! -d qingban-miniprogram-remediation/miniprogram ]; then NEEDS_PATCH=1; fi
+          python3 - <<'PY'
+          import pathlib, stat, zipfile
+          root = pathlib.Path('qingban-miniprogram-remediation')
+          if not (root / 'miniprogram').is_dir():
+              archive = pathlib.Path('qingban-miniprogram-remediation.zip')
+              if not archive.is_file():
+                  raise SystemExit('missing uploaded remediation archive')
+              with zipfile.ZipFile(archive) as z:
+                  bad = z.testzip()
+                  if bad:
+                      raise SystemExit(f'corrupt ZIP member: {bad}')
+                  for info in z.infolist():
+                      try:
+                          raw = info.filename.encode('cp437')
+                          name = raw.decode('utf-8') if not (info.flag_bits & 0x800) else info.filename
+                      except (UnicodeEncodeError, UnicodeDecodeError):
+                          name = info.filename
+                      name = name.replace('\\\\', '/')
+                      rel = pathlib.PurePosixPath(name)
+                      mode = info.external_attr >> 16
+                      if rel.is_absolute() or '..' in rel.parts or stat.S_ISLNK(mode):
+                          raise SystemExit(f'unsafe ZIP member: {name}')
+                      out = pathlib.Path(*rel.parts).resolve()
+                      if pathlib.Path('.').resolve() not in out.parents and out != pathlib.Path('.').resolve():
+                          raise SystemExit(f'path escape: {name}')
+                      if info.is_dir():
+                          out.mkdir(parents=True, exist_ok=True)
+                      else:
+                          out.parent.mkdir(parents=True, exist_ok=True)
+                          with z.open(info) as src, out.open('wb') as dst:
+                              while True:
+                                  chunk = src.read(1024 * 1024)
+                                  if not chunk:
+                                      break
+                                  dst.write(chunk)
+          PY
+          if [ "$NEEDS_PATCH" = "1" ]; then
             cat patches/remediation.patch.gz.b64.part* | base64 --decode | gzip --decompress > /tmp/remediation.patch
             git apply --unidiff-zero --directory=qingban-miniprogram-remediation /tmp/remediation.patch
             rm -rf patches
