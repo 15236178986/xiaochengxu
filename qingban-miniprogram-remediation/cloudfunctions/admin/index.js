@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
-const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage } = require("./operationalGuard");
+const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -402,7 +402,13 @@ exports.main = async (event) => {
       await db.runTransaction(async tx => {
         const ref = tx.collection('packages').doc(packageId);
         const res = await ref.get(), pkg = res.data;
-        assertOperationalPackage(pkg);
+        const studentRes = pkg ? await tx.collection('users').doc(pkg.studentId).get() : { data: null };
+        const teacherRes = pkg ? await tx.collection('teachers').doc(pkg.teacherId).get() : { data: null };
+        const teacher = teacherRes.data;
+        const ownerRes = teacher && teacher.userId
+          ? await tx.collection('users').doc(teacher.userId).get()
+          : { data: null };
+        assertOperationalPackageOwnership(pkg, studentRes.data, teacher, ownerRes.data);
         if (pkg.status !== 'pending_close') throw Error('该课时包不在待确认结单状态');
         if (Number(pkg.remainingLessons || 0) !== 0 || Number(pkg.pendingLessons || 0) !== 0) throw Error('课时包仍有剩余课时或待确认课程，不能结单');
         await ref.update({data:{
