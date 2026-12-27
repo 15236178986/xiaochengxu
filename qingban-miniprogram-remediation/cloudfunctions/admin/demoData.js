@@ -237,6 +237,8 @@ async function validateKnownDemoTagging(db, openid) {
       const row = byId[name].get(id);
       if (!row) {
         errors.push(name + '/' + id + ': 已知种子记录不存在，无法确认是否可标记');
+      } else if (name === 'users' && row.role === 'admin') {
+        errors.push(name + '/' + id + ': 管理员账号必须人工确认，自动标记流程予以保护');
       } else if (row.isDemo === false || row.dataOrigin === 'real') {
         errors.push(name + '/' + id + ': 记录已明确标记为真实数据，拒绝覆盖示例标记');
       } else if (PRESERVED_UNCLASSIFIED_IDS[name] && PRESERVED_UNCLASSIFIED_IDS[name].includes(id)) {

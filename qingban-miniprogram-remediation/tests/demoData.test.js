@@ -444,7 +444,7 @@ test('known seed administrator is marked as demo but remains protected from dele
   const result = await demoData.tagKnownDemoRecords(db, 'current-admin-openid');
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(message => message.includes('已知种子记录不存在')));
-  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo' && item.payload.data.isDemo === true), true);
+  assert.equal(db.updated.some(item => item.name === 'users' && item.id === 'user_admin_demo'), false);
   const preview = await demoData.previewDelete(db, 'current-admin-openid');
   assert.equal(preview.blocked, true);
   assert.ok(preview.blockers.some(message => message.includes('管理员账号')));
