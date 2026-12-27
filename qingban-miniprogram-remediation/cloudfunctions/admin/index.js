@@ -1,6 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
+const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -275,7 +276,7 @@ exports.main = async (event) => {
         const ref = tx.collection('users').doc(studentId);
         const res = await ref.get();
         const s = res.data;
-        if (!s || s.role !== 'student') throw Error('学生不存在');
+        assertOperationalStudent(s);
         const used = Number(s.trialUsedCount || 0);
         const current = Number(s.trialQuota || 0);
         const next = current + delta;
@@ -294,7 +295,12 @@ exports.main = async (event) => {
       const result = await db.runTransaction(async tx => {
         const ref = tx.collection(teacherMode ? 'teachers' : 'users').doc(id);
         const res = await ref.get(), u = res.data;
-        if (!u || (!teacherMode && u.role !== 'student')) throw Error('目标账号不存在或类型错误');
+        if (teacherMode) {
+          const ownerRes = u && u.userId ? await tx.collection('users').doc(u.userId).get() : { data: null };
+          assertOperationalTeacher(u, ownerRes.data);
+        } else {
+          assertOperationalStudent(u);
+        }
         const field = teacherMode ? 'teacherGiftQuota' : 'managementGiftQuota';
         const before = Number(u[field] || 0), after = before + delta;
         const historyField = teacherMode ? 'teacherGiftHistory' : 'managementGiftHistory';
@@ -323,15 +329,24 @@ exports.main = async (event) => {
       if (packageId) {
         await db.runTransaction(async tx => {
           const ref=tx.collection('packages').doc(packageId),res=await ref.get(),pkg=res.data;
-          if(!pkg) throw Error('课时包不存在');
+          assertOperationalPackage(pkg);
           if(pkg.status!=='active') throw Error('仅进行中的正课课时包可以续课');
-          await ref.update({data:{totalLessons:Number(pkg.totalLessons||0)+qty,remainingLessons:Number(pkg.remainingLessons||0)+qty,updatedAt:nowIso}});
+          const studentRes = await tx.collection('users').doc(pkg.studentId).get();
+          assertOperationalStudent(studentRes.data);
+          const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
+          const teacher = teacherRes.data;
+          const ownerRes = teacher && teacher.userId ? await tx.collection('users').doc(teacher.userId).get() : { data: null };
+          assertOperationalTeacher(teacher, ownerRes.data);
+          if (teacher._id !== pkg.teacherId || studentRes.data._id !== pkg.studentId) throw Error('课时包归属不匹配，已停止续课');
+          await ref.update({data:{totalLessons:Number(pkg.totalLessons||0)+qty,remainingLessons:Number(pkg.remainingLessons||0)+qty,operationHistory:[...(pkg.operationHistory||[]),{action:'admin_renew',by:openid,at:nowIso,delta:qty}],updatedAt:nowIso}});
         });
         return {ok:true,message:`已续课 ${qty} 节`};
       }
       const [sRes,tRes]=await Promise.all([db.collection('users').doc(studentId).get(),db.collection('teachers').doc(teacherId).get()]);
-      if(!sRes.data||!tRes.data) return {ok:false,message:'学生或老师不存在'};
-      await db.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',createdAt:nowIso,updatedAt:nowIso}});
+      assertOperationalStudent(sRes.data);
+      const ownerRes = tRes.data && tRes.data.userId ? await db.collection('users').doc(tRes.data.userId).get() : { data: null };
+      assertOperationalTeacher(tRes.data, ownerRes.data);
+      await db.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty}],createdAt:nowIso,updatedAt:nowIso}});
       return {ok:true,message:`已分配新正课课时包（${qty} 节）`};
     }
 
