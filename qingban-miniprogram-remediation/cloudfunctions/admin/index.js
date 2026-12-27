@@ -1,7 +1,12 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
-const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
+const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership, filterOperationalTeachers } = require("./operationalGuard");
+const demoMark = require('./demoMark');
+const packageAdjust = require('./packageAdjust');
+const studentProfile = require('./studentProfile');
+const grantSummary = require('./grants');
+const operationLogs = require('./operationLogs');
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -39,9 +44,11 @@ function withinRange(isoStr, startDate, endDate) {
   return true;
 }
 
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
+function isDemoRecord(row) { return demoMark.isDemoRecord(row); }
+
+function resolveDataScope(event = {}) {
+  const scope = String(event.dataScope || 'real').trim();
+  return scope === 'demo' || scope === 'all' ? scope : 'real';
 }
 
 function enrichBookingNames(bookings, users, teachers) {
@@ -76,6 +83,180 @@ exports.main = async (event) => {
     if (action === 'tagKnownDemoRecords') { if (event.confirm !== true) return {ok:false,message:'需要确认后才能标记示例数据'}; return await demoData.tagKnownDemoRecords(db, openid); }
     if (action === 'deleteDemoData') { if (event.confirm !== true) return {ok:false,message:'需要明确确认后才能清理示例数据'}; return await demoData.deleteAll(db, openid); }
 
+    if (action === 'listStudents') {
+      const scope = resolveDataScope(event);
+      const keyword = String(event.keyword || '').trim().toLowerCase();
+      const limit = Math.min(Math.max(Number(event.limit) || 20, 1), 100);
+      const offset = Math.max(Number(event.offset) || 0, 0);
+      const [usersRes, packagesRes] = await Promise.all([
+        getAllRows(db, 'users'), getAllRows(db, 'packages')
+      ]);
+      const users = (usersRes.data || []).filter(row => row.role === 'student');
+      const scoped = demoData.scopedOperationalData({
+        users, teachers: [], packages: packagesRes.data || [], bookings: [], codes: [], internals: []
+      }, scope);
+      const students = scoped.users
+        .filter(row => !keyword || String(row.name || '').toLowerCase().includes(keyword) || String(row.phone || '').includes(keyword))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const pageRows = students.slice(offset, offset + limit);
+      return {
+        ok: true, dataScope: scope, total: students.length, offset, limit,
+        hasMore: offset + pageRows.length < students.length,
+        students: pageRows.map(row => studentProfile.summarizeStudent(row, scoped.packages.filter(pkg => pkg.studentId === row._id)))
+      };
+    }
+
+    if (action === 'createStudent') {
+      const scope = resolveDataScope(event);
+      const doc = studentProfile.buildNewStudent(event, adminUser._id, nowIso, { isDemo: scope === 'demo' });
+      doc.operationHistory = [{
+        action: 'admin_create_student', by: adminUser._id, at: nowIso,
+        name: doc.name, phone: doc.phone || '', dataScope: scope
+      }];
+      const dupRes = await db.collection('users').where({ role: 'student', name: doc.name }).limit(20).get();
+      const duplicated = (dupRes.data || []).some(row =>
+        demoData.isDemoRow('users', row) === doc.isDemo && String(row.phone || '') === String(doc.phone || '')
+      );
+      if (duplicated) return { ok: false, message: '已存在同名同手机号的学员，请先核对' };
+      const added = await db.collection('users').add({ data: doc });
+      return {
+        ok: true, studentId: added._id, dataScope: scope,
+        student: studentProfile.summarizeStudent(Object.assign({ _id: added._id }, doc), []),
+        message: `已新建学员 ${doc.name}（未绑定微信，需用邀请码绑定）`
+      };
+    }
+
+    if (action === 'updateStudent') {
+      const scope = resolveDataScope(event);
+      const studentId = String(event.studentId || '').trim();
+      if (!studentId) return { ok: false, message: '缺少学员ID' };
+      const patch = studentProfile.buildStudentPatch(event);
+      await db.runTransaction(async tx => {
+        const ref = tx.collection('users').doc(studentId);
+        const res = await ref.get();
+        const student = res.data;
+        if (!student || student.role !== 'student') throw new Error('学员不存在');
+        if (demoData.isDemoRow('users', student) !== (scope === 'demo')) throw new Error('数据域不匹配：请切换到对应数据域后再操作');
+        if (patch.name && patch.name !== student.name) {
+          const exists = await tx.collection('users').where({ role: 'student', name: patch.name }).limit(20).get();
+          if ((exists.data || []).some(row => row._id !== studentId && demoData.isDemoRow('users', row) === demoData.isDemoRow('users', student))) {
+            throw new Error('已存在同名学员，请核对后确认');
+          }
+        }
+        await ref.update({ data: Object.assign({}, patch, {
+          operationHistory: [...(student.operationHistory || []).slice(-49), {
+            action: 'admin_update_student', by: adminUser._id, at: nowIso,
+            changed: Object.keys(patch),
+            before: Object.fromEntries(Object.keys(patch).map(key => [key, student[key] === undefined ? '' : student[key]])),
+            after: patch
+          }],
+          updatedAt: nowIso
+        }) });
+      });
+      return { ok: true, message: '学员资料已更新' };
+    }
+
+    if (action === 'adjustPackageLessons') {
+      const scope = resolveDataScope(event);
+      const { delta, reason } = packageAdjust.validateAdjustment(event);
+      const packageId = String(event.packageId || '').trim();
+      if (!packageId) return { ok: false, message: '缺少课时包ID' };
+      const result = await db.runTransaction(async tx => {
+        const ref = tx.collection('packages').doc(packageId);
+        const res = await ref.get();
+        const pkg = res.data;
+        if (!pkg) throw new Error('课时包不存在');
+        const isDemoPackage = demoData.isDemoRow('packages', pkg);
+        if (isDemoPackage !== (scope === 'demo')) throw new Error('数据域不匹配：请切换到对应数据域后再调整');
+        const studentRes = await tx.collection('users').doc(pkg.studentId).get();
+        const student = studentRes.data;
+        if (!student || student.role !== 'student') throw new Error('课时包所属学员不存在');
+        if (demoData.isDemoRow('users', student) !== isDemoPackage) throw new Error('课时包与学员的示例/真实归属不一致，已停止调整');
+        const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
+        const teacher = teacherRes.data;
+        if (!teacher || demoData.isDemoRow('teachers', teacher) !== isDemoPackage) throw new Error('课时包所属教师不存在或数据域不一致');
+        const ownerRes = teacher.userId ? await tx.collection('users').doc(teacher.userId).get() : { data: null };
+        const owner = ownerRes.data;
+        if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || demoData.isDemoRow('users', owner) !== isDemoPackage) {
+          throw new Error('教师账号与教师档案归属不一致，已停止调整');
+        }
+        packageAdjust.assertExpectedTotal(pkg, event.expectTotalLessons);
+        const { calc, record } = packageAdjust.buildAdjustRecord(pkg, delta, reason, adminUser._id, nowIso);
+        await ref.update({ data: {
+          totalLessons: calc.totalAfter,
+          remainingLessons: calc.remainingAfter,
+          operationHistory: [...(pkg.operationHistory || []), record],
+          updatedAt: nowIso
+        } });
+        return Object.assign({ studentName: student.name || '', teacherName: teacher.name || '', subject: pkg.subject || '' }, calc);
+      });
+      const verb = delta > 0 ? '增加' : '减少';
+      return {
+        ok: true, dataScope: scope, ...result,
+        message: `已${verb} ${Math.abs(delta)} 节：总课时 ${result.totalBefore} → ${result.totalAfter}，剩余 ${result.remainingBefore} → ${result.remainingAfter}`
+      };
+    }
+
+    if (action === 'getGrantOverview') {
+      const scope = resolveDataScope(event);
+      const [usersRes, teachersRes, bookingsRes] = await Promise.all([
+        getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'bookings')
+      ]);
+      const scoped = demoData.scopedOperationalData({
+        users: usersRes.data || [], teachers: teachersRes.data || [], packages: [],
+        bookings: bookingsRes.data || [], codes: [], internals: []
+      }, scope);
+      const summary = grantSummary.summarizeGrants({
+        students: scoped.users,
+        teachers: filterOperationalTeachers(scoped.teachers, scoped.users),
+        bookings: scoped.bookings
+      });
+      return {
+        ok: true, dataScope: scope, counters: summary.counters,
+        teachers: summary.teachers, students: summary.students,
+        recent: grantSummary.recentGrantEvents({ students: scoped.users, teachers: scoped.teachers }, 30)
+      };
+    }
+
+    if (action === 'listOperationLogs') {
+      const scope = resolveDataScope(event);
+      const [usersRes, teachersRes, packagesRes, bookingsRes, codesRes] = await Promise.all([
+        getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages'),
+        getAllRows(db, 'bookings'), getAllRows(db, 'invite_codes')
+      ]);
+      const scoped = demoData.scopedOperationalData({
+        users: usersRes.data || [], teachers: teachersRes.data || [], packages: packagesRes.data || [],
+        bookings: bookingsRes.data || [], codes: codesRes.data || [], internals: []
+      }, scope);
+      const result = operationLogs.collectOperationLogs({
+        users: scoped.users, teachers: scoped.teachers, packages: scoped.packages,
+        bookings: scoped.bookings, invite_codes: scoped.codes
+      }, usersRes.data || [], {
+        keyword: event.keyword, action: event.actionType, startDate: event.startDate,
+        endDate: event.endDate, limit: event.limit, offset: event.offset
+      });
+      return Object.assign({ ok: true, dataScope: scope }, result);
+    }
+
+    if (action === 'listOperationActions') {
+      const scope = resolveDataScope(event);
+      const [usersRes, teachersRes, packagesRes, bookingsRes, codesRes] = await Promise.all([
+        getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages'),
+        getAllRows(db, 'bookings'), getAllRows(db, 'invite_codes')
+      ]);
+      const scoped = demoData.scopedOperationalData({
+        users: usersRes.data || [], teachers: teachersRes.data || [], packages: packagesRes.data || [],
+        bookings: bookingsRes.data || [], codes: codesRes.data || [], internals: []
+      }, scope);
+      return {
+        ok: true, dataScope: scope,
+        actions: operationLogs.availableActions({
+          users: scoped.users, teachers: scoped.teachers, packages: scoped.packages,
+          bookings: scoped.bookings, invite_codes: scoped.codes
+        })
+      };
+    }
+
     if (action === 'getDashboard') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
       const [uRes, tRes, tiRes, pRes, bRes, cRes, cfgRes] = await Promise.all([
@@ -93,16 +274,17 @@ exports.main = async (event) => {
       const allPackages = pRes.data || [];
       const allBookings = bRes.data || [];
       const allCodes = cRes.data || [];
-      const operational = demoData.filterOperationalData({
+      const dataScope = resolveDataScope(event);
+      const operational = demoData.scopedOperationalData({
         users: allUsers,
         teachers: allTeachers,
         packages: allPackages,
         bookings: allBookings,
         codes: allCodes,
         internals: tiRes.data || []
-      });
+      }, dataScope);
       const students = operational.users.filter((u) => u.role === 'student');
-      const teachers = operational.teachers;
+      const teachers = filterOperationalTeachers(operational.teachers, operational.users);
       const internals = operational.internals;
       const realPackages = operational.packages;
       const realBookings = operational.bookings;
