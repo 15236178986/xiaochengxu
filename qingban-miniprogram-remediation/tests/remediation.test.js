@@ -73,12 +73,13 @@ test('admin quota and package mutations are guarded against demo-linked records'
 
 test('student confirmation displays backend errors such as an expired 48-hour deadline', () => {
   const page = read('miniprogram/pages/student/bookings/index.js');
+  const api = read('miniprogram/utils/api.js');
   const start = page.indexOf('onConfirm(e){');
   const end = page.indexOf('onCancel(e)', start);
   assert.ok(start >= 0 && end > start, 'student confirmation handler must exist');
   const handler = page.slice(start, end);
-  assert.ok(
-    handler.includes("else{wx.showToast({title:r.message||'确认失败',icon:'none'});"),
-    'confirmation failures must be visible to the student'
-  );
+  has(handler, /callCloud\('student',\{action:'confirmLesson'/,
+    'student confirmation must use the shared cloud response handler');
+  has(api, /if\s*\(!result\.ok\s*&&\s*result\.message\)\s*wx\.showToast\(\{\s*title:\s*result\.message/,
+    'shared cloud response handler must display backend error messages');
 });
