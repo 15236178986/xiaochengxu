@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { resolvePortfolioVideos } = require('../miniprogram/utils/videoPlayback');
+const { resolvePortfolioVideos, getPortfolioVideos } = require('../miniprogram/utils/videoPlayback');
 
 test('cloud-stored videos resolve to playable temporary URLs', () => {
   const videos = resolvePortfolioVideos([
@@ -43,4 +43,33 @@ test('a cloud video without a temporary URL fails closed to external-link fallba
 
   assert.equal(videos[0].playable, false);
   assert.equal(videos[0].playUrl, '');
+});
+
+test('legacy backend single-video fields are adapted into a one-item portfolio', () => {
+  const videos = getPortfolioVideos({
+    videoUrl: 'https://cdn.example/legacy.mp4',
+    videoTitle: '旧版试讲',
+    videoCode: 'OLD7',
+    videoDuration: '9分钟',
+    videoCoverUrl: 'https://cdn.example/legacy-cover.jpg'
+  });
+
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].id, 'legacy-video');
+  assert.equal(videos[0].title, '旧版试讲');
+  assert.equal(videos[0].url, 'https://cdn.example/legacy.mp4');
+  assert.equal(videos[0].code, 'OLD7');
+  assert.equal(videos[0].coverUrl, 'https://cdn.example/legacy-cover.jpg');
+});
+
+test('new multi-video portfolio takes precedence over legacy single-video fields', () => {
+  const videos = getPortfolioVideos({
+    videoUrl: 'https://cdn.example/legacy.mp4',
+    portfolioVideos: [
+      { id: 'new-1', url: 'https://cdn.example/new-1.mp4' },
+      { id: 'new-2', url: 'https://cdn.example/new-2.mp4' }
+    ]
+  });
+
+  assert.deepEqual(videos.map(video => video.id), ['new-1', 'new-2']);
 });
