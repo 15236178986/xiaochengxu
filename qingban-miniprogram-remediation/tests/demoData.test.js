@@ -260,3 +260,26 @@ test('explicit real-data markers take precedence over contradictory demo flags',
   assert.equal(demoData.isDemo({ isDemo: false, dataOrigin: 'demo' }), false);
   assert.equal(demoData.isDemo({ isDemo: true, dataOrigin: 'demo' }), true);
 });
+
+
+test('known demo tagging refuses an unmarked seed student linked to a real package', async () => {
+  const db = fakeDb({
+    rows: {
+      users: [{ _id: 'user_student_001', _openid: 'student-openid', role: 'student' }],
+      packages: [{
+        _id: 'real-package',
+        studentId: 'user_student_001',
+        teacherId: 'real-teacher',
+        isDemo: false,
+        dataOrigin: 'real'
+      }]
+    }
+  });
+  const result = await demoData.tagKnownDemoRecords(db, 'admin-openid');
+  assert.equal(result.ok, false);
+  assert.equal(
+    db.updated.some(item => item.name === 'users' && item.id === 'user_student_001'),
+    false,
+    'a seed identity linked to a real package must not be tagged as demo'
+  );
+});
