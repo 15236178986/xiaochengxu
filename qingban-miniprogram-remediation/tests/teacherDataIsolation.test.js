@@ -58,9 +58,10 @@ test('admin and automatic lesson transitions validate operational ownership', ()
   for (const folder of ['teacher', 'admin', 'autoConfirm']) {
     const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions', folder, 'lessonFlow.js'), 'utf8');
     assert.match(lessonFlow, /async function assertOperationalBooking/);
-    assert.match(
-      lessonFlow,
-      /function isDemoRecord|const \\{ isDemoRecord \\} = require\\(['"]\\.\\/(?:operationalGuard|dataIsolation)['"]\\)/,
+    assert.ok(
+      /function isDemoRecord/.test(lessonFlow) ||
+      lessonFlow.includes("const { isDemoRecord } = require('./operationalGuard')") ||
+      lessonFlow.includes("const { isDemoRecord } = require('./dataIsolation')"),
       folder + ' lesson flow must use a defined or shared demo-data guard'
     );
     if (folder !== 'teacher') {
