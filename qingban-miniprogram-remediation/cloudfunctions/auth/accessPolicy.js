@@ -1,7 +1,6 @@
-function isDemoRecord(user) {
-  if (!user || user.isDemo === false || user.dataOrigin === 'real') return false;
-  return user.isDemo === true || user.isExample === true || user.isTest === true || user.dataOrigin === 'demo';
-}
+const demoMark = require('./demoMark');
+
+function isDemoRecord(user) { return demoMark.isDemoRecord(user); }
 
 function isRealAdminUser(user) {
   return Boolean(user && user.role === 'admin' && !isDemoRecord(user));
