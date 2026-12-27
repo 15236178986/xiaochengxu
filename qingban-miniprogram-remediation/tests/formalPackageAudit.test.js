@@ -21,3 +21,11 @@ test('every parent or automatic formal lesson completion audits the package bala
       fn + ' audit entry must identify the completion source');
   }
 });
+
+test('administrator formal void audit records every affected package balance', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '../cloudfunctions/admin/lessonFlow.js'),
+    'utf8'
+  );
+  assert.match(source, /action:'admin_void_formal',bookingId:id,by:admin,at:now,restoreFormalCredit,pendingBefore,pendingAfter,remainingBefore,remainingAfter,usedBefore,usedAfter/);
+});
