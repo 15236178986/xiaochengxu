@@ -33,7 +33,7 @@
       <view class="row" style="margin-top: 10rpx; gap: 8rpx;">
         <text class="tag tag-muted" wx:if="{{item.subjects && item.subjects.length > 0}}">{{item.subjectsText}}</text>
         <text class="tag" wx:if="{{item.photoUrl}}">已传形象照</text>
-        <text class="tag" wx:if="{{item.videoUrl}}">已填试讲</text>
+        <text class="tag" wx:if="{{item.videoUrl}}">{{item.videoLabel || '已添加授课视频'}}</text>
       </view>
     </view>
   </block>
