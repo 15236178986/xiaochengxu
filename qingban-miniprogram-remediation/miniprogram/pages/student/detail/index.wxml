@@ -30,6 +30,16 @@
     </view>
   </view>
 
+  <view class="card" wx:if="{{teacher.education || teacher.degree || teacher.teachingExperience || (teacher.specialties && teacher.specialties.length)}}">
+    <view class="section-title">教师背景与教学特长</view>
+    <view class="section-sub" wx:if="{{teacher.education}}">最高学历：{{teacher.education}}</view>
+    <view class="section-sub" wx:if="{{teacher.degree}}">学位：{{teacher.degree}}</view>
+    <view class="section-sub" wx:if="{{teacher.teachingExperience}}">教学经历：{{teacher.teachingExperience}}</view>
+    <view class="row" style="margin-top:8rpx;gap:8rpx;" wx:if="{{teacher.specialties && teacher.specialties.length}}">
+      <text class="tag" wx:for="{{teacher.specialties}}" wx:key="*this">{{item}}</text>
+    </view>
+  </view>
+
   <view class="card">
     <view class="section-title" style="margin-bottom: 14rpx;">教学形象与授课视频</view>
     <view class="portfolio-photo-grid" wx:if="{{teacher.portfolioImages && teacher.portfolioImages.length}}">
