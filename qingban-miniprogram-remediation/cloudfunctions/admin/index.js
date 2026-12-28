@@ -135,7 +135,11 @@ exports.main = async (event) => {
         packages:pRes.data||[],bookings:bRes.data||[]
       },dataMode);
       const bookingIds = new Set(scoped.bookings.map(row=>row._id));
-      const versions = (vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      const versions = (vRes.data||[]).filter(row=>{
+        if(!row||!bookingIds.has(row.bookingId)) return false;
+        const hasModeMarker=row.isDemo===true||row.isDemo===false||row.isExample===true||row.isTest===true||row.dataOrigin==='demo'||row.dataOrigin==='real';
+        return hasModeMarker ? demoData.belongsToMode(row,dataMode) : dataMode==='real';
+      });
       const data = buildDataCenterData({
         users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
         packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
@@ -171,7 +175,11 @@ exports.main = async (event) => {
       const student = scoped.users.find(row=>row._id===event.studentId&&row.role==='student');
       if(!student) return {ok:false,message:'学员不存在或不属于当前数据模式'};
       const bookingIds=new Set(scoped.bookings.map(row=>row._id));
-      const versions=(vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      const versions = (vRes.data||[]).filter(row=>{
+        if(!row||!bookingIds.has(row.bookingId)) return false;
+        const hasModeMarker=row.isDemo===true||row.isDemo===false||row.isExample===true||row.isTest===true||row.dataOrigin==='demo'||row.dataOrigin==='real';
+        return hasModeMarker ? demoData.belongsToMode(row,dataMode) : dataMode==='real';
+      });
       return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),lessonLogVersions:versions,now:nowIso})};
     }
     if (action === 'exportDataCenterXlsx') {
@@ -181,7 +189,11 @@ exports.main = async (event) => {
       ]);
       const scoped=demoData.filterDataForMode({users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]},dataMode);
       const bookingIds=new Set(scoped.bookings.map(row=>row._id));
-      const versions=(vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      const versions = (vRes.data||[]).filter(row=>{
+        if(!row||!bookingIds.has(row.bookingId)) return false;
+        const hasModeMarker=row.isDemo===true||row.isDemo===false||row.isExample===true||row.isTest===true||row.dataOrigin==='demo'||row.dataOrigin==='real';
+        return hasModeMarker ? demoData.belongsToMode(row,dataMode) : dataMode==='real';
+      });
       const data=buildDataCenterData({users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso});
       const allowed=new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
       const pageType=allowed.has(event.pageType)?event.pageType:'studentOrders';
