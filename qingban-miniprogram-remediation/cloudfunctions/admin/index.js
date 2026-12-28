@@ -509,7 +509,7 @@ exports.main = async (event) => {
     if (action === 'listLessonLogVersions') {
       await assertBookingInMode(event.bookingId);
       const res = await getAllRows(db, 'lesson_log_versions', { bookingId: event.bookingId });
-      const versions = (res.data || []).filter(row => demoData.belongsToMode(row, dataMode, dataMode === 'demo'));
+      const versions = (res.data || []).filter(row => demoData.belongsToMode(row, dataMode));
       return { ok: true, versions: versions.sort((a, b) => Number(b.version) - Number(a.version)) };
     }
     if (action === 'reviewLessonLog') {
