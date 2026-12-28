@@ -43,9 +43,9 @@ test('student public teacher lookup excludes demo-origin profiles and demo-linke
   const isolation = read('cloudfunctions/student/dataIsolation.js');
   has(isolation, /function isDemoRecord/, 'student data isolation needs a shared demo marker check');
   has(isolation, /dataOrigin === 'demo'/, 'student data isolation must recognize dataOrigin demo');
-  has(a, /filterPublicTeachersForMode\\(teachers, allUsers, mode\\)/, 'public teacher list must use the linked-owner mode filter');
-  has(isolation, /owner\\.role === 'teacher'/, 'public teacher list must verify owner role');
-  has(isolation, /owner\\.teacherId === teacher\\._id/, 'public teacher list must verify profile-owner linkage');
+  has(a, /filterPublicTeachersForMode\(teachers, allUsers, mode\)/, 'public teacher list must use the linked-owner mode filter');
+  has(isolation, /owner\.role === 'teacher'/, 'public teacher list must verify owner role');
+  has(isolation, /owner\.teacherId === teacher\._id/, 'public teacher list must verify profile-owner linkage');
 });
 
 test('auto-confirm partitions explicit real/demo bookings and passes mode to transitions', () => {
