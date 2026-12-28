@@ -73,7 +73,7 @@
   <view class="data-center-row-line">预约时间：{{detail.createdAt}}；排课时间：{{detail.scheduledAt}}；完成时间：{{detail.completedAt}}</view>
   <view class="data-center-row-line">课时包：{{detail.packageId}}；回放：{{detail.replayLink}}</view>
   <view class="section-title">操作记录（{{detail.operationCount}}）</view>
-  <view wx:for="{{detail.operationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.by}} · {{item.at}} {{item.reason}}</view>
+  <view wx:for="{{detail.operationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.previousStatus||item.remainingBefore||item.before||'未记录'}} → {{item.toStatus||item.status||item.remainingAfter||item.after||'未记录'}}</view>
   <view class="section-title">回执版本（{{detail.lessonLogVersionCount}}）</view>
   <view wx:for="{{detail.lessonLogVersions}}" wx:key="_id" class="section-sub">版本{{item.version}} · {{item.submittedAt}} · {{item.lessonLog.knowledgePoints}}</view>
   <button class="btn btn-primary" bindtap="onCloseDetail">关闭</button>
