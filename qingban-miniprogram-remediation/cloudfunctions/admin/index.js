@@ -12,6 +12,7 @@ const { buildStudentPanelData } = require('./studentPanelData');
 const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
 const { buildOperationLog } = require('./operationLog');
 const { createOperationLogWorkbookBuffer } = require('./operationLogExport');
+const { assertMiscreatedStudentDeletable, assertMiscreatedBookingDeletable } = require('./miscreatedDelete');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -61,7 +62,7 @@ async function getModeOperationLogRows(db, dataMode, adminUser) {
   ]);
   const scoped = demoData.filterDataForMode({
     users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
-    packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[]
+    packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[],includeDeleted:true
   },dataMode);
   return buildOperationLog({...scoped,admin:adminUser,mode:dataMode});
 }
@@ -168,7 +169,11 @@ exports.main = async (event) => {
         users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
         packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
       });
-      data.summary.operationHistoryCount = buildOperationLog({...scoped,admin:adminUser,mode:dataMode}).length;
+      const historyScoped = demoData.filterDataForMode({
+        users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
+        packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[],includeDeleted:true
+      },dataMode);
+      data.summary.operationHistoryCount = buildOperationLog({...historyScoped,admin:adminUser,mode:dataMode}).length;
       const allowed = new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
       const pageType = allowed.has(event.pageType) ? event.pageType : 'studentOrders';
       const query = String(event.query||'').trim().toLowerCase();
