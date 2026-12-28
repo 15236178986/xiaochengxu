@@ -86,8 +86,8 @@ test('teacher mode filter keeps only same-mode student, package and booking rela
  const f=fixtures();
  const demo=filterTeacherDataForMode({teacher:f.teachers.find(x=>x._id==='demo-teacher'),teacherOwner:f.users.find(x=>x._id==='demo-teacher-user'),students:f.users.filter(x=>x.role==='student'),packages:f.packages,bookings:f.bookings,mode:'demo'});
  assert.deepEqual(demo.students.map(x=>x._id),['demo-student']);
- assert.deepEqual(demo.packages.map(x=>x._id).sort(),['demo-package','linked-demo-package']);
- assert.deepEqual(demo.bookings.map(x=>x._id).sort(),['demo-booking','linked-demo-booking']);
+ assert.deepEqual(demo.packages.map(x=>x._id),['demo-package']);
+ assert.deepEqual(demo.bookings.map(x=>x._id),['demo-booking']);
  const real=filterTeacherDataForMode({teacher:f.teachers.find(x=>x._id==='real-teacher'),teacherOwner:f.users.find(x=>x._id==='real-teacher-user'),students:f.users.filter(x=>x.role==='student'),packages:f.packages,bookings:f.bookings,mode:'real'});
  assert.deepEqual(real.students.map(x=>x._id),['real-student']);
  assert.deepEqual(real.packages.map(x=>x._id),['real-package']);
