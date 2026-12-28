@@ -1,3 +1,7 @@
+function isExplicitRealRecord(row) {
+  return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
+}
+
 function isDemoRecord(row) {
   if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
@@ -41,6 +45,7 @@ function assertOperationalPackageOwnership(pkg, student, teacher, owner) {
 
 module.exports = {
   isDemoRecord,
+  isExplicitRealRecord,
   assertOperationalStudent,
   assertOperationalTeacher,
   assertOperationalPackage,
