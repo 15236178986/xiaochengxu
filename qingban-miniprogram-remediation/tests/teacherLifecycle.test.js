@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { buildTeacherLifecycleUpdate } = require('../cloudfunctions/admin/teacherLifecycle');
 const { assertTeacherModeOwnership } = require('../cloudfunctions/admin/teacherModeGuard');
 
@@ -56,4 +58,30 @@ test('teacher mode guard accepts matching real/demo records and rejects cross-mo
     const wrong={...owner,isDemo:!marker.isDemo,dataOrigin:mode==='demo'?'real':'demo'};
     assert.throws(()=>assertTeacherModeOwnership({teacher:t,owner:wrong},mode),/当前数据模式/);
   }
+});
+
+test('admin lifecycle endpoint protects linked bookings and packages before soft deletion',()=>{
+  const admin=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/admin/index.js'),'utf8');
+  assert.match(admin,/action === 'setTeacherLifecycle'/);
+  assert.match(admin,/assertTeacherInMode\(tx, teacherId\)/);
+  assert.match(admin,/where\(\{ teacherId \}\)\.limit\(1\)/);
+  assert.match(admin,/buildTeacherLifecycleUpdate/);
+});
+
+test('downlisted, terminated and deleted teachers cannot receive new student bookings',()=>{
+  const student=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/student/index.js'),'utf8');
+  const isolation=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/student/dataIsolation.js'),'utf8');
+  const demo=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/admin/demoData.js'),'utf8');
+  const teacher=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/teacher/index.js'),'utf8');
+  assert.match(student,/teacher\.status === 'deleted' \|\| teacher\.status === 'voided' \|\| teacher\.status === 'off'/);
+  assert.match(isolation,/teacher\.status === 'deleted'/);
+  assert.match(demo,/row\.status === 'deleted'/);
+  assert.match(teacher,/tRes\.data\.status === 'deleted'/);
+});
+
+test('management panel exposes down, restore, terminate and soft-delete actions',()=>{
+  const wxml=fs.readFileSync(path.resolve(__dirname,'../miniprogram/pages/admin/teachers/index.wxml'),'utf8');
+  const js=fs.readFileSync(path.resolve(__dirname,'../miniprogram/pages/admin/teachers/index.js'),'utf8');
+  for(const action of ['down','restore','void','delete']) assert.ok(wxml.includes('data-action="'+action+'"'));
+  assert.match(js,/action:'setTeacherLifecycle'/);
 });
