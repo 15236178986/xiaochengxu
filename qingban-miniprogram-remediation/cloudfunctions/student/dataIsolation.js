@@ -40,7 +40,7 @@ function filterStudentDataForMode({ student, packages = [], bookings = [], teach
     const owner = usersById.get(teacher.userId);
     return Boolean(owner && owner.role === 'teacher' && owner.teacherId === teacher._id && isRecordForMode(teacher, mode) && isRecordForMode(owner, mode));
   };
-  const modePackages = packages.filter(pkg => pkg && pkg.studentId === student._id && hasTeacherInMode(pkg.teacherId) && isRecordForMode(pkg, mode));
+  const modePackages = packages.filter(pkg => pkg && pkg.status !== 'deleted' && pkg.studentId === student._id && hasTeacherInMode(pkg.teacherId) && isRecordForMode(pkg, mode));
   const packageIds = new Set(modePackages.map(pkg => pkg._id));
   const modeBookings = bookings.filter(booking => {
     if (!booking || booking.studentId !== student._id || !hasTeacherInMode(booking.teacherId) || !isRecordForMode(booking, mode)) return false;
