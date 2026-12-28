@@ -295,16 +295,16 @@ test('admin dashboard rejects invalid data mode instead of falling back to real 
 });
 
 
-test('admin demo mode fails closed for writes not yet mode-safe', async () => {
-  const result = await invokeCloudFunction('admin', { action: 'auditTeacher', teacherId: 'teacher-demo', auditStatus: 'approved', dataMode: 'demo' }, {});
+test('admin demo mode blocks real-account invite-code creation', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'generateInviteCode', role:'student', dataMode: 'demo' }, {});
   assert.equal(result.ok, false);
-  assert.match(result.message, /尚未完成示例数据全链路隔离/);
+  assert.match(result.message, /真实账号绑定或全局系统配置/);
 });
 
 test('admin demo mode blocks global configuration writes', async () => {
   const result = await invokeCloudFunction('admin', { action: 'updateConfig', wecomInviteText: 'unsafe', dataMode: 'demo' }, {});
   assert.equal(result.ok, false);
-  assert.match(result.message, /尚未完成示例数据全链路隔离/);
+  assert.match(result.message, /真实账号绑定或全局系统配置/);
 });
 
 test('admin lesson log versions are scoped to a booking in the selected mode', async () => {
