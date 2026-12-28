@@ -1,0 +1,44 @@
+const {callCloud,ensureRole}=require('../../../utils/api');
+const TABS=[
+ {key:'studentOrders',label:'学生订单'},
+ {key:'teacherOrders',label:'教师订单'},
+ {key:'studentCourses',label:'学生课程'},
+ {key:'teacherCourses',label:'教师课程'}
+];
+Page({
+ data:{tabs:TABS,pageType:'studentOrders',dataMode:'real',summary:{},categoryStats:{},rows:[],studentRows:[],teacherRows:[],query:'',page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,exporting:false,showDetail:false,detail:null,studentDetail:null,showStudentDetail:false},
+ onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.loadData(true);},
+ async loadData(reset){
+  if(this.data.loading||this.data.loadingMore)return;
+  const page=reset?1:this.data.page+1;
+  this.setData(reset?{loading:true}:{loadingMore:true});
+  const result=await callCloud('admin',{action:'getDataCenter',pageType:this.data.pageType,page,pageSize:this.data.pageSize,query:this.data.query});
+  if(result.ok){
+   this.setData({
+    dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},
+    rows:reset?(result.rows||[]):this.data.rows.concat(result.rows||[]),
+    studentRows:result.studentRows||[],teacherRows:result.teacherRows||[],
+    page:result.page||page,total:result.total||0,totalPages:result.totalPages||0
+   });
+  }else wx.showToast({title:result.message||'数据读取失败',icon:'none'});
+  this.setData({loading:false,loadingMore:false});
+ },
+ onSelectTab(e){const pageType=e.currentTarget.dataset.key;if(!TABS.some(x=>x.key===pageType))return;this.setData({pageType},()=>this.loadData(true));},
+ onSearchInput(e){this.setData({query:e.detail.value});},
+ onSearch(){this.loadData(true);},
+ onClearSearch(){this.setData({query:''},()=>this.loadData(true));},
+ onReachBottom(){if(this.data.page<this.data.totalPages)this.loadData(false);},
+ onOpenDetail(e){const id=e.currentTarget.dataset.id;const row=this.data.rows.find(x=>x.bookingId===id);if(!row)return;this.setData({detail:row,showDetail:true});},
+ onCloseDetail(){this.setData({showDetail:false,detail:null});},
+ async onOpenStudent(e){const studentId=e.currentTarget.dataset.id;const result=await callCloud('admin',{action:'getStudentPanelData',studentId});if(!result.ok)return wx.showToast({title:result.message||'学员详情读取失败',icon:'none'});this.setData({studentDetail:result,showStudentDetail:true});},
+ onCloseStudent(){this.setData({studentDetail:null,showStudentDetail:false});},
+ async onExport(){
+  if(this.data.exporting)return;this.setData({exporting:true});
+  try{
+   const result=await callCloud('admin',{action:'exportDataCenterXlsx',pageType:this.data.pageType,query:this.data.query});
+   if(!result.ok||!result.fileID)throw new Error(result.message||'未生成Excel文件');
+   wx.cloud.downloadFile({fileID:result.fileID,success:r=>wx.openDocument({filePath:r.tempFilePath,fileType:'xlsx',showMenu:true,fail:()=>wx.showToast({title:'文件已生成但打开失败',icon:'none'})}),fail:()=>wx.showToast({title:'文件下载失败',icon:'none'}),complete:()=>this.setData({exporting:false})});
+  }catch(error){this.setData({exporting:false});wx.showModal({title:'导出失败',content:error.message||'请稍后重试',showCancel:false});}
+ },
+ goBack(){wx.navigateBack({delta:1});}
+});
