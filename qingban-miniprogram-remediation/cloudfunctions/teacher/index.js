@@ -2,7 +2,7 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const { normalizeExternalLink, detectProvider, extractShareCode, isCloudFileId } = require('./linkProviders');
 const lessonFlow = require("./lessonFlow");
-const { isDemoRecord, filterTeacherOperationalData } = require("./dataIsolation");
+const { isDemoRecord, filterTeacherOperationalData, resolveTeacherPreviewAccess } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
