@@ -57,6 +57,7 @@ function loadPage(relativePath, { dataMode = 'real', admin = true } = {}) {
   require(absolute);
   return {
     definition, app, calls, wxApi,
+    activate() { global.getApp = () => app; global.wx = wxApi; },
     restore() {
       Module._load = originalLoad;
       global.Page = originalPage;
@@ -85,9 +86,9 @@ test('student teacher detail enables booking actions only in demo admin preview 
     const demoPage = instance(demo.definition);
     const realPage = instance(real.definition);
     const studentPage = instance(student.definition);
-    demoPage.onLoad({ teacherId: 'teacher-demo' });
-    realPage.onLoad({ teacherId: 'teacher-real' });
-    studentPage.onLoad({ teacherId: 'teacher-real' });
+    demo.activate(); demoPage.onLoad({ teacherId: 'teacher-demo' });
+    real.activate(); realPage.onLoad({ teacherId: 'teacher-real' });
+    student.activate(); studentPage.onLoad({ teacherId: 'teacher-real' });
     assert.equal(demoPage.data.canWriteStudentActions, true);
     assert.equal(demoPage.data.isDemoPreview, true);
     assert.equal(realPage.data.canWriteStudentActions, false);
@@ -113,8 +114,8 @@ test('student bookings page enables cancel and confirm controls only for demo pr
   try {
     const demoPage = instance(demo.definition);
     const realPage = instance(real.definition);
-    demoPage.onShow();
-    realPage.onShow();
+    demo.activate(); demoPage.onShow();
+    real.activate(); realPage.onShow();
     assert.equal(demoPage.data.canWriteStudentActions, true);
     assert.equal(demoPage.data.isDemoPreview, true);
     assert.equal(realPage.data.canWriteStudentActions, false);
