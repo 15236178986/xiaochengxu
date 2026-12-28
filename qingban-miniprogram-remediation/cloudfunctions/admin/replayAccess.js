@@ -30,4 +30,4 @@ function getReplayWindow(record,nowValue){
   const nowMs=parseMs(nowValue===undefined?Date.now():nowValue);
   return{completedAt,expiryAt:new Date(expiryMs).toISOString(),expiryMs,expired:nowMs!==null&&nowMs>=expiryMs,unknown:false};
 }
-module.exports={DAY_MS,HOUR_MS,parseMs,getRecordedLessonCompletedAt,getLessonCompletedAt,getReplayWindow};
+module.exports={DAY_MS,parseMs,getRecordedLessonCompletedAt,getLessonCompletedAt,getReplayWindow};
