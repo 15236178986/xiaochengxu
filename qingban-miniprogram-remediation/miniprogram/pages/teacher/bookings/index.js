@@ -2,21 +2,22 @@ const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=requ
 const EMPTY_FORM={dateDuration:'',knowledgePoints:'',performanceTags:[],performanceNote:'',weakPoints:'',homework:'',nextPlan:'',replayLink:'',replayCode:''};
 const PERF_TAGS=['积极主动','专注认真','需要提醒','掌握较好','进步明显','基础薄弱'];
 const makePerfTagItems=selected=>PERF_TAGS.map(label=>({label,selected:(selected||[]).includes(label)}));
-Page({data:{isRealAdmin:false,bookings:[],students:[],studentNames:[],studentIdx:0,statusMap:STATUS_MAP,typeMap:TYPE_MAP,perfTagItems:makePerfTagItems([]),activeBookingId:'',logMode:'normal',courtesyRequestId:'',submittingLog:false,rejectBookingId:'',rejectReason:'',courtesyStudentId:'',courtesyStudentName:'',courtesySubject:'数学',courtesyHours:1,courseDate:'',lessonType:'teacher_gift',lessonTypeIndex:0,lessonTypeOptions:[{label:'老师赠课（额度内）',value:'teacher_gift'}],form:{...EMPTY_FORM}},
-  onShow(){if(!ensureRole('teacher'))return;this.setData({isRealAdmin:isRealAdmin()});this.loadData();},
+Page({data:{isRealAdmin:false,isDemoPreview:false,canWriteTeacherActions:true,bookings:[],students:[],studentNames:[],studentIdx:0,statusMap:STATUS_MAP,typeMap:TYPE_MAP,perfTagItems:makePerfTagItems([]),activeBookingId:'',logMode:'normal',courtesyRequestId:'',submittingLog:false,rejectBookingId:'',rejectReason:'',courtesyStudentId:'',courtesyStudentName:'',courtesySubject:'数学',courtesyHours:1,courseDate:'',lessonType:'teacher_gift',lessonTypeIndex:0,lessonTypeOptions:[{label:'老师赠课（额度内）',value:'teacher_gift'}],form:{...EMPTY_FORM}},
+  onShow(){if(!ensureRole('teacher'))return;const adminPreview=isRealAdmin();const app=getApp();const isDemoPreview=adminPreview&&app.globalData.dataMode==='demo';this.setData({isRealAdmin:adminPreview,isDemoPreview,canWriteTeacherActions:!adminPreview||isDemoPreview});this.loadData();},
   async loadData(){const [b,s]=await Promise.all([callCloud('teacher',{action:'listBookings'}),callCloud('teacher',{action:'listStudents'})]);if(b.ok)this.setData({bookings:(b.bookings||[]).map(x=>({...x,displayTime:formatDateTime(x.scheduledAt)}))});if(s.ok)this.setData({students:s.students||[],studentNames:(s.students||[]).map(x=>x.name)});},
-  async onAccept(e){const r=await callCloud('teacher',{action:'respondBooking',bookingId:e.currentTarget.dataset.id,decision:'accept',meetingNote:'腾讯会议号将在课前15分钟同步'});if(r.ok)this.loadData();},
-  onOpenReject(e){this.setData({rejectBookingId:e.currentTarget.dataset.id,rejectReason:''});},
+  async onAccept(e){if(!this.data.canWriteTeacherActions)return;const r=await callCloud('teacher',{action:'respondBooking',bookingId:e.currentTarget.dataset.id,decision:'accept',meetingNote:'腾讯会议号将在课前15分钟同步'});if(r.ok)this.loadData();},
+  onOpenReject(e){if(!this.data.canWriteTeacherActions)return;this.setData({rejectBookingId:e.currentTarget.dataset.id,rejectReason:''});},
   onRejectReasonInput(e){this.setData({rejectReason:e.detail.value});},
   onCloseReject(){this.setData({rejectBookingId:'',rejectReason:''});},
   async onSubmitReject(){
+    if(!this.data.canWriteTeacherActions)return;
     const reason=String(this.data.rejectReason||'').trim();
     if(!reason)return wx.showToast({title:'请填写拒绝原因，便于学员了解和重新安排',icon:'none'});
     const r=await callCloud('teacher',{action:'respondBooking',bookingId:this.data.rejectBookingId,decision:'reject',rejectionReason:reason});
     if(r.ok){this.setData({rejectBookingId:'',rejectReason:''});wx.showToast({title:'已拒绝预约，相关预约权益已退回',icon:'success'});this.loadData();}
   },
-  onOpenLog(e){if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});const id=e.currentTarget.dataset.id,b=this.data.bookings.find(x=>x._id===id);if(!b||!['confirmed','revision_required'].includes(b.status)){wx.showToast({title:'当前状态不可提交或修改回执',icon:'none'});return;}this.setData({activeBookingId:id,logMode:'normal',form:{...EMPTY_FORM,...(b.lessonLog||{})},perfTagItems:makePerfTagItems((b.lessonLog&&b.lessonLog.performanceTags)||[])});},
-  onOpenCourtesy(){if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});if(!this.data.students.length){wx.showToast({title:'暂无可选学员',icon:'none'});return;}const d=new Date(),pad=n=>n<10?'0'+n:n,courseDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());this.setData({activeBookingId:'COURTESY',logMode:'courtesy',courtesyRequestId:'tg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10),submittingLog:false,courtesyStudentId:'',courtesyStudentName:'',studentIdx:0,lessonType:'teacher_gift',lessonTypeIndex:0,courseDate,form:{...EMPTY_FORM},perfTagItems:makePerfTagItems([])});},
+  onOpenLog(e){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});const id=e.currentTarget.dataset.id,b=this.data.bookings.find(x=>x._id===id);if(!b||!['confirmed','revision_required'].includes(b.status)){wx.showToast({title:'当前状态不可提交或修改回执',icon:'none'});return;}this.setData({activeBookingId:id,logMode:'normal',form:{...EMPTY_FORM,...(b.lessonLog||{})},perfTagItems:makePerfTagItems((b.lessonLog&&b.lessonLog.performanceTags)||[])});},
+  onOpenCourtesy(){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});if(!this.data.students.length){wx.showToast({title:'暂无可选学员',icon:'none'});return;}const d=new Date(),pad=n=>n<10?'0'+n:n,courseDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());this.setData({activeBookingId:'COURTESY',logMode:'courtesy',courtesyRequestId:'tg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10),submittingLog:false,courtesyStudentId:'',courtesyStudentName:'',studentIdx:0,lessonType:'teacher_gift',lessonTypeIndex:0,courseDate,form:{...EMPTY_FORM},perfTagItems:makePerfTagItems([])});},
   onChooseStudent(e){const i=Number(e.detail.value),s=this.data.students[i];if(s)this.setData({studentIdx:i,courtesyStudentId:s._id,courtesyStudentName:s.name});},
   onLessonTypePick(e){const i=Number(e.detail.value),x=this.data.lessonTypeOptions[i];if(x)this.setData({lessonType:x.value,lessonTypeIndex:i});},
   onCourseDate(e){this.setData({courseDate:e.detail.value});},
@@ -25,6 +26,7 @@ Page({data:{isRealAdmin:false,bookings:[],students:[],studentNames:[],studentIdx
   onFormInput(e){this.setData({[`form.${e.currentTarget.dataset.field}`]:e.detail.value});},
   onCourtesyInput(e){this.setData({[e.currentTarget.dataset.field]:e.detail.value});},
   async onSubmitLog(){
+    if(!this.data.canWriteTeacherActions)return;
     if(this.data.submittingLog)return;
     if(this.data.logMode==='courtesy'){
       if(!this.data.courtesyStudentId)return wx.showToast({title:'请先选择真实学员',icon:'none'});
