@@ -54,7 +54,7 @@ function filterPublicTeachersForMode(teachers, users, mode) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   const usersById = indexById(users);
   return (Array.isArray(teachers) ? teachers : []).filter(teacher => {
-    if (!teacher || teacher.isAdmin || !teacher.userId) return false;
+    if (!teacher || teacher.isAdmin || teacher.status === 'deleted' || teacher.status === 'voided' || teacher.status === 'off' || teacher.isListed === false || !teacher.userId) return false;
     const owner = usersById.get(teacher.userId);
     return Boolean(
       owner &&
