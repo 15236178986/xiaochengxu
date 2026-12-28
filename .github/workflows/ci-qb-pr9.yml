@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qingban-pr9-verification-\${{ github.event_name }}-\${{ github.head_ref || github.ref_name }}
+  group: qingban-pr9-verification-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.head_ref || github.ref_name }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
