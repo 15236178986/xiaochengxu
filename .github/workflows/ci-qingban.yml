@@ -10,6 +10,7 @@ on:
       - qb-pr16-teacher-management-panels-20261228
       - qb-pr17-data-center-20261228
       - qb-pr18-my-teachers-20261228
+      - qb-pr19-replay-access-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
