@@ -10,9 +10,9 @@ function assertMode(mode) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
 }
 
-function assertActivePackage(pkg) {
+function assertActivePackage(pkg, action) {
   if (!pkg) throw new Error('课时包不存在');
-  if (pkg.status !== 'active') throw new Error('仅进行中的课时包可以执行该操作');
+  if (pkg.status !== 'active') throw new Error('仅进行中的课时包可以' + action);
 }
 
 function getLedger(pkg) {
@@ -34,7 +34,7 @@ function appendHistory(pkg, entry) {
 
 function buildVoidRemainingUpdate(pkg, by, at, mode) {
   assertMode(mode);
-  assertActivePackage(pkg);
+  assertActivePackage(pkg, '作废剩余课时');
   const ledger = getLedger(pkg);
   if (ledger.remaining < 1) throw new Error('没有可作废的剩余课时');
   const voidedAfter = ledger.voided + ledger.remaining;
@@ -55,7 +55,7 @@ function buildVoidRemainingUpdate(pkg, by, at, mode) {
 
 function buildAdjustRemainingUpdate(pkg, nextRemainingValue, by, at, mode) {
   assertMode(mode);
-  assertActivePackage(pkg);
+  assertActivePackage(pkg, '调整剩余课时');
   const ledger = getLedger(pkg);
   const nextRemaining = Number(nextRemainingValue);
   if (!Number.isSafeInteger(nextRemaining) || nextRemaining < 0) {
@@ -83,7 +83,7 @@ function buildAdjustRemainingUpdate(pkg, nextRemainingValue, by, at, mode) {
 
 function buildSoftDeleteUpdate(pkg, by, at, mode) {
   assertMode(mode);
-  assertActivePackage(pkg);
+  assertActivePackage(pkg, '删除');
   const ledger = getLedger(pkg);
   if (ledger.used > 0 || ledger.pending > 0 || ledger.noShow > 0) {
     throw new Error('存在课程使用记录，不能删除课时包');
