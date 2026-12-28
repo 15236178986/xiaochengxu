@@ -1,6 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
+const { toggleFavoriteTeacherIds, getFavoriteTeachers } = require('./favoriteTeachers');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -60,6 +61,19 @@ async function assertRealTeacher(tx, teacherId) {
     throw Error('教师账号关联不匹配或未明确归属真实数据，已停止操作');
   }
   return teacher;
+}
+
+function filterOwnedTeachersForMode(teachers, users, mode) {
+  const usersById=new Map((users||[]).map(user=>[user._id,user]));
+  const adminUsers=(users||[]).filter(user=>user.role==='admin');
+  const adminIds=new Set(adminUsers.map(user=>user._id));
+  const adminTeacherIds=new Set(adminUsers.map(user=>user.teacherId).filter(Boolean));
+  return (teachers||[]).filter(teacher=>{
+    if(!teacher||teacher.status==='deleted'||teacher.isAdmin||!teacher.userId||!isRecordForMode(teacher,mode))return false;
+    const owner=usersById.get(teacher.userId);
+    return Boolean(owner&&owner.role==='teacher'&&owner.teacherId===teacher._id&&
+      isRecordForMode(owner,mode)&&!adminIds.has(owner._id)&&!adminTeacherIds.has(teacher._id));
+  });
 }
 
 function getModeMarker(mode) {
@@ -144,7 +158,7 @@ exports.main = async (event) => {
             !adminIds.has(t.userId) &&
             !adminTeacherIds.has(t._id)
           );
-        })).map(sanitizeTeacher);
+        })).map(teacher=>({...sanitizeTeacher(teacher),isFavorite:(student.favoriteTeacherIds||[]).includes(teacher._id)}));
       if (subject && subject !== '全部') {
         list = list.filter((t) => (t.subjects || []).includes(subject));
       }
@@ -174,15 +188,62 @@ exports.main = async (event) => {
       };
     }
 
+    if (action === 'toggleFavoriteTeacher') {
+      const { teacherId } = event;
+      if (!teacherId) return { ok:false,message:'缺少教师ID' };
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
+        return { ok:false,message:'真实数据管理员预览仅支持查看，不能修改收藏' };
+      }
+      const result = await db.runTransaction(async tx => {
+        const currentStudent = await assertStudentForMode(tx, student._id, mode);
+        const currentIds = Array.isArray(currentStudent.favoriteTeacherIds) ? currentStudent.favoriteTeacherIds : [];
+        const alreadyFavorite = currentIds.includes(teacherId);
+        const teacher = alreadyFavorite
+          ? await assertTeacherForMode(tx, teacherId, mode)
+          : await assertPublicTeacherForMode(tx, teacherId, mode);
+        if (!teacher || teacher.status === 'deleted') throw Error('教师资料不存在，不能收藏');
+        const next = toggleFavoriteTeacherIds(currentIds, teacherId);
+        await tx.collection('users').doc(currentStudent._id).update({
+          data:{favoriteTeacherIds:next.favoriteTeacherIds,updatedAt:nowIso}
+        });
+        return next;
+      });
+      return {ok:true,...result,message:result.isFavorite?'已加入我的老师':'已从我的老师移除'};
+    }
+
+    if (action === 'listMyTeachers') {
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const [allTeachers,allUsers] = await Promise.all([
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users'))
+      ]);
+      const ownedTeachers=filterOwnedTeachersForMode(allTeachers,allUsers,mode);
+      const favorites=getFavoriteTeachers(student.favoriteTeacherIds,ownedTeachers);
+      const teachers=favorites.map(teacher=>{
+        const canBook=teacher.status!=='off'&&teacher.status!=='voided'&&teacher.status!=='deleted'&&
+          teacher.isListed!==false&&teacher.auditStatus==='approved'&&!teacher.isBlacklisted&&!teacher.dispatchPaused;
+        const safe=sanitizeTeacher(teacher);
+        return {...safe,isFavorite:true,canBook,availabilityLabel:canBook?'可预约':(teacher.status==='off'?'已下架':(teacher.status==='voided'?'合作已终止':'暂不可预约')),favoriteLabel:'移出我的老师'};
+      });
+      return {ok:true,teachers};
+    }
+
     if (action === 'getTeacherDetail') {
       const { teacherId } = event;
       const tRes = await db.collection('teachers').doc(teacherId).get();
       const t = tRes.data;
+      const allUsers = await getAllRows(db.collection('users'));
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const isFavorite = (student.favoriteTeacherIds || []).includes(teacherId);
       const publicTeacher = isPreviewAdmin
-        ? filterPublicTeachersForMode([t], await getAllRows(db.collection('users')), previewMode).length > 0
+        ? filterPublicTeachersForMode([t], allUsers, previewMode).length > 0
         : await isPublicTeacher(t);
-      if (!publicTeacher || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
-        return { ok: false, message: '该老师暂不可预约' };
+      const savedTeacher = isFavorite && filterOwnedTeachersForMode([t],allUsers,mode).length > 0;
+      const canBook = Boolean(publicTeacher && t && t.status!=='deleted' && t.status!=='voided' &&
+        t.status!=='off' && t.isListed!==false && t.auditStatus==='approved' && !t.isBlacklisted && !t.dispatchPaused);
+      if (!canBook && !savedTeacher) {
+        return { ok:false,message:'该老师暂不可预约，且不在你的我的老师列表中' };
       }
       const rawActivePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
       const activePackages = isPreviewAdmin
@@ -196,8 +257,10 @@ exports.main = async (event) => {
         : rawActivePackages.filter(pkg => isRecordForMode(pkg, 'real'));
       return {
         ok: true,
-        teacher: sanitizeTeacher(t),
+        teacher: {...sanitizeTeacher(t),isFavorite,canBook},
         activePackages,
+        canBook,
+        availabilityMessage:canBook?'':(t.status==='off'?'该老师已下架，暂不可新预约':(t.status==='voided'?'该老师已终止合作，历史资料仍可查看':'该老师暂不可新预约')),
         quota: {
           trialUsedCount: Number(student.trialUsedCount || 0),
           trialQuota: Number(student.trialQuota || 0),
