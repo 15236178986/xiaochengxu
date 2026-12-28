@@ -1,0 +1,173 @@
+'use strict';
+
+const cloud = require('wx-server-sdk');
+const h = require('./helpers');
+
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+
+exports.main = async (event = {}) => {
+  const { action } = event;
+  const caller = event.__testCaller || { role: h.ROLES.ADMIN, isRealAdmin: true, accountId: 'adm_demo_001', name: '管理员' };
+  const dataMode = h.normalizeDataMode(event.dataMode, caller);
+
+  try {
+    if (action === 'listStudents') {
+      h.assertRealAdmin(caller);
+      const res = await db.collection('students').where(h.buildDataModeQuery({}, dataMode)).get();
+      let list = res.data || [];
+      if (event.keyword) {
+        const kw = String(event.keyword).trim().toLowerCase();
+        list = list.filter((s) => String(s.name || '').toLowerCase().includes(kw));
+      }
+      if (event.status) {
+        list = list.filter((s) => s.status === event.status);
+      }
+      return { ok: true, dataMode, data: list };
+    }
+
+    if (action === 'getStudentDetail') {
+      const studentId = String(event.studentId || '').trim();
+      if (caller.role === h.ROLES.STUDENT && caller.accountId !== studentId) {
+        return { ok: false, code: 'FORBIDDEN', error: '仅可查看本人信息' };
+      }
+      const stuRes = await db.collection('students').where(h.buildDataModeQuery({ studentId }, dataMode)).limit(1).get();
+      if (!stuRes.data || stuRes.data.length === 0) return { ok: false, error: '未找到学生' };
+      const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ studentId }, dataMode)).get();
+      const bkgRes = await db.collection('bookings').where(h.buildDataModeQuery({ studentId }, dataMode)).get();
+      const cmpRes = await db.collection('complaints').where(h.buildDataModeQuery({ studentId }, dataMode)).get();
+      return {
+        ok: true,
+        data: {
+          student: h.sanitizeForClient(stuRes.data[0], caller.role),
+          packages: h.sanitizeListForClient(pkgRes.data || [], caller.role),
+          bookings: h.sanitizeListForClient(bkgRes.data || [], caller.role),
+          complaints: h.sanitizeListForClient(cmpRes.data || [], caller.role)
+        }
+      };
+    }
+
+    if (action === 'createLessonPackage') {
+      h.assertRealAdmin(caller);
+      const { studentId, teacherId, subject, initialLessons } = event;
+      const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ studentId, teacherId, subject }, dataMode)).get();
+      if (h.hasActivePackage(pkgRes.data || [], studentId, teacherId, subject, dataMode)) {
+        return { ok: false, code: 'DUPLICATE_ACTIVE_PACKAGE', error: '同一学生+教师+科目已存在进行中的课时包，请使用追加录（追加课时）' };
+      }
+      const lessons = Number(initialLessons || 0);
+      const now = Date.now();
+      const pkg = {
+        packageId: `pkg_${now}_${Math.floor(Math.random() * 10000)}`,
+        studentId,
+        teacherId,
+        subject,
+        status: h.PACKAGE_STATUS.ACTIVE,
+        initialLessons: lessons,
+        totalLessons: lessons,
+        remainingLessons: lessons,
+        appendRecords: [],
+        changeSnapshots: [],
+        frozen: false,
+        dataMode,
+        isDeleted: false,
+        createdAt: now,
+        updatedAt: now
+      };
+      await db.collection('lessonPackages').add({ data: pkg });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'package_create',
+          targetType: 'lessonPackage',
+          targetId: pkg.packageId,
+          dataMode,
+          after: { studentId, teacherId, subject, initialLessons: lessons }
+        })
+      });
+      return { ok: true, data: pkg };
+    }
+
+    if (action === 'topUpPackage') {
+      h.assertRealAdmin(caller);
+      const { packageId, deltaLessons, note } = event;
+      const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
+      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课时包' };
+      const current = pkgRes.data[0];
+      const updated = h.applyPackageTopUp(current, deltaLessons, caller.name, note);
+      await db.collection('lessonPackages').doc(current._id).update({
+        data: {
+          initialLessons: updated.initialLessons,
+          totalLessons: updated.totalLessons,
+          remainingLessons: updated.remainingLessons,
+          appendRecords: updated.appendRecords,
+          updatedAt: updated.updatedAt
+        }
+      });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'package_top_up',
+          targetType: 'lessonPackage',
+          targetId: packageId,
+          dataMode,
+          before: { totalLessons: current.totalLessons, remainingLessons: current.remainingLessons },
+          after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons }
+        })
+      });
+      return { ok: true, data: updated };
+    }
+
+    if (action === 'modifyRemainingLessons') {
+      h.assertRealAdmin(caller);
+      const { packageId, newRemaining, note } = event;
+      const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
+      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课时包' };
+      const current = pkgRes.data[0];
+      const updated = h.modifyRemainingLessons(current, newRemaining, caller.name, note);
+      await db.collection('lessonPackages').doc(current._id).update({
+        data: {
+          initialLessons: updated.initialLessons,
+          totalLessons: updated.totalLessons,
+          remainingLessons: updated.remainingLessons,
+          changeSnapshots: updated.changeSnapshots,
+          updatedAt: updated.updatedAt
+        }
+      });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'package_modify_remaining',
+          targetType: 'lessonPackage',
+          targetId: packageId,
+          dataMode,
+          before: { totalLessons: current.totalLessons, remainingLessons: current.remainingLessons },
+          after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons }
+        })
+      });
+      return { ok: true, data: updated };
+    }
+
+    if (action === 'softDeleteStudent') {
+      h.assertRealAdmin(caller);
+      const studentId = String(event.studentId || '').trim();
+      const res = await db.collection('students').where(h.buildDataModeQuery({ studentId }, dataMode)).limit(1).get();
+      if (!res.data || res.data.length === 0) return { ok: false, error: '未找到学生' };
+      await db.collection('students').doc(res.data[0]._id).update({ data: { isDeleted: true, deletedAt: Date.now() } });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'student_regret_delete',
+          targetType: 'student',
+          targetId: studentId,
+          dataMode,
+          after: { isDeleted: true }
+        })
+      });
+      return { ok: true, data: { studentId, isDeleted: true } };
+    }
+
+    return { ok: false, error: `未知操作: ${action}` };
+  } catch (err) {
+    return { ok: false, code: err.code || 'INTERNAL_ERROR', error: err.message };
+  }
+};

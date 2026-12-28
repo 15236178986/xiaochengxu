@@ -1,0 +1,21 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">我的课程与 7 天回放</view><view class="muted">回放有效期自回执确认发送时间起 7 天内有效</view></view>
+  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
+    <view class="row-gap" style="margin-top:12rpx;">
+      <button wx:if="{{item.status === 'receipt_sent'}}" class="btn-primary" bindtap="confirm" data-id="{{item.bookingId}}">确认消课</button>
+      <button class="btn-danger" bindtap="openComplaint" data-item="{{item}}">发起投诉</button>
+    </view>
+  </view>
+  <view wx:if="{{complaintForm}}" class="modal-mask" bindtap="closeComplaint">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">发起投诉（强制绑定三要素）</view>
+      <view class="muted">具体课程：{{complaintForm.bookingId}} · 具体老师：{{complaintForm.teacherId}}</view>
+      <textarea placeholder="请填写具体问题（必填）" bindinput="onComplaintInput" style="width:100%;height:160rpx;background:#f8fafc;padding:16rpx;margin:16rpx 0;" />
+      <button class="btn-primary" bindtap="submitComplaint">提交投诉</button>
+    </view>
+  </view>
+
+</view>
+<view-switcher />

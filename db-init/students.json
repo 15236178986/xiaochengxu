@@ -1,0 +1,26 @@
+[
+  {
+    "studentId": "stu_demo_001",
+    "accountId": "stu_demo_001",
+    "name": "王嘉禾",
+    "gradeLevel": "高二",
+    "subjects": [
+      "高中数学"
+    ],
+    "trialQuotaRemaining": 2,
+    "compensationTrialRemaining": 1,
+    "regularHoursRemaining": 10,
+    "usedTrialCount": 2,
+    "internalReferencePrice": 99,
+    "relatedTeacherIds": [
+      "tch_demo_001"
+    ],
+    "pendingComplaintCount": 1,
+    "pendingConfirmCount": 1,
+    "status": "active",
+    "expiresAt": 1806228000000,
+    "dataMode": "demo",
+    "isDeleted": false,
+    "updatedAt": 1798452000000
+  }
+]

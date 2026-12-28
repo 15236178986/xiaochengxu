@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "教学工作台",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

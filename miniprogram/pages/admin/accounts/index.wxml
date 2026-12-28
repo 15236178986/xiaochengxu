@@ -1,0 +1,27 @@
+<view class="page-wrap">
+
+  <view class="tab-bar">
+    <view class="tab-item {{activeRole === 'teacher' ? 'tab-item-active' : ''}}" data-role="teacher" bindtap="switchRole">老师账号</view>
+    <view class="tab-item {{activeRole === 'student' ? 'tab-item-active' : ''}}" data-role="student" bindtap="switchRole">学生账号</view>
+  </view>
+  <view class="card row-between">
+    <view>
+      <view class="card-title" style="margin:0;">邀请码管理</view>
+      <view class="muted">支持设置有效期与作废重发，管理员豁免有效期且防自锁</view>
+    </view>
+    <button class="btn-primary" bindtap="issueInvite">发放邀请码</button>
+  </view>
+  <view wx:for="{{list}}" wx:key="accountId" class="card" bindtap="openDetail" data-id="{{item.accountId}}">
+    <view class="row-between">
+      <text class="card-title" style="margin:0;">{{item.name}}</text>
+      <text class="badge {{item.loginAllowed ? 'badge-ok' : ''}}">{{item.loginAllowed ? '可登录' : '已停用/过期'}}</text>
+    </view>
+    <view class="row-gap" style="margin-top:16rpx;">
+      <button class="btn-ghost" catchtap="renewAccount" data-id="{{item.accountId}}">手动续期</button>
+      <button class="btn-ghost" catchtap="disableAccount" data-id="{{item.accountId}}">停用</button>
+      <button class="btn-danger" catchtap="softDeleteAccount" data-id="{{item.accountId}}">后悔键删除</button>
+    </view>
+  </view>
+
+</view>
+<view-switcher />

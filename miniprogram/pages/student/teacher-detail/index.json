@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "老师详情",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index",
+    "video-card": "/components/video-card/index",
+    "avatar-empty": "/components/avatar-empty/index"
+  }
+}

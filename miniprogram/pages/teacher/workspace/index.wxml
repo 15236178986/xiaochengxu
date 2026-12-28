@@ -1,0 +1,23 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">待办约课与课堂回执</view><view class="muted">提交回执时全部输入框必填，确认发送时间起算 7 天回放权限</view></view>
+  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
+    <button wx:if="{{item.status === 'confirmed'}}" class="btn-primary" style="margin-top:12rpx;" bindtap="openReceipt" data-item="{{item}}">填写课堂回执</button>
+  </view>
+  <view wx:if="{{receiptForm}}" class="modal-mask" bindtap="closeReceipt">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">课堂回执（全部必填）</view>
+      <input placeholder="回放链接（必填）" bindinput="onInput" data-key="replayUrl" />
+      <input placeholder="课堂反馈（必填）" bindinput="onInput" data-key="classFeedback" />
+      <input placeholder="课堂信息（必填）" bindinput="onInput" data-key="classInfo" />
+      <input placeholder="上课日期（必填）" bindinput="onInput" data-key="classDate" />
+      <input placeholder="课堂时长分钟（必填）" type="number" bindinput="onInput" data-key="durationMinutes" />
+      <input placeholder="学生表现（必填）" bindinput="onInput" data-key="studentPerformance" />
+      <input placeholder="课后作业（必填）" bindinput="onInput" data-key="homework" />
+      <button class="btn-primary" style="margin-top:16rpx;" bindtap="submitReceipt">确认发送回执</button>
+    </view>
+  </view>
+
+</view>
+<view-switcher />

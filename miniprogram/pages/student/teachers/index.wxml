@@ -1,0 +1,15 @@
+<view class="page-wrap">
+
+  <view class="card"><input placeholder="搜索老师姓名或院校" bindinput="onSearch" /></view>
+  <view wx:for="{{list}}" wx:key="teacherId" class="card" bindtap="openTeacher" data-id="{{item.teacherId}}">
+    <view class="row-gap">
+      <avatar-empty src="{{item.avatarUrl}}" name="{{item.name}}" />
+      <view>
+        <view class="card-title" style="margin:0;">{{item.name}}</view>
+        <view class="muted">{{item.school}} · {{item.grade}}</view>
+      </view>
+    </view>
+  </view>
+
+</view>
+<view-switcher />

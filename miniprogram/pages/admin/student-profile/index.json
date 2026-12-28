@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "学生资料卡",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

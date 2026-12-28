@@ -1,0 +1,3 @@
+.vs-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; color: #fff; padding: 14rpx 20rpx; display: flex; align-items: center; justify-content: space-between; z-index: 900; font-size: 22rpx; }
+.vs-btn { padding: 8rpx 16rpx; border-radius: 8rpx; background: rgba(255,255,255,0.16); color: #fff; margin-left: 8rpx; }
+.vs-btn-active { background: #38bdf8; color: #0f172a; font-weight: 600; }

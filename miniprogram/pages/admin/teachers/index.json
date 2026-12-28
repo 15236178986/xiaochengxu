@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "教师管理",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index",
+    "avatar-empty": "/components/avatar-empty/index"
+  }
+}

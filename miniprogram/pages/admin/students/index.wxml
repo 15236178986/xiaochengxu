@@ -1,0 +1,37 @@
+<view class="page-wrap">
+
+  <view class="tab-bar">
+    <view class="tab-item {{tab === 'list' ? 'tab-item-active' : ''}}" data-tab="list" bindtap="switchTab">学生列表</view>
+    <view class="tab-item {{tab === 'ops' ? 'tab-item-active' : ''}}" data-tab="ops" bindtap="switchTab">操作数据页</view>
+  </view>
+  <block wx:if="{{tab === 'list'}}">
+    <view wx:for="{{list}}" wx:key="studentId" class="card" bindtap="openModal" data-item="{{item}}">
+      <view class="row-between">
+        <view>
+          <view class="card-title" style="margin:0;">{{item.name}}（{{item.gradeLevel}}）</view>
+          <view class="muted">试课额度 {{item.trialQuotaRemaining}} · 补偿试课额度 {{item.compensationTrialRemaining}} · 正课课时 {{item.regularHoursRemaining}}</view>
+        </view>
+        <text wx:if="{{item.pendingComplaintCount > 0 || item.pendingConfirmCount > 0}}" class="badge">待处理</text>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="card">
+      <view class="card-title">学生操作数据概览</view>
+      <view class="muted">在册学生数：{{list.length}} · 支持筛选、排序、续期、追加课时与后悔键删除</view>
+    </view>
+  </block>
+  <view wx:if="{{selected}}" class="modal-mask" bindtap="closeModal">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">{{selected.name}} · 学生管理</view>
+      <view class="row-gap" style="margin-bottom:20rpx;">
+        <button class="btn-primary" bindtap="goLevel3" data-page="student-profile">学生资料卡</button>
+        <button class="btn-ghost" bindtap="goLevel3" data-page="student-packages">课程与课时记录</button>
+        <button class="btn-ghost" bindtap="goLevel3" data-page="student-bookings">约课与投诉记录</button>
+      </view>
+      <button class="btn-danger" bindtap="regretDelete">后悔键删除</button>
+    </view>
+  </view>
+
+</view>
+<view-switcher />

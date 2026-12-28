@@ -1,0 +1,9 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">课时包总览</view><view class="muted">老师端仅展示总课时数与剩余课时</view></view>
+  <view wx:for="{{packages}}" wx:key="packageId" class="card">
+    <view class="row-between"><text>{{item.subject}}</text><text class="muted">总课时 {{item.totalLessons}} · 剩余 {{item.remainingLessons}}</text></view>
+  </view>
+
+</view>
+<view-switcher />

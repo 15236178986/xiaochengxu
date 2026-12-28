@@ -1,0 +1,29 @@
+<view class="page-wrap">
+
+  <view class="card row-between">
+    <view>
+      <view class="card-title" style="margin:0;">当前数据模式</view>
+      <view class="muted">严格隔离演示数据与真实数据</view>
+    </view>
+    <view class="row-gap">
+      <button class="{{dataMode === 'demo' ? 'btn-primary' : 'btn-ghost'}}" data-mode="demo" bindtap="switchMode">演示数据</button>
+      <button class="{{dataMode === 'real' ? 'btn-primary' : 'btn-ghost'}}" data-mode="real" bindtap="switchMode">真实数据</button>
+    </view>
+  </view>
+  <view class="card">
+    <view class="card-title">四分类数据中心</view>
+    <view class="muted">学生订单：{{overview.studentOrders}} · 教师订单：{{overview.teacherOrders}} · 学生课程：{{overview.studentCourses}} · 教师课程：{{overview.teacherCourses}}</view>
+  </view>
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title" style="margin:0;">存量未分类记录排查</view>
+      <button class="btn-ghost" bindtap="scan">执行只读盘点</button>
+    </view>
+  </view>
+  <view class="card">
+    <view class="card-title">独立操作记录总览（{{logs.length}}）</view>
+    <view wx:for="{{logs}}" wx:key="logId" class="muted" style="margin-top:6rpx;">{{item.actorName}} · {{item.action}} · {{item.targetType}}({{item.targetId}})</view>
+  </view>
+
+</view>
+<view-switcher />

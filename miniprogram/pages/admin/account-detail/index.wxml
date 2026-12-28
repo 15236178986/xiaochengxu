@@ -1,0 +1,17 @@
+<view class="page-wrap">
+
+  <view class="card">
+    <view class="card-title">{{detail.account.name || '账号资料'}}</view>
+    <view class="muted">身份：{{detail.account.role === 'teacher' ? '老师' : '学生'}} · 状态：{{detail.account.loginAllowed ? '正常可登录' : '已停用/过期'}}</view>
+  </view>
+  <view class="card">
+    <view class="card-title">关联课时包（{{detail.packages.length}}）</view>
+    <view wx:for="{{detail.packages}}" wx:key="packageId" class="muted">{{item.subject}} · 总课时 {{item.totalLessons}} / 剩余 {{item.remainingLessons}}</view>
+  </view>
+  <view class="card">
+    <view class="card-title">关联课程与约课（{{detail.bookings.length}}）</view>
+    <view wx:for="{{detail.bookings}}" wx:key="bookingId" class="muted">{{item.subject}} · 状态：{{item.status}}</view>
+  </view>
+
+</view>
+<view-switcher />

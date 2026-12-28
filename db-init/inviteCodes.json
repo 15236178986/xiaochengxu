@@ -1,0 +1,13 @@
+[
+  {
+    "code": "QB-TCH-DEMO01",
+    "targetRole": "teacher",
+    "status": "active",
+    "expiresAt": 1799056800000,
+    "issuedBy": "adm_demo_001",
+    "redeemedBy": "",
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1798365600000
+  }
+]

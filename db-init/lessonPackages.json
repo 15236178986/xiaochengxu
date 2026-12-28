@@ -1,0 +1,31 @@
+[
+  {
+    "packageId": "pkg_demo_001",
+    "studentId": "stu_demo_001",
+    "teacherId": "tch_demo_001",
+    "subject": "高中数学",
+    "status": "active",
+    "initialLessons": 8,
+    "totalLessons": 12,
+    "remainingLessons": 10,
+    "appendRecords": [
+      {
+        "recordId": "topup_demo_001",
+        "deltaLessons": 4,
+        "beforeTotal": 8,
+        "afterTotal": 12,
+        "beforeRemaining": 6,
+        "afterRemaining": 10,
+        "operatorName": "林教务（管理员）",
+        "note": "追加录：期中续报 4 课时",
+        "createdAt": 1798020000000
+      }
+    ],
+    "changeSnapshots": [],
+    "frozen": false,
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1796724000000,
+    "updatedAt": 1798020000000
+  }
+]

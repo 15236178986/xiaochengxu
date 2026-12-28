@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "个人资料",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index",
+    "avatar-empty": "/components/avatar-empty/index"
+  }
+}

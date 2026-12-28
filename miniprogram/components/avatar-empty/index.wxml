@@ -1,0 +1,2 @@
+<image wx:if="{{src}}" class="ae-img" src="{{src}}" mode="aspectFill" />
+<view wx:else class="ae-fallback">{{initial}}</view>

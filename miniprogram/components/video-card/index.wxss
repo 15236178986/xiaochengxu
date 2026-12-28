@@ -1,0 +1,8 @@
+.vc-card { border-radius: 16rpx; overflow: hidden; background: #0f172a; color: #fff; }
+.vc-cover { position: relative; width: 100%; padding-top: 56.25%; background: linear-gradient(135deg, #1e3a5f 0%, #334155 100%); }
+.vc-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20rpx; }
+.vc-play { width: 88rpx; height: 88rpx; border-radius: 50%; background: rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center; font-size: 36rpx; margin-bottom: 12rpx; }
+.vc-title { font-size: 28rpx; font-weight: 600; text-align: center; }
+.vc-sub { font-size: 22rpx; opacity: 0.85; margin-top: 6rpx; }
+.vc-sheet-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 1000; display: flex; align-items: flex-end; }
+.vc-sheet { width: 100%; background: #fff; color: #1f2937; border-radius: 28rpx 28rpx 0 0; padding: 32rpx; box-sizing: border-box; }

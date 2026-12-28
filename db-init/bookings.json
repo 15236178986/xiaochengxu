@@ -1,0 +1,40 @@
+[
+  {
+    "bookingId": "bkg_demo_001",
+    "studentId": "stu_demo_001",
+    "teacherId": "tch_demo_001",
+    "packageId": "pkg_demo_001",
+    "subject": "高中数学",
+    "quotaType": "regular",
+    "scheduledAt": 1798279200000,
+    "status": "receipt_sent",
+    "classFinished": true,
+    "receiptId": "rcp_demo_001",
+    "receiptConfirmedSentAt": 1798365600000,
+    "autoConfirmAt": 1798538400000,
+    "consumptionConfirmed": false,
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1798192800000,
+    "updatedAt": 1798365600000
+  },
+  {
+    "bookingId": "bkg_demo_002",
+    "studentId": "stu_demo_001",
+    "teacherId": "tch_demo_001",
+    "packageId": "pkg_demo_001",
+    "subject": "高中数学",
+    "quotaType": "regular",
+    "scheduledAt": 1798624800000,
+    "status": "confirmed",
+    "classFinished": false,
+    "receiptId": "",
+    "receiptConfirmedSentAt": null,
+    "autoConfirmAt": null,
+    "consumptionConfirmed": false,
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1798365600000,
+    "updatedAt": 1798365600000
+  }
+]

@@ -1,0 +1,10 @@
+<view class="page-wrap">
+
+  <view class="card">
+    <view class="row-gap"><avatar-empty src="" name="师" /><view><view class="card-title" style="margin:0;">老师资料维护</view><view class="muted">无形象照时默认展示首字头像</view></view></view>
+  </view>
+  <view class="card"><view class="card-title">客情补偿额度</view><view class="muted">3 小时客情补偿额度（可用于关怀与补偿场景）</view></view>
+  <view class="card"><view class="card-title">企微 3 人群对接</view><view class="muted">企微二维码待上传，请先复制对接暗号完成对接</view></view>
+
+</view>
+<view-switcher />

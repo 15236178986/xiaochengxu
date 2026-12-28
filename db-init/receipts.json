@@ -1,0 +1,22 @@
+[
+  {
+    "receiptId": "rcp_demo_001",
+    "bookingId": "bkg_demo_001",
+    "teacherId": "tch_demo_001",
+    "studentId": "stu_demo_001",
+    "replayUrl": "https://meeting.tencent.com/crm/demo-replay-001",
+    "replayExtractCode": "2026",
+    "classFeedback": "函数单调性与导数应用掌握较好，压轴题分类讨论仍需加强。",
+    "classInfo": "高二数学 · 导数综合突破第 2 讲",
+    "classDate": "2026-12-26",
+    "durationMinutes": 60,
+    "studentPerformance": "课堂专注度高，主动提问 3 次",
+    "homework": "完成导数单调性专项练习第 1-6 题",
+    "confirmedSentAt": 1798365600000,
+    "replayExpiresAt": 1798970400000,
+    "status": "sent",
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1798365600000
+  }
+]

@@ -1,0 +1,10 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">关联课程与约课进度（{{bookings.length}}）</view></view>
+  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
+    <view class="muted">学员编号：{{item.studentId}}</view>
+  </view>
+
+</view>
+<view-switcher />

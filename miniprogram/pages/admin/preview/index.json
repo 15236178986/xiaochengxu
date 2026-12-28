@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "管理预览",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

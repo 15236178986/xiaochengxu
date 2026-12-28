@@ -1,0 +1,10 @@
+<view class="page-wrap">
+
+  <view class="card">
+    <view class="card-title">{{student.name}}</view>
+    <view class="muted">年级：{{student.gradeLevel}} · 已用试课次数：{{student.usedTrialCount}} / 6</view>
+    <view class="muted">试课额度：{{student.trialQuotaRemaining}} · 补偿试课额度：{{student.compensationTrialRemaining}} · 正课课时：{{student.regularHoursRemaining}}</view>
+  </view>
+
+</view>
+<view-switcher />

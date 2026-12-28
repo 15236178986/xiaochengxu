@@ -1,0 +1,11 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">课堂回执记录（{{receipts.length}}）</view><view class="muted">回放有效期按「回执确认发送时间 + 7 天」起算</view></view>
+  <view wx:for="{{receipts}}" wx:key="receiptId" class="card">
+    <view class="card-title">{{item.classInfo}}</view>
+    <view class="muted">日期：{{item.classDate}} · 时长：{{item.durationMinutes}} 分钟</view>
+    <view class="muted">反馈：{{item.classFeedback}}</view>
+  </view>
+
+</view>
+<view-switcher />

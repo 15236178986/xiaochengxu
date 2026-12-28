@@ -1,0 +1,23 @@
+<view class="page-wrap">
+
+  <view class="card">
+    <view class="row-gap">
+      <avatar-empty src="{{teacher.avatarUrl}}" name="{{teacher.name}}" />
+      <view>
+        <view class="card-title" style="margin:0;">{{teacher.name}}</view>
+        <view class="muted">{{teacher.school}} · {{teacher.grade}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="card">
+    <view class="card-title">试讲展示</view>
+    <video-card title="试讲展示" url="{{teacher.trialVideoUrl}}" extractCode="{{teacher.trialVideoCode}}" />
+  </view>
+  <view class="card">
+    <view class="card-title">企微 3 人群对接</view>
+    <view class="muted">{{teacher.wecomEmpty.tip}}</view>
+    <button class="btn-ghost" style="margin-top:12rpx;" bindtap="copyDock">一键复制对接暗号</button>
+  </view>
+
+</view>
+<view-switcher />

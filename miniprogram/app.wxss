@@ -1,0 +1,131 @@
+page {
+  background-color: #f5f7fa;
+  color: #1f2937;
+  font-size: 28rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+}
+
+.page-wrap {
+  padding: 24rpx;
+  padding-bottom: 120rpx;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.04);
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 12rpx;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row-gap {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: #6b7280;
+  font-size: 24rpx;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.badge-info {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.badge-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.btn-primary {
+  background: #1e3a5f;
+  color: #ffffff;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  padding: 16rpx 24rpx;
+}
+
+.btn-ghost {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-radius: 12rpx;
+  font-size: 26rpx;
+  padding: 14rpx 22rpx;
+}
+
+.btn-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 12rpx;
+  font-size: 26rpx;
+  padding: 14rpx 22rpx;
+}
+
+.tab-bar {
+  display: flex;
+  background: #ffffff;
+  border-radius: 14rpx;
+  padding: 8rpx;
+  margin-bottom: 20rpx;
+}
+
+.tab-item {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  border-radius: 10rpx;
+  font-size: 28rpx;
+  color: #475569;
+}
+
+.tab-item-active {
+  background: #1e3a5f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.modal-sheet {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 32rpx;
+  box-sizing: border-box;
+  max-height: 82vh;
+  overflow-y: auto;
+}

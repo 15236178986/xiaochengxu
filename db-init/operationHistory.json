@@ -1,0 +1,21 @@
+[
+  {
+    "logId": "log_demo_001",
+    "dataMode": "demo",
+    "actorId": "adm_demo_001",
+    "actorName": "林教务（管理员）",
+    "actorRole": "admin",
+    "action": "package_top_up",
+    "targetType": "lessonPackage",
+    "targetId": "pkg_demo_001",
+    "beforeSummary": {
+      "totalLessons": 8,
+      "remainingLessons": 6
+    },
+    "afterSummary": {
+      "totalLessons": 12,
+      "remainingLessons": 10
+    },
+    "createdAt": 1798020000000
+  }
+]

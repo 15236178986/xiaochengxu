@@ -1,0 +1,15 @@
+<view class="page-wrap">
+
+  <view class="card">
+    <view class="card-title">{{teacher.name}}</view>
+    <view class="muted">院校：{{teacher.school}} · 年级：{{teacher.grade}} · 内部等级：{{teacher.internalLevel}}</view>
+    <view class="muted" style="margin-top:8rpx;">{{teacher.avatarFallback.tip}}</view>
+    <view class="muted" style="margin-top:8rpx;">{{teacher.wecomEmpty.tip}}</view>
+  </view>
+  <view class="card">
+    <view class="card-title">试讲视频外链</view>
+    <video-card title="试讲视频" url="{{teacher.trialVideoUrl}}" extractCode="{{teacher.trialVideoCode}}" />
+  </view>
+
+</view>
+<view-switcher />

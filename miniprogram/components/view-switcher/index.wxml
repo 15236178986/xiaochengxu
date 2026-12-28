@@ -1,0 +1,8 @@
+<view wx:if="{{isRealAdmin}}" class="vs-bar">
+  <view>模式：{{dataMode === 'demo' ? '演示数据' : '真实数据'}}</view>
+  <view style="display:flex;align-items:center;">
+    <text class="vs-btn {{activeRole === 'admin' ? 'vs-btn-active' : ''}}" data-role="admin" bindtap="onSwitch">管理端</text>
+    <text class="vs-btn {{activeRole === 'teacher' ? 'vs-btn-active' : ''}}" data-role="teacher" bindtap="onSwitch">老师端</text>
+    <text class="vs-btn {{activeRole === 'student' ? 'vs-btn-active' : ''}}" data-role="student" bindtap="onSwitch">学生端</text>
+  </view>
+</view>

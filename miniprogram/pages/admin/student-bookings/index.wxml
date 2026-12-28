@@ -1,0 +1,16 @@
+<view class="page-wrap">
+
+  <view class="card"><view class="card-title">约课记录（{{bookings.length}}）</view></view>
+  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
+  </view>
+  <view class="card"><view class="card-title">独立投诉登记记录（{{complaints.length}}）</view></view>
+  <view wx:for="{{complaints}}" wx:key="complaintId" class="card">
+    <view class="row-between"><text>关联课程：{{item.bookingId}}</text><text class="badge">{{item.status}}</text></view>
+    <view class="muted">关联老师：{{item.teacherId}}</view>
+    <view style="margin-top:6rpx;">问题：{{item.issueDescription}}</view>
+    <button wx:if="{{item.status !== 'resolved'}}" class="btn-primary" style="margin-top:12rpx;" bindtap="resolve" data-id="{{item.complaintId}}">标记已处理</button>
+  </view>
+
+</view>
+<view-switcher />

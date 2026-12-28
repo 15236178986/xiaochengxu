@@ -1,0 +1,57 @@
+[
+  {
+    "teacherId": "tch_demo_001",
+    "accountId": "tch_demo_001",
+    "name": "陈晓宇",
+    "subjects": [
+      "高中数学",
+      "初中数学"
+    ],
+    "school": "复旦大学 · 数学科学学院",
+    "grade": "大三",
+    "avatarUrl": "",
+    "wecomQrUrl": "",
+    "wecomDockCode": "QB-MATH-2026",
+    "status": "published",
+    "reviewStatus": "approved",
+    "internalLevel": "A",
+    "giftQuotaHours": 3,
+    "giftQuotaUsedHours": 1,
+    "trialCount": 12,
+    "regularCount": 28,
+    "conversionRate": 0.58,
+    "pendingReceiptCount": 1,
+    "trialVideoUrl": "https://meeting.tencent.com/crm/demo-trial-001",
+    "trialVideoCode": "8821",
+    "dataMode": "demo",
+    "isDeleted": false,
+    "updatedAt": 1798452000000
+  },
+  {
+    "teacherId": "tch_demo_002",
+    "accountId": "tch_demo_002",
+    "name": "周思涵",
+    "subjects": [
+      "高中英语"
+    ],
+    "school": "上海交通大学 · 外国语学院",
+    "grade": "研一",
+    "avatarUrl": "",
+    "wecomQrUrl": "",
+    "wecomDockCode": "QB-ENG-2026",
+    "status": "pending_review",
+    "reviewStatus": "pending",
+    "internalLevel": "B",
+    "giftQuotaHours": 3,
+    "giftQuotaUsedHours": 0,
+    "trialCount": 4,
+    "regularCount": 6,
+    "conversionRate": 0.5,
+    "pendingReceiptCount": 0,
+    "trialVideoUrl": "https://pan.baidu.com/s/demo-trial-002",
+    "trialVideoCode": "ab12",
+    "dataMode": "demo",
+    "isDeleted": false,
+    "updatedAt": 1798452000000
+  }
+]

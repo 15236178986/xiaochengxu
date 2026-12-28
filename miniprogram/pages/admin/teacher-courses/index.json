@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "课程数据",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

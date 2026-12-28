@@ -1,0 +1,15 @@
+[
+  {
+    "complaintId": "cmp_demo_001",
+    "studentId": "stu_demo_001",
+    "bookingId": "bkg_demo_001",
+    "teacherId": "tch_demo_001",
+    "issueDescription": "回放链接提取码首次输入提示错误，希望核对更新。",
+    "status": "pending",
+    "adminReply": "",
+    "dataMode": "demo",
+    "isDeleted": false,
+    "createdAt": 1798408800000,
+    "updatedAt": 1798408800000
+  }
+]

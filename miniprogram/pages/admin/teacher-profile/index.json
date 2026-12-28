@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "老师资料卡",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index",
+    "video-card": "/components/video-card/index"
+  }
+}

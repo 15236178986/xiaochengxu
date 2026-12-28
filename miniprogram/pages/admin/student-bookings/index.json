@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "约课与投诉记录",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

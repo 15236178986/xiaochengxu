@@ -1,0 +1,35 @@
+[
+  {
+    "accountId": "adm_demo_001",
+    "name": "林教务（管理员）",
+    "role": "admin",
+    "isRealAdmin": true,
+    "dataMode": "demo",
+    "status": "active",
+    "expiresAt": null,
+    "isDeleted": false,
+    "createdAt": 1795860000000
+  },
+  {
+    "accountId": "tch_demo_001",
+    "name": "陈晓宇",
+    "role": "teacher",
+    "isRealAdmin": false,
+    "dataMode": "demo",
+    "status": "active",
+    "expiresAt": 1814004000000,
+    "isDeleted": false,
+    "createdAt": 1796724000000
+  },
+  {
+    "accountId": "stu_demo_001",
+    "name": "王嘉禾",
+    "role": "student",
+    "isRealAdmin": false,
+    "dataMode": "demo",
+    "status": "active",
+    "expiresAt": 1806228000000,
+    "isDeleted": false,
+    "createdAt": 1797156000000
+  }
+]

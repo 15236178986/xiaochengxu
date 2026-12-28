@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "选老师",
+  "usingComponents": {
+    "view-switcher": "/components/view-switcher/index",
+    "avatar-empty": "/components/avatar-empty/index"
+  }
+}
