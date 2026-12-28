@@ -27,6 +27,9 @@ test('teacher plaza cards expose trial booking, selection/cancel-selection and f
   assert.match(card,/teacher.canBook !== false \|\| teacher.isSelected/);
   assert.match(detailWxml,/canBook && !isSelected/);
   assert.match(detail,/requestedBookingType/);
+  assert.match(detail,/canBook:res\.canBook!==false/);
+  assert.match(detailWxml,/wx:if="\{\{canBook\}\}"/);
+  assert.match(detail,/该老师当前暂不可预约/);
 });
 
 test('My Teachers page is registered and displays selected/favorite teachers, videos, slots and package summaries',()=>{
