@@ -16,7 +16,8 @@ function decorateTeacher(teacher) {
     publicSubjectsText: subjects.join(' / ') || '未填写',
     gradesText: grades.join(' / ') || '未填写',
     portfolioImageCount: images.length,
-    portfolioVideoCount: videos.length
+    portfolioVideoCount: videos.length,
+    lifecycleStatusLabel: teacher.status === 'off' ? '已下架（仍合作）' : (teacher.status === 'voided' ? '已终止合作' : (teacher.status === 'deleted' ? '已删除' : '正常合作'))
   };
 }
 
@@ -60,7 +61,7 @@ Page({
       this.setData({ teachers: list }, () => this.applyFilter());
       if (this.data.selected) {
         const refreshed = list.find((t) => t._id === this.data.selected._id) || null;
-        this.setData({ selected: refreshed });
+        this.setData({ selected: refreshed, detailModalVisible: refreshed ? this.data.detailModalVisible : false, activePanel: refreshed ? this.data.activePanel : 'management' });
       }
       return true;
     }
@@ -73,7 +74,7 @@ Page({
       if (filterKey !== 'all') {
         const st = t.auditStatus || 'pending';
         if (filterKey === 'off') {
-          if (st !== 'off' && st !== 'rejected' && !t.isBlacklisted) return false;
+          if (t.status !== 'off' && t.status !== 'voided' && st !== 'off' && st !== 'rejected' && !t.isBlacklisted) return false;
         } else if (st !== filterKey) {
           return false;
         }
@@ -151,6 +152,27 @@ Page({
       this.setData({ teacherPanelLoading: false, teacherPanelData: res.ok ? res : null });
       if (!res.ok) wx.showToast({ title: res.message || '教师数据读取失败', icon: 'none' });
     }
+  },
+  async onSetTeacherLifecycle(e) {
+    if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
+    const lifecycleAction = e.currentTarget.dataset.action;
+    const teacher = this.data.selected;
+    if (!teacher || !lifecycleAction) return;
+    const messages = {
+      down: { title:'下架教师', content:'教师仍保留合作关系，但会从老师广场下架并暂停新派单；历史课程、课时包和记录不变。' },
+      void: { title:'终止教师合作', content:'该教师合作关系将标记为终止，并停止新派单；历史课程、课时包和操作记录全部保留。' },
+      restore: { title:'重新上架教师', content:'仅恢复正常合作且未被拉黑的教师；教师将重新进入老师广场并恢复派单。' },
+      delete: { title:'删除误创建教师', content:'仅用于误创建教师资料。只要存在任何预约、课程或课时包记录，系统就会拒绝删除。删除采用软删除，数据库保留记录，不做物理删除。' }
+    };
+    const prompt = messages[lifecycleAction];
+    if (!prompt) return;
+    const modal = await wx.showModal({ title:prompt.title, content:prompt.content });
+    if (!modal.confirm) return;
+    const res = await callCloud('admin', { action:'setTeacherLifecycle', teacherId:teacher._id, lifecycleAction });
+    if (!res.ok) return wx.showToast({ title:res.message || '教师状态更新失败', icon:'none' });
+    wx.showToast({ title:res.message || '教师状态已更新', icon:'success' });
+    if (lifecycleAction === 'delete') this.setData({ detailModalVisible:false, selected:null });
+    this.loadData();
   },
   onCloseDetails() {
     if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
