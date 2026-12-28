@@ -25,6 +25,7 @@ Page({
     canWriteStudentActions: true,
     teacherId: '',
     teacher: null,
+    canBook: false,
     isFavorite: false,
     isSelected: false,
     requestedBookingType: '',
@@ -86,6 +87,7 @@ Page({
       const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
       this.setData({
         teacher,
+        canBook:res.canBook!==false,
         isFavorite:Boolean(res.isFavorite),
         isSelected:Boolean(res.isSelected),
         activePackages: res.activePackages || [],
@@ -106,6 +108,7 @@ Page({
     wx.showToast({title:result.isFavorite?'已收藏老师':'已取消收藏',icon:'success'});
   },
   async onSelectTeacher() {
+    if(!this.data.canBook)return wx.showToast({title:'该老师暂不可选择',icon:'none'});
     const result=await callCloud('student',{action:'selectTeacher',teacherId:this.data.teacherId});
     if(!result.ok)return wx.showToast({title:result.message||'选择失败',icon:'none'});
     this.setData({isSelected:true});
@@ -167,6 +170,7 @@ Page({
   },
   async onSubmitBooking() {
     const { teacherId, selectedSubject, bookingType, scheduledAt, selectedPackageId } = this.data;
+    if (!this.data.canBook) return wx.showToast({title:'该老师当前暂不可预约',icon:'none'});
     if (bookingType === 'formal' && !selectedPackageId) {
       wx.showToast({ title: '请先选择正课课时包', icon: 'none' });
       return;
