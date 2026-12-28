@@ -80,6 +80,7 @@ exports.main = async (event) => {
           await tx.collection('teacher_internal').add({data:{teacherId,isDemo:false,dataOrigin:'real',internalGrade:'待评',internalScore:0,trialEvalNote:'',violations:[],pauseUntil:'',settlementMemo:'',updatedAt:now}});
         }
         const newUser = {_openid:openid,isDemo:false,dataOrigin:'real',role,name:finalName,grade:role==='student'?(inputGrade||codeDoc.presetGrade||''):'',targetSubject:'',trialUsedCount:0,trialQuota:role==='student'?trialQuota:0,compTrialQuota:role==='student'?compTrialQuota:0,teacherId,status:'active',inviteCodeUsed:rawCode,createdAt:now};
+        if (role === 'student') { newUser.favoriteTeacherIds = []; newUser.selectedTeacherId = ''; }
         const uAdd = await tx.collection('users').add({data:newUser});
         if (teacherId) await tx.collection('teachers').doc(teacherId).update({data:{userId:uAdd._id,updatedAt:now}});
         await tx.collection('invite_codes').doc(codeDoc._id).update({data:{status:'used',usedByOpenid:openid,usedAt:now}});
