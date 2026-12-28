@@ -541,7 +541,7 @@ exports.main = async (event) => {
           subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,
           noShowLessons:0,voidedLessons:0,remainingLessons:qty,status:'active',
           closeRequestedAt:'',closedAt:'',
-          operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,dataMode}],
+          operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0,dataMode}],
           createdAt:nowIso,updatedAt:nowIso
         }});
       });
