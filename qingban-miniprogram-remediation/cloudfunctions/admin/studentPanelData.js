@@ -38,8 +38,15 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
   const tags=bookingRecords.map(row=>row.lessonTag);
   const complaintRecords=Array.isArray(student.complaintRecords)?student.complaintRecords:
     (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
+  const accountOperationHistory = [
+    ['operationHistory',student.operationHistory],
+    ['trialQuotaHistory',student.trialQuotaHistory],
+    ['compTrialQuotaHistory',student.compTrialQuotaHistory],
+    ['managementGiftHistory',student.managementGiftHistory]
+  ].flatMap(([sourceField,history])=>(Array.isArray(history)?history:[]).map((entry,index)=>({...entry,sourceField,index})));
   const sum=field=>studentPackages.reduce((n,p)=>n+Math.max(0,Number(p[field]||0)),0);
   return {
+    accountOperationHistory,
     student:{
       _id:student._id,name:student.name||'',grade:student.grade||'',
       phone:student.phone||'',school:student.school||'',avatarUrl:student.avatarUrl||'',
@@ -64,7 +71,8 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
       subject:row.subject||'',status:row.status||'',
       totalLessons:Number(row.totalLessons||0),remainingLessons:Number(row.remainingLessons||0),
       pendingLessons:Number(row.pendingLessons||0),usedLessons:Number(row.usedLessons||0),
-      noShowLessons:Number(row.noShowLessons||0),voidedLessons:Number(row.voidedLessons||0)
+      noShowLessons:Number(row.noShowLessons||0),voidedLessons:Number(row.voidedLessons||0),
+      operationHistory:Array.isArray(row.operationHistory)?row.operationHistory:[]
     })),
     bookingRecords,
     courseRecords:bookingRecords.filter(row=>row.isCourse),
