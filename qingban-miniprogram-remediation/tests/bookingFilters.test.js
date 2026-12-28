@@ -1,0 +1,52 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { filterBookings, BOOKING_FILTERS } = require('../miniprogram/utils/bookingFilters');
+const { getReplayExpiryMs, isReplayExpired } = require('../miniprogram/utils/bookingPresentation');
+
+const rows = [
+  { _id:'1', status:'pending_teacher', teacherName:'张老师', subject:'数学', type:'formal', lessonTag:'正课' },
+  { _id:'2', status:'pending_parent_confirm', teacherName:'李老师', subject:'英语', type:'trial', lessonTag:'试听' },
+  { _id:'3', status:'completed', teacherName:'张老师', subject:'物理', type:'formal', lessonTag:'正课' },
+  { _id:'4', status:'cancelled', teacherName:'王老师', subject:'数学', type:'comp_trial', lessonTag:'补偿试课' },
+  { _id:'5', status:'reversed', teacherName:'赵老师', subject:'化学', type:'formal', lessonTag:'正课' }
+];
+
+test('booking categories cover every supported status without overlap', () => {
+  const allStatuses = Object.values(BOOKING_FILTERS).flat();
+  assert.equal(new Set(allStatuses).size, allStatuses.length);
+  assert.deepEqual(new Set(BOOKING_FILTERS.all), new Set([
+    'pending_teacher','confirmed','awaiting_receipt','pending_review','revision_required',
+    'pending_parent_confirm','pending_confirm','completed','teacher_rejected','reversed',
+    'recalled','voided','cancelled','no_show'
+  ]));
+});
+
+test('filterBookings combines category and keyword without mutating source rows', () => {
+  const result = filterBookings(rows, 'pending', '李老师');
+  assert.deepEqual(result.map(row => row._id), ['2']);
+  assert.equal(rows.length, 5);
+});
+
+test('filterBookings searches teacher, subject and lesson type fields case-insensitively', () => {
+  assert.deepEqual(filterBookings(rows, 'all', '物理').map(row => row._id), ['3']);
+  assert.deepEqual(filterBookings(rows, 'all', '试听').map(row => row._id), ['2']);
+  assert.deepEqual(filterBookings(rows, 'all', 'wang').map(row => row._id), []);
+});
+
+test('replay expiry is based on actual completion time, not scheduled appointment time', () => {
+  const completedAt = '2026-12-20T12:00:00.000Z';
+  const booking = { scheduledAt:'2026-12-18T12:00:00.000Z', confirmedAt:completedAt };
+  assert.equal(getReplayExpiryMs(booking), Date.parse(completedAt) + 7 * 86400000);
+});
+
+test('replay expires at seven days after completion and not before', () => {
+  const booking = { confirmedAt:'2026-12-20T12:00:00.000Z' };
+  const expiry = Date.parse('2026-12-27T12:00:00.000Z');
+  assert.equal(isReplayExpired(booking, expiry - 1), false);
+  assert.equal(isReplayExpired(booking, expiry), true);
+  assert.equal(isReplayExpired(booking, expiry + 1), true);
+});
+
+test('replay with missing completion timestamp is treated as unavailable, not given an invented expiry', () => {
+  assert.equal(getReplayExpiryMs({ scheduledAt:'2026-12-20T12:00:00.000Z' }), null);
+});
