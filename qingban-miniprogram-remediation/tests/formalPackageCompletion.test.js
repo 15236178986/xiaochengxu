@@ -99,7 +99,7 @@ for (const item of [
       usedBefore: 2,
       usedAfter: 3
     };
-    if (item.folder === 'student') expectedHistory.dataMode = 'real';
+    if (['student', 'autoConfirm'].includes(item.folder)) expectedHistory.dataMode = 'real';
     assert.deepEqual(pkg.operationHistory[0], expectedHistory);
     assert.equal(records.bookings['booking-1'].status, 'completed');
   });
