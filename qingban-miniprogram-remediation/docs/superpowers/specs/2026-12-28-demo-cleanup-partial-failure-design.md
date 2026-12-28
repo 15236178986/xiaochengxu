@@ -48,7 +48,7 @@
 
 部分失败：
 - `ok: false`
-- `partial: true`
+- `partial: true` 仅当失败前至少成功删除一条记录；如果第一条删除即失败，则为 `false`
 - `deleted: 截止失败点的每集合已删除数量`
 - `failed: { collection, id, message }`
 - `remaining: 失败后重新扫描所得摘要；扫描失败则为 null`
