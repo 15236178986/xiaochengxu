@@ -15,6 +15,21 @@ function isCourseRecord(booking, nowValue) {
   if (COURSE_STATUSES.has(booking.status) || booking.lessonLog || Number(booking.lessonLogVersion||0)>0) return true;
   return false;
 }
+
+function filterLessonLogVersionsForMode(rows, bookingIds, mode) {
+  if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
+  return (Array.isArray(rows) ? rows : []).filter(row => {
+    if (!row || !row.bookingId || !bookingIds || !bookingIds.has(row.bookingId)) return false;
+    const demoSignals = row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
+    const realSignals = row.isDemo === false || row.dataOrigin === 'real';
+    if (demoSignals && realSignals) return false;
+    if (demoSignals) return mode === 'demo' && row.isDemo === true && row.dataOrigin === 'demo';
+    if (realSignals) return mode === 'real' && row.isDemo === false && row.dataOrigin === 'real';
+    // Legacy unmarked versions may inherit real mode only from an already mode-validated real booking.
+    return mode === 'real';
+  });
+}
+
 function statsForRows(rows) {
   return {
     count:rows.length,
@@ -150,4 +165,4 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
   };
 }
 
-module.exports={buildDataCenterData,isCourseRecord,statsForRows};
+module.exports={buildDataCenterData,isCourseRecord,statsForRows,filterLessonLogVersionsForMode};
