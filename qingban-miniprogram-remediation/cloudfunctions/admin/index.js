@@ -4,6 +4,7 @@ const demoData = require("./demoData");
 const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher, assertOperationalTeacherInternal, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
+const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -56,8 +57,7 @@ exports.main = async (event) => {
     const demoModeWriteActions = new Set([
       'auditTeacher', 'recordViolation', 'generateInviteCode',
       'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota',
-      'resetUserBinding', 'assignOrRenewPackage',
-      'confirmClosePackage', 
+      'resetUserBinding', 
       'updateConfig'
     ]);
     if (dataMode === 'demo' && demoModeWriteActions.has(action)) {
@@ -82,6 +82,37 @@ exports.main = async (event) => {
         throw new Error('课程记录不属于当前数据模式，或关联身份不完整；已拒绝操作');
       }
       return booking;
+    };
+    const assertPackageInMode = async (tx, packageId) => {
+      if (!packageId) throw new Error('缺少课时包ID');
+      const ref = tx.collection('packages').doc(packageId);
+      const packageRes = await ref.get();
+      const pkg = packageRes && packageRes.data;
+      if (!pkg || !demoData.belongsToMode(pkg, dataMode)) {
+        throw new Error('课时包不存在或不属于当前数据模式，已拒绝操作');
+      }
+      const studentRes = await tx.collection('users').doc(pkg.studentId).get();
+      const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
+      const student = studentRes && studentRes.data;
+      const teacher = teacherRes && teacherRes.data;
+      const ownerRes = teacher && teacher.userId
+        ? await tx.collection('users').doc(teacher.userId).get()
+        : { data: null };
+      const owner = ownerRes && ownerRes.data;
+      if (!student || student.role !== 'student' || !demoData.belongsToMode(student, dataMode)) {
+        throw new Error('课时包关联学员不存在或不属于当前数据模式，已拒绝操作');
+      }
+      if (!teacher || !teacher.userId || !demoData.belongsToMode(teacher, dataMode)) {
+        throw new Error('课时包关联教师不存在或不属于当前数据模式，已拒绝操作');
+      }
+      if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id ||
+          !demoData.belongsToMode(owner, dataMode)) {
+        throw new Error('教师账号关联不匹配或不属于当前数据模式，已拒绝操作');
+      }
+      if (pkg.studentId !== student._id || pkg.teacherId !== teacher._id) {
+        throw new Error('课时包归属不匹配，已拒绝操作');
+      }
+      return { ref, pkg, student, teacher, owner };
     };
     if (action === 'listDemoData') return await demoData.list(db);
     if (action === 'previewDeleteDemoData') return await demoData.previewDelete(db, openid);
@@ -486,29 +517,46 @@ exports.main = async (event) => {
       if (!Number.isInteger(qty) || qty < 1 || qty > 200) return {ok:false,message:'课时数须为 1 至 200 的正整数'};
       if (packageId) {
         await db.runTransaction(async tx => {
-          const ref=tx.collection('packages').doc(packageId),res=await ref.get(),pkg=res.data;
-          assertOperationalPackage(pkg);
-          if(pkg.status!=='active') throw Error('仅进行中的正课课时包可以续课');
-          const studentRes = await tx.collection('users').doc(pkg.studentId).get();
-          assertOperationalStudent(studentRes.data);
-          const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
-          const teacher = teacherRes.data;
-          const ownerRes = teacher && teacher.userId ? await tx.collection('users').doc(teacher.userId).get() : { data: null };
-          assertOperationalTeacher(teacher, ownerRes.data);
-          if (teacher._id !== pkg.teacherId || studentRes.data._id !== pkg.studentId) throw Error('课时包归属不匹配，已停止续课');
+          const { ref, pkg } = await assertPackageInMode(tx, packageId);
+          if (pkg.status !== 'active') throw Error('仅进行中的正课课时包可以续课');
           const totalBefore=Number(pkg.totalLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
           const totalAfter=totalBefore+qty,remainingAfter=remainingBefore+qty;
-          await ref.update({data:{totalLessons:totalAfter,remainingLessons:remainingAfter,operationHistory:[...(pkg.operationHistory||[]),{action:'admin_renew',by:openid,at:nowIso,delta:qty,totalBefore,totalAfter,remainingBefore,remainingAfter}],updatedAt:nowIso}});
+          await ref.update({data:{
+            totalLessons:totalAfter,
+            remainingLessons:remainingAfter,
+            operationHistory:[...(pkg.operationHistory||[]),{
+              action:'admin_renew',by:openid,at:nowIso,delta:qty,
+              totalBefore,totalAfter,remainingBefore,remainingAfter,dataMode
+            }],
+            updatedAt:nowIso
+          }});
         });
         return {ok:true,message:`已续课 ${qty} 节`};
       }
       await db.runTransaction(async tx => {
         const sRes=await tx.collection('users').doc(studentId).get();
         const tRes=await tx.collection('teachers').doc(teacherId).get();
-        assertOperationalStudent(sRes.data);
-        const ownerRes=tRes.data&&tRes.data.userId?await tx.collection('users').doc(tRes.data.userId).get():{data:null};
-        assertOperationalTeacher(tRes.data, ownerRes.data);
-        await tx.collection('packages').add({data:{isDemo:false,dataOrigin:'real',studentId,studentName:sRes.data.name,teacherId,teacherName:tRes.data.name,subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,noShowLessons:0,remainingLessons:qty,status:'active',closeRequestedAt:'',closedAt:'',operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0}],createdAt:nowIso,updatedAt:nowIso}});
+        const student=sRes&&sRes.data,teacher=tRes&&tRes.data;
+        if(!student||student.role!=='student'||!demoData.belongsToMode(student,dataMode)) {
+          throw Error('所选学员不存在或不属于当前数据模式');
+        }
+        if(!teacher||!teacher.userId||!demoData.belongsToMode(teacher,dataMode)) {
+          throw Error('所选教师不存在或不属于当前数据模式');
+        }
+        const ownerRes=await tx.collection('users').doc(teacher.userId).get();
+        const owner=ownerRes&&ownerRes.data;
+        if(!owner||owner.role!=='teacher'||owner.teacherId!==teacher._id||!demoData.belongsToMode(owner,dataMode)) {
+          throw Error('教师账号关联不匹配或不属于当前数据模式');
+        }
+        await tx.collection('packages').add({data:{
+          ...(dataMode==='demo'?{isDemo:true,dataOrigin:'demo'}:{isDemo:false,dataOrigin:'real'}),
+          studentId,studentName:student.name,teacherId,teacherName:teacher.name,
+          subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,
+          noShowLessons:0,voidedLessons:0,remainingLessons:qty,status:'active',
+          closeRequestedAt:'',closedAt:'',
+          operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,dataMode}],
+          createdAt:nowIso,updatedAt:nowIso
+        }});
       });
       return {ok:true,message:`已分配新正课课时包（${qty} 节）`};
     }
@@ -516,25 +564,53 @@ exports.main = async (event) => {
     if (action === 'confirmClosePackage') {
       const { packageId } = event;
       await db.runTransaction(async tx => {
-        const ref = tx.collection('packages').doc(packageId);
-        const res = await ref.get(), pkg = res.data;
-        const studentRes = pkg ? await tx.collection('users').doc(pkg.studentId).get() : { data: null };
-        const teacherRes = pkg ? await tx.collection('teachers').doc(pkg.teacherId).get() : { data: null };
-        const teacher = teacherRes.data;
-        const ownerRes = teacher && teacher.userId
-          ? await tx.collection('users').doc(teacher.userId).get()
-          : { data: null };
-        assertOperationalPackageOwnership(pkg, studentRes.data, teacher, ownerRes.data);
+        const { ref, pkg } = await assertPackageInMode(tx, packageId);
         if (pkg.status !== 'pending_close') throw Error('该课时包不在待确认结单状态');
-        if (Number(pkg.remainingLessons || 0) !== 0 || Number(pkg.pendingLessons || 0) !== 0) throw Error('课时包仍有剩余课时或待确认课程，不能结单');
+        if (Number(pkg.remainingLessons || 0) !== 0 || Number(pkg.pendingLessons || 0) !== 0) {
+          throw Error('课时包仍有剩余课时或待确认课程，不能结单');
+        }
         await ref.update({data:{
           status:'closed',
           closedAt:nowIso,
-          operationHistory:[...(pkg.operationHistory||[]),{action:'admin_confirm_close',by:openid,at:nowIso}],
+          operationHistory:[...(pkg.operationHistory||[]),{action:'admin_confirm_close',by:openid,at:nowIso,dataMode}],
           updatedAt:nowIso
         }});
       });
-      return {ok:true,message:'已确认结单'};
+      return { ok: true, message: '已确认结单' };
+    }
+
+    if (action === 'voidPackageRemainingLessons') {
+      const { packageId } = event;
+      await db.runTransaction(async tx => {
+        const { ref, pkg } = await assertPackageInMode(tx, packageId);
+        const patch = buildVoidRemainingUpdate(pkg, openid, nowIso, dataMode);
+        await ref.update({ data: patch });
+      });
+      return { ok: true, message: '已作废课时包中的剩余课时，原记录和操作记录均已保留' };
+    }
+
+    if (action === 'adjustPackageRemainingLessons') {
+      const { packageId, remainingLessons } = event;
+      await db.runTransaction(async tx => {
+        const { ref, pkg } = await assertPackageInMode(tx, packageId);
+        const patch = buildAdjustRemainingUpdate(pkg, remainingLessons, openid, nowIso, dataMode);
+        await ref.update({ data: patch });
+      });
+      return { ok: true, message: '剩余课时数量已调整，并已记录调整前后数量' };
+    }
+
+    if (action === 'deletePackage') {
+      const { packageId } = event;
+      await db.runTransaction(async tx => {
+        const { ref, pkg } = await assertPackageInMode(tx, packageId);
+        const linkedBookings = await tx.collection('bookings').where({ packageId }).limit(1).get();
+        if (linkedBookings && Array.isArray(linkedBookings.data) && linkedBookings.data.length) {
+          throw Error('该课时包已有课程记录关联，不能删除；可使用作废剩余课时操作');
+        }
+        const patch = buildSoftDeleteUpdate(pkg, openid, nowIso, dataMode);
+        await ref.update({ data: patch });
+      });
+      return { ok: true, message: '误创建课时包已从业务列表移除，数据库保留记录和操作历史' };
     }
 
     if (action === 'listLessonBookings') {
