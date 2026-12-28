@@ -1,6 +1,7 @@
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database();
 
-const { isDemoRecord, isExplicitRealRecord, assertOperationalBookingMode } = require('./operationalGuard');
+const { isDemoRecord, isExplicitRealRecord } = require('./operationalGuard');
+const { assertOperationalBookingMode } = require('./operationalGuard');
 
 async function assertOperationalBooking(tx, booking, mode = 'real') {
   if (mode !== 'real' && mode !== 'demo') throw Error('invalid data mode: expected real or demo');
@@ -13,9 +14,22 @@ async function assertOperationalBooking(tx, booking, mode = 'real') {
   const teacher = teacherRes.data;
   const ownerRes = teacher && teacher.userId ? await tx.collection('users').doc(teacher.userId).get() : { data: null };
   const pkgRes = booking.packageId ? await tx.collection('packages').doc(booking.packageId).get() : { data: null };
+  const owner = ownerRes.data;
+  const pkg = pkgRes.data;
+  if (mode === 'real') {
+    if (!isExplicitRealRecord(student)) throw Error('关联学员不存在、未明确归属真实数据或账号类型不正确');
+    if (!isExplicitRealRecord(teacher)) throw Error('关联教师不存在或未明确归属真实数据');
+    if (!isExplicitRealRecord(owner)) throw Error('关联教师账号不匹配或未明确归属真实数据');
+    if (booking.packageId && !isExplicitRealRecord(pkg)) throw Error('关联课时包不存在、未明确归属真实数据或归属不匹配');
+  } else {
+    if (!isDemoRecord(student)) throw Error('示例关联学员不存在或未明确标记为示例数据');
+    if (!isDemoRecord(teacher)) throw Error('示例教师不存在或未明确标记为示例数据');
+    if (!isDemoRecord(owner)) throw Error('示例教师账号不存在或未明确标记为示例数据');
+    if (booking.packageId && !isDemoRecord(pkg)) throw Error('示例课时包不存在或未明确标记为示例数据');
+  }
   return assertOperationalBookingMode({ booking, student, teacher, teacherOwner: ownerRes.data, pkg: pkgRes.data }, mode);
 }
-function getModeMarker(mode) { return mode === 'demo' ? { isDemo: true, dataOrigin: 'demo' } : { isDemo: false, dataOrigin: 'real' }; }
+function getModeMarker(mode) { return mode === 'demo' ? {isDemo:true,dataOrigin:'demo'} : {isDemo:false,dataOrigin:'real'}; }
 async function submit(id,tid,log,now,mode = 'real'){return db.runTransaction(async tx=>{const ref=tx.collection('bookings').doc(id),r=await ref.get(),b=r.data;if(!b||b.teacherId!==tid)throw Error('订单不存在或无权操作');await assertOperationalBooking(tx,b,mode);if(!['confirmed','revision_required'].includes(b.status))throw Error('当前状态不允许提交回执');if(!log||!String(log.knowledgePoints||'').trim()||!String(log.replayLink||'').trim())throw Error('请填写知识点与回放链接');const link=String(log.replayLink).trim();if(link.length>600||!(link.indexOf('https://')===0||link.indexOf('http://')===0||link.indexOf('cloud://')===0))throw Error('回放链接必须是有效的HTTPS或云存储链接');const v=Number(b.lessonLogVersion||0)+1;if(!b.lessonLogVersion&&b.lessonLog)await tx.collection('lesson_log_versions').add({data:{...getModeMarker(mode),bookingId:id,version:0,lessonLog:b.lessonLog,submittedAt:b.submittedAt||b.createdAt||now,submittedBy:'legacy',legacy:true,createdAt:now}});const due=new Date(Date.parse(now)+86400000).toISOString();await tx.collection('lesson_log_versions').add({data:{...modeMarker,bookingId:id,version:v,lessonLog:log,submittedAt:now,submittedBy:tid,previousStatus:b.status,createdAt:now}});await ref.update({data:{status:'pending_review',lessonLog:log,lessonLogVersion:v,submittedAt:now,reviewDeadlineAt:due,reviewedAt:'',reviewSource:'',reviewReason:'',releasedAt:'',parentDeadlineAt:'',confirmedAt:'',confirmSource:'',autoConfirmed:false,operationHistory:[...(b.operationHistory||[]),{action:'teacher_submit',by:tid,at:now,version:v,fromStatus:b.status}],updatedAt:now}});return{version:v,reviewDeadlineAt:due};});}
 async function review(id,decision,reason,admin,now,mode = 'real'){return db.runTransaction(async tx=>{const ref=tx.collection('bookings').doc(id),r=await ref.get(),b=r.data;if(!b||b.status!=='pending_review')throw Error('该回执已处理或不在待审核状态');await assertOperationalBooking(tx,b,mode);const reviewDue=Date.parse(b.reviewDeadlineAt||new Date(Date.parse(b.submittedAt)+86400000).toISOString());if(!Number.isFinite(reviewDue))throw Error('审核期限无效，无法处理');if(reviewDue<=Date.parse(now)){const parentDue=new Date(Date.parse(now)+172800000).toISOString();await ref.update({data:{status:'pending_parent_confirm',reviewedAt:now,reviewSource:'auto',reviewReason:'',releasedAt:now,parentDeadlineAt:parentDue,operationHistory:[...(b.operationHistory||[]),{action:'auto_release',by:'system',at:now}],updatedAt:now}});return{status:'pending_parent_confirm',autoReleased:true,parentDeadlineAt:parentDue};}if(decision==='approve'){const due=new Date(Date.parse(now)+172800000).toISOString();await ref.update({data:{status:'pending_parent_confirm',reviewedAt:now,reviewSource:'admin',reviewedBy:admin,reviewReason:'',releasedAt:now,parentDeadlineAt:due,operationHistory:[...(b.operationHistory||[]),{action:'admin_approve',by:admin,at:now}],updatedAt:now}});return{status:'pending_parent_confirm',parentDeadlineAt:due};}if(decision==='reject'){if(!String(reason||'').trim())throw Error('驳回时必须填写修改意见');await ref.update({data:{status:'revision_required',reviewedAt:now,reviewSource:'admin',reviewedBy:admin,reviewReason:String(reason).trim().slice(0,500),operationHistory:[...(b.operationHistory||[]),{action:'admin_reject',by:admin,at:now,reason:String(reason).trim().slice(0,500)}],updatedAt:now}});return{status:'revision_required'};}throw Error('审核操作无效');});}
 async function releaseExpired(id,now,mode = 'real'){return db.runTransaction(async tx=>{const ref=tx.collection('bookings').doc(id),r=await ref.get(),b=r.data;if(!b||b.status!=='pending_review')return false;try{await assertOperationalBooking(tx,b,mode);}catch(error){console.warn('[lessonFlow] skip non-operational booking',id,error.message);return false;}const due=Date.parse(b.reviewDeadlineAt||new Date(Date.parse(b.submittedAt)+86400000).toISOString());if(!Number.isFinite(due)||due>Date.parse(now))return false;const parentDue=new Date(Date.parse(now)+172800000).toISOString();await ref.update({data:{status:'pending_parent_confirm',reviewedAt:now,reviewSource:'auto',releasedAt:now,parentDeadlineAt:parentDue,operationHistory:[...(b.operationHistory||[]),{action:'auto_release',at:now}],updatedAt:now}});return true;});}
