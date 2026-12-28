@@ -20,7 +20,7 @@ function getVideoPlatformHint(video) {
 
 Page({
   data: {
-    isRealAdmin: false,
+    isRealAdmin: false,\n    isDemoPreview: false,\n    canWriteStudentActions: true,
     teacherId: '',
     teacher: null,
     activePackages: [],
@@ -37,8 +37,13 @@ Page({
   },
   onLoad(options) {
     if (!ensureRole('student')) return;
+    const adminPreview = isRealAdmin();
+    const app = getApp();
+    const isDemoPreview = adminPreview && app.globalData.dataMode === 'demo';
     this.setData({
-      isRealAdmin: isRealAdmin(),
+      isRealAdmin: adminPreview,
+      isDemoPreview,
+      canWriteStudentActions: !adminPreview || isDemoPreview,
       teacherId: options.teacherId || '',
       scheduledAt: getDefaultScheduledAt()
     });
