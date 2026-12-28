@@ -2,6 +2,7 @@
  <view class="card data-center-head">
   <view class="section-title">数据管理中心</view>
   <view class="section-sub">当前范围：{{dataMode==='demo'?'示例数据':'真实数据'}} · 订单与课程按同一业务记录关联展示</view>
+  <button class="btn btn-outline" bindtap="onOpenOperationLog">独立操作记录总览</button>
   <view class="grid-3 data-center-summary">
    <view class="stat-box"><view class="stat-num">{{summary.studentCount||0}}</view><view class="stat-label">学生</view></view>
    <view class="stat-box"><view class="stat-num">{{summary.teacherCount||0}}</view><view class="stat-label">教师</view></view>
