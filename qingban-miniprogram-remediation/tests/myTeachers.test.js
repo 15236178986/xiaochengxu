@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {buildMyTeachers}=require('../cloudfunctions/student/myTeachers');
+const {buildMyTeachers,addSelectedTeacherId,removeSelectedTeacherId,toggleFavoriteTeacherId}=require('../cloudfunctions/student/myTeachers');
 const real={isDemo:false,dataOrigin:'real'};
 const demo={isDemo:true,dataOrigin:'demo'};
 
@@ -56,4 +56,24 @@ test('stale, deleted or mismatched teacher accounts are not surfaced in my teach
     {_id:'u2',role:'teacher',teacherId:'t2',...real}
   ];
   assert.deepEqual(buildMyTeachers({student,teachers,teacherUsers:users,packages:[],mode:'real'}),[]);
+});
+
+test('teacher selection supports multiple teachers and cancelling one preserves the others',()=>{
+  const added=addSelectedTeacherId({selectedTeacherIds:['t1'],selectedTeacherId:'t1'},'t2');
+  assert.deepEqual(added.after,['t1','t2']);
+  assert.equal(added.primary,'t2');
+  const removed=removeSelectedTeacherId({selectedTeacherIds:added.after,selectedTeacherId:added.primary},'t1');
+  assert.deepEqual(removed.after,['t2']);
+  assert.equal(removed.primary,'t2');
+  const legacy=addSelectedTeacherId({selectedTeacherId:'legacy'},'t2');
+  assert.deepEqual(legacy.after,['legacy','t2']);
+});
+
+test('favorite state toggles independently from selected teacher state',()=>{
+  const added=toggleFavoriteTeacherId({favoriteTeacherIds:['t1'],selectedTeacherIds:['t2']},'t2');
+  assert.equal(added.isFavorite,true);
+  assert.deepEqual(added.after,['t1','t2']);
+  const removed=toggleFavoriteTeacherId({favoriteTeacherIds:added.after,selectedTeacherIds:['t2']},'t2');
+  assert.equal(removed.isFavorite,false);
+  assert.deepEqual(removed.after,['t1']);
 });
