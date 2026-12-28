@@ -1,10 +1,27 @@
 function callCloud(name, data) {
   const app = getApp();
+  const globalData = app.globalData || {};
   const payload = { ...(data || {}) };
-  if (app.globalData && app.globalData.isRealAdmin) {
-    if (name === 'teacher' && app.globalData.previewRole === 'teacher') payload.previewTeacherId = app.globalData.previewTeacherId || '';
-    if (name === 'student' && app.globalData.previewRole === 'student') payload.previewStudentId = app.globalData.previewStudentId || '';
+  const verifiedAdmin = Boolean(
+    globalData.user &&
+    globalData.user.role === 'admin' &&
+    globalData.isRealAdmin === true
+  );
+
+  if (verifiedAdmin) {
+    payload.dataMode = globalData.dataMode === 'demo' ? 'demo' : 'real';
+    if (name === 'teacher' && globalData.previewRole === 'teacher') {
+      payload.previewTeacherId = globalData.previewTeacherId || '';
+    }
+    if (name === 'student' && globalData.previewRole === 'student') {
+      payload.previewStudentId = globalData.previewStudentId || '';
+    }
+  } else {
+    delete payload.dataMode;
+    delete payload.previewTeacherId;
+    delete payload.previewStudentId;
   }
+
   return wx.cloud.callFunction({ name, data: payload }).then(res => {
     const result = res && res.result ? res.result : { ok: false, message: '云函数返回为空' };
     if (!result.ok && result.message) wx.showToast({ title: result.message, icon: 'none', duration: 2500 });
