@@ -31,7 +31,7 @@
     </view>
     <view class="teacher-action-row" wx:if="{{canWriteStudentActions}}">
       <button class="btn teacher-action" bindtap="onToggleFavoriteTeacher">{{isFavorite ? '取消收藏' : '收藏老师'}}</button>
-      <button wx:if="{{!isSelected}}" class="btn teacher-action primary" bindtap="onSelectTeacher">选择老师</button>
+      <button wx:if="{{canBook && !isSelected}}" class="btn teacher-action primary" bindtap="onSelectTeacher">选择老师</button>
       <button wx:if="{{isSelected}}" class="btn teacher-action" bindtap="onClearSelectedTeacher">取消选择</button>
     </view>
   </view>
