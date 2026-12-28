@@ -77,7 +77,7 @@
     </view>
   </view>
 
-  <view class="card" wx:if="{{canBook}}">
+  <view class="card" wx:if="{{canBook && canWriteStudentActions}}">
     <view class="section-title">预约试课与正课</view>
     <view class="section-sub">试课权益：已使用 {{quota.trialUsedCount}} / {{quota.trialCap}} 次，剩余 {{quota.trialQuota}} 次。次数由邀请码初始化，后续由管理员增加。</view>
     <view class="section-sub">补偿试课权益：剩余 {{quota.compTrialQuota}} 次，由管理员按实际补偿情况发放。</view>
@@ -112,6 +112,10 @@
     <button class="btn btn-primary cta-btn" wx:if="{{canWriteStudentActions}}" loading="{{submitting}}" bindtap="onSubmitBooking">
       {{bookingType === 'formal' ? '预约正课' : (bookingType === 'management_gift' ? '预约管理赠课' : (bookingType === 'comp_trial' ? '预约补偿试课' : '预约试课'))}}
     </button>
+  </view>
+  <view class="card" wx:elif="{{canBook && !canWriteStudentActions}}">
+    <view class="section-title">只读预览</view>
+    <view class="section-sub">管理员在真实数据模式下预览学生端，仅可查看教师资料，不允许创建预约或修改学员数据。</view>
   </view>
   <view class="card" wx:else>
     <view class="section-title">暂不可预约</view>
