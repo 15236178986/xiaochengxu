@@ -93,5 +93,6 @@
     <view class="nav-item" data-url="/pages/admin/packages/index" bindtap="goNav">课时包</view>
     <view class="nav-item" data-url="/pages/admin/codes/index" bindtap="goNav">发号额度</view>
     <view class="nav-item" data-url="/pages/admin/bookings/index" bindtap="goNav">订单</view>
+    <view class="nav-item" data-url="/pages/admin/data-center/index" bindtap="goNav">数据中心</view>
   </view>
 </view>
