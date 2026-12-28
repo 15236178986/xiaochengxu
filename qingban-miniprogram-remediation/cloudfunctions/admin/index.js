@@ -73,14 +73,15 @@ exports.main = async (event) => {
       const allPackages = pRes.data || [];
       const allBookings = bRes.data || [];
       const allCodes = cRes.data || [];
-      const operational = demoData.filterOperationalData({
+      const mode = event.dataMode || 'real';
+      const operational = demoData.filterDataForMode({
         users: allUsers,
         teachers: allTeachers,
         packages: allPackages,
         bookings: allBookings,
         codes: allCodes,
         internals: tiRes.data || []
-      });
+      }, mode);
       const students = operational.users.filter((u) => u.role === 'student');
       const teachers = operational.teachers;
       const internals = operational.internals;
@@ -120,6 +121,7 @@ exports.main = async (event) => {
 
       return {
         ok: true,
+        dataMode: mode,
         todos: {
           pendingTeachers,
           pendingReview,
@@ -458,12 +460,12 @@ exports.main = async (event) => {
       const [bRes, uRes, tRes, pRes] = await Promise.all([
         getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
-      const operational = demoData.filterOperationalData({
+      const operational = demoData.filterDataForMode({
         users: uRes.data || [],
         teachers: tRes.data || [],
         packages: pRes.data || [],
         bookings: bRes.data || []
-      });
+      }, event.dataMode || 'real');
       const bookings = operational.bookings.sort((a, b) =>
         new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
       );
@@ -523,12 +525,12 @@ exports.main = async (event) => {
       const [bookingsRes, usersRes, teachersRes, packagesRes] = await Promise.all([
         getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
-      const operational = demoData.filterOperationalData({
+      const operational = demoData.filterDataForMode({
         users: usersRes.data || [],
         teachers: teachersRes.data || [],
         packages: packagesRes.data || [],
         bookings: bookingsRes.data || []
-      });
+      }, event.dataMode || 'real');
       let list = operational.bookings;
       if (teacherId) list = list.filter(row => row.teacherId === teacherId);
       if (studentId) list = list.filter(row => row.studentId === studentId);
@@ -553,12 +555,12 @@ exports.main = async (event) => {
       const [bRes, uRes, tRes, pRes] = await Promise.all([
         getAllRows(db, 'bookings'), getAllRows(db, 'users'), getAllRows(db, 'teachers'), getAllRows(db, 'packages')
       ]);
-      const operational = demoData.filterOperationalData({
+      const operational = demoData.filterDataForMode({
         users: uRes.data || [],
         teachers: tRes.data || [],
         packages: pRes.data || [],
         bookings: bRes.data || []
-      });
+      }, event.dataMode || 'real');
       let list = operational.bookings;
       if (teacherId) list = list.filter((b) => b.teacherId === teacherId);
       if (studentId) list = list.filter((b) => b.studentId === studentId);
