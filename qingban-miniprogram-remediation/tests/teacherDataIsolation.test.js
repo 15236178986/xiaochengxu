@@ -92,6 +92,12 @@ test('admin and automatic lesson transitions validate operational ownership', ()
 });
 
 
+test('teacher data-mode filter contains no linked-record demo fallback', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/dataIsolation.js'), 'utf8');
+  assert.doesNotMatch(source, /linkedDemo/);
+  assert.doesNotMatch(source, /isRecordForMode\\(row, mode, mode === 'demo'\\)/);
+});
+
 test('teacher demo preview lists require explicit demo markers on teacher, package and booking records', () => {
   const teacher = { _id: 'demo-teacher', userId: 'demo-owner', isDemo: true, dataOrigin: 'demo' };
   const owner = { _id: 'demo-owner', role: 'teacher', teacherId: teacher._id, isDemo: true, dataOrigin: 'demo' };
