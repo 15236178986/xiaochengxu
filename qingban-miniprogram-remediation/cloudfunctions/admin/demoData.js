@@ -265,6 +265,7 @@ async function deleteAll(db, openid) {
         let remaining = null;
         let remainingError = null;
         let remainingBlockers = [];
+        const hasDeleted = Object.values(deleted).some(count => count > 0);
         try {
           const refreshed = await inspectForDeletion(db, openid);
           remaining = refreshed.summary;
@@ -274,8 +275,8 @@ async function deleteAll(db, openid) {
         }
         return {
           ok: false,
-          blocked: false,
-          partial: Object.values(deleted).some(count => count > 0),
+          blocked: remainingBlockers.length > 0,
+          partial: hasDeleted,
           deleted,
           failed: {
             collection: name,
@@ -285,7 +286,9 @@ async function deleteAll(db, openid) {
           remaining,
           remainingError,
           remainingBlockers,
-          message: '示例数据清理部分完成，已在首个失败处停止。请核验失败记录后重新执行完整预检查。'
+          message: hasDeleted
+            ? '示例数据清理部分完成，已在首个失败处停止。请核验失败记录后重新执行完整预检查。'
+            : '示例数据清理未能删除任何记录，已在首个失败处停止。请核验失败记录后重新执行完整预检查。'
         };
       }
     }
@@ -295,29 +298,35 @@ async function deleteAll(db, openid) {
     const refreshed = await inspectForDeletion(db, openid);
     const hasRemaining = NAMES.some(name => refreshed.summary[name] > 0);
     if (hasRemaining || refreshed.blockers.length) {
+      const hasDeleted = Object.values(deleted).some(count => count > 0);
       return {
         ok: false,
         blocked: refreshed.blockers.length > 0,
-        partial: true,
+        partial: hasDeleted,
         deleted,
         failed: null,
         remaining: refreshed.summary,
         remainingError: null,
         remainingBlockers: refreshed.blockers,
-        message: '原计划删除已执行完毕，但复查仍发现示例数据或关联阻断；不得报告清理完成。'
+        message: hasDeleted
+          ? '原计划删除已执行完毕，但复查仍发现示例数据或关联阻断；不得报告清理完成。'
+          : '本次没有删除记录，复查仍发现示例数据或关联阻断；不得报告清理完成。'
       };
     }
   } catch (scanError) {
+    const hasDeleted = Object.values(deleted).some(count => count > 0);
     return {
       ok: false,
       blocked: false,
-      partial: true,
+      partial: hasDeleted,
       deleted,
       failed: null,
       remaining: null,
       remainingError: scanError && scanError.message ? scanError.message : String(scanError),
       remainingBlockers: [],
-      message: '原计划删除已执行完毕，但最终复查失败；剩余数据状态未知，不得报告清理完成。'
+      message: hasDeleted
+        ? '原计划删除已执行完毕，但最终复查失败；剩余数据状态未知，不得报告清理完成。'
+        : '本次没有删除记录，且最终复查失败；剩余数据状态未知，不得报告清理完成。'
     };
   }
 
