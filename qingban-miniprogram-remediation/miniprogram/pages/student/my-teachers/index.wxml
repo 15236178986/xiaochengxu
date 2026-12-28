@@ -29,9 +29,10 @@
           <text wx:if="{{item.isFavorite}}" class="status-pill favorite">已收藏</text>
           <text class="status-pill">{{item.statusLabel}}</text>
         </view>
-        <view wx:if="{{item.availableSlots && item.availableSlots.length}}" class="detail-section">
+        <view class="detail-section">
           <view class="detail-title">可预约时间</view>
-          <view class="slot-list">
+          <view class="section-sub">{{item.availabilityLabel}}</view>
+          <view wx:if="{{item.availableSlots && item.availableSlots.length}}" class="slot-list">
             <text wx:for="{{item.availableSlots}}" wx:for-item="slot" wx:key="*this" class="slot-pill">{{slot}}</text>
           </view>
         </view>
