@@ -41,3 +41,16 @@ test('operation log overview is registered as a separate admin page',()=>{
   assert.match(wxml,/变更前/);
   assert.match(wxml,/变更后/);
 });
+
+test('data center exposes only guarded soft-delete controls for miscreated students and bookings',()=>{
+  const js=read('miniprogram/pages/admin/data-center/index.js');
+  const wxml=read('miniprogram/pages/admin/data-center/index.wxml');
+  const admin=read('cloudfunctions/admin/index.js');
+  assert.match(js,/deleteMiscreatedBooking/);
+  assert.match(js,/deleteMiscreatedStudent/);
+  assert.match(wxml,/删除误创建记录/);
+  assert.match(wxml,/删除误创建学员/);
+  assert.match(admin,/action === 'deleteMiscreatedBooking'/);
+  assert.match(admin,/action === 'deleteMiscreatedStudent'/);
+  assert.match(admin,/数据库保留原记录和操作历史/);
+});
