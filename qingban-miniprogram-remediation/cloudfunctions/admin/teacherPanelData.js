@@ -39,11 +39,14 @@ function buildTeacherPanelData({ teacher, internal = null, bookings = [], packag
     lessonTag: row.lessonTag || row.type || '',
     status: row.status || '',
     scheduledAt: row.scheduledAt || '',
-    updatedAt: row.updatedAt || row.createdAt || ''
+    updatedAt: row.updatedAt || row.createdAt || '',
+    operationHistory: Array.isArray(row.operationHistory) ? row.operationHistory : []
   }));
   return {
     teacher: { ...teacher, internal },
     internal,
+    operationHistory: Array.isArray(teacher.operationHistory) ? teacher.operationHistory : [],
+    teacherGiftHistory: Array.isArray(teacher.teacherGiftHistory) ? teacher.teacherGiftHistory : [],
     stats: {
       totalBookings: teacherBookings.length,
       completedBookings: teacherBookings.filter(row => row.status === 'completed').length,
@@ -75,7 +78,8 @@ function buildTeacherPanelData({ teacher, internal = null, bookings = [], packag
       pendingLessons: Number(row.pendingLessons || 0),
       usedLessons: Number(row.usedLessons || 0),
       noShowLessons: Number(row.noShowLessons || 0),
-      voidedLessons: Number(row.voidedLessons || 0)
+      voidedLessons: Number(row.voidedLessons || 0),
+      operationHistory: Array.isArray(row.operationHistory) ? row.operationHistory : []
     })),
     students: teacherStudents,
     recentBookings
