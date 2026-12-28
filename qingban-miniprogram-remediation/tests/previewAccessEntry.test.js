@@ -440,6 +440,27 @@ test('teacher demo preview rejection restores management gift quota only on the 
 });
 
 
+test('teacher demo preview rejection restores compensation-trial quota only on the demo student', async () => {
+  const student = { ...demoStudentOwner, compTrialQuota: 0, compTrialQuotaHistory: [] };
+  const realStudentCopy = { ...realStudentOwner, compTrialQuota: 0, compTrialQuotaHistory: [] };
+  const booking = { _id: 'booking-demo-comp-trial', studentId: student._id, teacherId: 'teacher-demo', type: 'comp_trial', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { teachers: [demoTeacher], users: [student, realStudentCopy, demoTeacherOwner], bookings: [booking] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reject', rejectionReason: '示例补偿试课拒绝'
+  }, documents);
+
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.compTrialQuota, 1);
+  assert.equal(student.compTrialQuotaHistory.length, 1);
+  assert.equal(student.compTrialQuotaHistory[0].action, 'teacher_reject_comp_trial_refund');
+  assert.equal(student.compTrialQuotaHistory[0].dataMode, 'demo');
+  assert.equal(booking.status, 'teacher_rejected');
+  assert.equal(booking.operationHistory.at(-1).dataMode, 'demo');
+  assert.equal(realStudentCopy.compTrialQuota, 0);
+  assert.equal(realStudentCopy.compTrialQuotaHistory.length, 0);
+});
+
 test('teacher demo preview can request close only for a demo package and demo student', async () => {
   const pkg = { ...demoPackage, status: 'active', remainingLessons: 0, pendingLessons: 0, operationHistory: [] };
   const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner], packages: [pkg] };
