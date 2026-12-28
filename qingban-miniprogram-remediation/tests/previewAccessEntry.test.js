@@ -40,7 +40,8 @@ async function invokeCloudFunction(kind, event, documents) {
     DYNAMIC_CURRENT_ENV: 'test',
     init() {},
     database() { return db; },
-    getWXContext() { return { OPENID: 'admin-openid' }; }
+    getWXContext() { return { OPENID: 'admin-openid' }; },
+    async uploadFile() { return { fileID: 'cloud://test/export.xlsx' }; }
   };
 
   const originalLoad = Module._load;
@@ -143,4 +144,60 @@ test('teacher demo preview dashboard counts only demo packages and bookings', as
   });
   assert.equal(result.stats.activePackages, 1);
   assert.equal(result.stats.pendingTeacher, 1);
+});
+
+
+test('admin dashboard demo mode returns only demo operational records', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'getDashboard', dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking]
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.students.map(row => row._id), ['student-demo']);
+  assert.deepEqual(result.teachers.map(row => row._id), ['teacher-demo']);
+  assert.deepEqual(result.packages.map(row => row._id), ['package-demo']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['booking-demo']);
+});
+
+test('admin dashboard real mode excludes demo and unclassified records', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'getDashboard', dataMode: 'real' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists, { _id: 'student-unknown', role: 'student' }],
+    teachers: [demoTeacherForLists, realTeacherForLists, { _id: 'teacher-unknown', userId: 'user-unknown' }],
+    packages: [demoPackage, realPackage, { _id: 'package-unknown', studentId: 'student-unknown', teacherId: 'teacher-unknown' }],
+    bookings: [demoBooking, realBooking, { _id: 'booking-unknown', studentId: 'student-unknown', teacherId: 'teacher-unknown', type: 'trial' }]
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.students.map(row => row._id), ['student-real']);
+  assert.deepEqual(result.teachers.map(row => row._id), ['teacher-real']);
+  assert.deepEqual(result.packages.map(row => row._id), ['package-real']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['booking-real']);
+});
+
+test('admin lesson booking list and CSV export respect demo mode', async () => {
+  const documents = {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking]
+  };
+  const bookings = await invokeCloudFunction('admin', { action: 'listLessonBookings', dataMode: 'demo' }, documents);
+  assert.deepEqual(bookings.bookings.map(row => row._id), ['booking-demo']);
+  const csv = await invokeCloudFunction('admin', { action: 'exportCsv', dataMode: 'demo' }, documents);
+  assert.equal(csv.count, 1);
+  assert.match(csv.csv, /booking-demo/);
+  assert.doesNotMatch(csv.csv, /booking-real/);
+});
+
+test('admin XLSX export in demo mode includes demo rows only', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'exportXlsx', dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.count, 1);
+  assert.equal(result.fileID, 'cloud://test/export.xlsx');
 });
