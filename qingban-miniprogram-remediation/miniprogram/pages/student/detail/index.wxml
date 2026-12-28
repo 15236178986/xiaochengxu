@@ -29,6 +29,11 @@
     <view class="row" style="margin-top: 14rpx; gap: 10rpx;" wx:if="{{teacher.highlights && teacher.highlights.length > 0}}">
       <text class="highlight-pill" wx:for="{{teacher.highlights}}" wx:key="*this">{{item}}</text>
     </view>
+    <view class="teacher-action-row" wx:if="{{canWriteStudentActions}}">
+      <button class="teacher-action" bindtap="onToggleFavoriteTeacher">{{isFavorite ? '取消收藏' : '收藏老师'}}</button>
+      <button wx:if="{{!isSelected}}" class="teacher-action primary" bindtap="onSelectTeacher">选择老师</button>
+      <button wx:if="{{isSelected}}" class="teacher-action" bindtap="onClearSelectedTeacher">取消选择</button>
+    </view>
   </view>
 
   <view class="card" wx:if="{{teacher.education || teacher.degree || teacher.teachingExperience || (teacher.specialties && teacher.specialties.length)}}">
