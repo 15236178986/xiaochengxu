@@ -4,7 +4,7 @@ const demoData = require('../cloudfunctions/admin/demoData');
 const seedUsers = require('../db-init/users.json');
 const seedOpenid = id => (seedUsers.find(row => row._id === id) || {})._openid || '';
 
-function fakeDb({ rows = {}, failReads = [], failUpdates = [], failRemoves = [], failReadsAfterRemove = [] } = {}) {
+function fakeDb({ rows = {}, failReads = [], failUpdates = [], failRemoves = [], failReadsAfterRemove = [], afterRemove = null } = {}) {
   const removed = [];
   const updated = [];
   return {
@@ -39,6 +39,7 @@ function fakeDb({ rows = {}, failReads = [], failUpdates = [], failRemoves = [],
               }
               removed.push({ name, id });
               rows[name] = (rows[name] || []).filter(row => row._id !== id);
+              if (afterRemove) await afterRemove({ name, id, rows });
             }
           };
         }
@@ -513,4 +514,33 @@ test('demo cleanup reports unknown remaining counts when post-failure rescan fai
   assert.match(result.remainingError, /read failed: users/);
   assert.equal(result.failed.collection, 'teachers');
   assert.equal(db.removed.some(item => item.name === 'users'), false);
+});
+
+
+test('demo cleanup does not claim complete when new demo data appears during deletion', async () => {
+  const rows = completeDemoCleanupFixture();
+  let injected = false;
+  const db = fakeDb({
+    rows,
+    afterRemove: async ({ name, rows: currentRows }) => {
+      if (name === 'users' && !injected) {
+        injected = true;
+        currentRows.users.push({
+          _id: 'late-demo-user',
+          _openid: 'late-demo-openid',
+          role: 'student',
+          isDemo: true,
+          dataOrigin: 'demo'
+        });
+      }
+    }
+  });
+
+  const result = await demoData.deleteAll(db, 'admin-openid');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.partial, true);
+  assert.equal(result.remaining.users, 1);
+  assert.equal(result.remaining.teachers, 0);
+  assert.equal(result.failed, null);
 });
