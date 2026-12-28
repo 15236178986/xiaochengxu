@@ -221,7 +221,6 @@ exports.main = async (event) => {
       if (type === 'trial') {
         const result = await db.runTransaction(async tx => {
           const ur = tx.collection('users').doc(student._id);
-          const fresh = await ur.get();
           const current = await assertRealStudent(tx, student._id);
           const currentTeacher = await assertRealTeacher(tx, teacher._id);
           const used = Number(current.trialUsedCount || 0);
