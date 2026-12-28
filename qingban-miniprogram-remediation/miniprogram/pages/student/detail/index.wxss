@@ -385,3 +385,7 @@
   overflow: hidden;
   background: #0F172A;
 }
+
+.favorite-teacher-btn{margin:10rpx 0 0;padding:8rpx 20rpx;min-height:48rpx;line-height:1.5;font-size:22rpx;border-radius:999rpx;color:#0F766E;background:#ECFDF5;border:1rpx solid rgba(15,118,110,.25);}
+.favorite-teacher-btn.is-favorite{color:#475569;background:#F8FAFC;border-color:#CBD5E1;}
+.read-only-teacher-tip{border:1rpx solid #E2E8F0;background:#F8FAFC;}
