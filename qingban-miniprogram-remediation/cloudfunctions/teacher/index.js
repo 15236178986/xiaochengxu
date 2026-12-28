@@ -407,6 +407,9 @@ exports.main = async (event) => {
         const existingRes = await bookingRef.get();
         const existing = existingRes.data;
         if (existing) {
+          if (!isRecordForMode(existing, 'real')) throw Error('请求标识已存在于未分类或非真实数据，已拒绝复用');
+          await assertRealStudent(tx, studentId);
+          await assertRealTeacher(tx, teacher._id);
           if (existing.teacherId !== teacher._id || existing.studentId !== studentId) throw Error('请求标识已被占用');
           const sameLegacyPayload = existing.subject === (subject || '学科答疑')
             && Number(existing.durationHours || 1) === hrs
