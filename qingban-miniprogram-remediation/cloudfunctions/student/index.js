@@ -374,124 +374,105 @@ exports.main = async (event) => {
 
         if (action === 'cancelBooking') {
       const mode = isPreviewAdmin ? previewMode : 'real';
-      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
-        return { ok: false, message: '当前预览模式只允许操作隔离的示例数据' };
-      }
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) return { ok: false, message: 'Preview is read-only' };
       const { bookingId, reason } = event;
       const result = await db.runTransaction(async tx => {
         const bookingRef = tx.collection('bookings').doc(bookingId);
         const bookingResult = await bookingRef.get();
         const booking = bookingResult.data;
-        if (!booking || booking.studentId !== student._id || !isRecordForMode(booking, mode)) {
-          throw Error('预约不存在、无权操作或数据模式不匹配');
-        }
+        if (!booking || booking.studentId !== student._id) throw Error('订单不存在或无权操作');
+        if (!isRecordForMode(booking, mode)) throw Error('课程记录不属于当前数据模式，已停止取消');
         const currentStudent = await assertStudentForMode(tx, student._id, mode);
-        if (!['pending_teacher', 'confirmed'].includes(booking.status)) {
-          throw Error('当前状态不支持取消');
-        }
+        if (!['pending_teacher', 'confirmed'].includes(booking.status)) throw Error('当前状态不支持取消');
         if (!booking.teacherId) throw Error('预约缺少教师关联，已停止取消');
-        await assertTeacherForMode(tx, booking.teacherId, mode);
-        const memo = String(reason || '学生取消预约').trim() || '学生取消预约';
-
-        if (booking.type === 'formal') {
-          if (!booking.packageId) throw Error('正课预约缺少关联课时包，不能取消');
+        const currentTeacher = await assertTeacherForMode(tx, booking.teacherId, mode);
+        const memo = reason || '学生取消预约';
+        if (booking.type === 'formal' && !booking.packageId) throw Error('正课预约缺少关联课时包，不能取消');
+        if (booking.type === 'formal' && booking.packageId) {
           const packageRef = tx.collection('packages').doc(booking.packageId);
           const packageResult = await packageRef.get();
           const pkg = packageResult.data;
-          if (!pkg || !isRecordForMode(pkg, mode) ||
-              pkg.studentId !== currentStudent._id || pkg.teacherId !== booking.teacherId) {
+          if (!pkg || !isRecordForMode(pkg, mode) || pkg.studentId !== currentStudent._id || pkg.teacherId !== currentTeacher._id) {
             throw Error('关联课时包不存在、数据模式不匹配或归属不匹配');
           }
-          const remainingBefore = Number(pkg.remainingLessons || 0);
-          const pendingBefore = Number(pkg.pendingLessons || 0);
-          const diffHours = (Date.parse(booking.scheduledAt) - now.getTime()) / 3600000;
-          if (booking.status === 'pending_teacher' || diffHours >= CANCEL_THRESHOLD_HOURS) {
-            const pendingAfter = Math.max(0, pendingBefore - 1);
+          const diff = (new Date(booking.scheduledAt).getTime() - now.getTime()) / 3600000;
+          if (booking.status === 'pending_teacher' || diff >= CANCEL_THRESHOLD_HOURS) {
             await packageRef.update({ data: {
-              remainingLessons: remainingBefore + 1,
-              pendingLessons: pendingAfter,
+              remainingLessons: Number(pkg.remainingLessons || 0) + 1,
+              pendingLessons: Math.max(0, Number(pkg.pendingLessons || 0) - 1),
               operationHistory: [...(pkg.operationHistory || []), {
                 action: 'student_cancel_formal', by: currentStudent._id, at: nowIso,
-                remainingBefore, remainingAfter: remainingBefore + 1,
-                pendingBefore, pendingAfter, dataMode: mode
+                remainingBefore: Number(pkg.remainingLessons || 0),
+                remainingAfter: Number(pkg.remainingLessons || 0) + 1,
+                pendingBefore: Number(pkg.pendingLessons || 0),
+                pendingAfter: Math.max(0, Number(pkg.pendingLessons || 0) - 1),
+                dataMode: mode
               }],
               updatedAt: nowIso
             }});
             await bookingRef.update({ data: {
               status: 'cancelled', cancelledAt: nowIso, cancelReason: memo,
-              operationHistory: [...(booking.operationHistory || []), {
-                action: 'student_cancel', by: currentStudent._id, at: nowIso,
-                reason: memo, fromStatus: booking.status, dataMode: mode
-              }],
+              operationHistory: [...(booking.operationHistory || []), { action: 'student_cancel', by: currentStudent._id, at: nowIso, reason: memo, fromStatus: booking.status, dataMode: mode }],
               updatedAt: nowIso
             }});
             return { ok: true, noShow: false, message: '预约已取消，正课课时已退回' };
           }
-          const pendingAfter = Math.max(0, pendingBefore - 1);
-          const noShowBefore = Number(pkg.noShowLessons || 0);
           await packageRef.update({ data: {
-            pendingLessons: pendingAfter,
-            noShowLessons: noShowBefore + 1,
+            pendingLessons: Math.max(0, Number(pkg.pendingLessons || 0) - 1),
+            noShowLessons: Number(pkg.noShowLessons || 0) + 1,
             operationHistory: [...(pkg.operationHistory || []), {
               action: 'student_no_show_formal', by: currentStudent._id, at: nowIso,
-              pendingBefore, pendingAfter, noShowBefore, noShowAfter: noShowBefore + 1,
+              pendingBefore: Number(pkg.pendingLessons || 0),
+              pendingAfter: Math.max(0, Number(pkg.pendingLessons || 0) - 1),
+              noShowBefore: Number(pkg.noShowLessons || 0),
+              noShowAfter: Number(pkg.noShowLessons || 0) + 1,
               dataMode: mode
             }],
             updatedAt: nowIso
           }});
           await bookingRef.update({ data: {
             status: 'no_show', cancelledAt: nowIso, cancelReason: memo,
-            operationHistory: [...(booking.operationHistory || []), {
-              action: 'student_no_show', by: currentStudent._id, at: nowIso,
-              reason: memo, fromStatus: booking.status, dataMode: mode
-            }],
+            operationHistory: [...(booking.operationHistory || []), { action: 'student_no_show', by: currentStudent._id, at: nowIso, reason: memo, fromStatus: booking.status, dataMode: mode }],
             updatedAt: nowIso
           }});
           return { ok: true, noShow: true, message: '按爽约规则扣除正课课时' };
         }
-
-        const userRef = tx.collection('users').doc(currentStudent._id);
-        if (booking.type === 'trial') {
-          const usedBefore = Number(currentStudent.trialUsedCount || 0);
-          const quotaBefore = Number(currentStudent.trialQuota || 0);
-          await userRef.update({ data: {
-            trialUsedCount: Math.max(0, usedBefore - 1),
-            trialQuota: quotaBefore + 1,
+        if (['trial', 'comp_trial', 'management_gift'].includes(booking.type)) {
+          const userRef = tx.collection('users').doc(currentStudent._id);
+          if (booking.type === 'trial') await userRef.update({ data: {
+            trialUsedCount: Math.max(0, Number(currentStudent.trialUsedCount || 0) - 1),
+            trialQuota: Number(currentStudent.trialQuota || 0) + 1,
             trialQuotaHistory: [...(currentStudent.trialQuotaHistory || []).slice(-49), {
-              action: 'student_cancel_trial', delta: 1, before: quotaBefore, after: quotaBefore + 1,
-              usedBefore, usedAfter: Math.max(0, usedBefore - 1), by: currentStudent._id,
-              at: nowIso, dataMode: mode
+              action: 'student_cancel_trial', delta: 1,
+              before: Number(currentStudent.trialQuota || 0),
+              after: Number(currentStudent.trialQuota || 0) + 1,
+              usedBefore: Number(currentStudent.trialUsedCount || 0),
+              usedAfter: Math.max(0, Number(currentStudent.trialUsedCount || 0) - 1),
+              by: currentStudent._id, at: nowIso, dataMode: mode
             }],
             updatedAt: nowIso
           }});
-        } else if (booking.type === 'comp_trial') {
-          const quotaBefore = Number(currentStudent.compTrialQuota || 0);
-          await userRef.update({ data: {
-            compTrialQuota: quotaBefore + 1,
+          if (booking.type === 'comp_trial') await userRef.update({ data: {
+            compTrialQuota: Number(currentStudent.compTrialQuota || 0) + 1,
             compTrialQuotaHistory: [...(currentStudent.compTrialQuotaHistory || []).slice(-49), {
-              action: 'student_cancel_comp_trial', delta: 1, before: quotaBefore,
-              after: quotaBefore + 1, by: currentStudent._id, at: nowIso, dataMode: mode
+              action: 'student_cancel_comp_trial', delta: 1, by: currentStudent._id, at: nowIso, dataMode: mode
             }],
             updatedAt: nowIso
           }});
-        } else if (booking.type === 'management_gift') {
-          const quotaBefore = Number(currentStudent.managementGiftQuota || 0);
-          await userRef.update({ data: {
-            managementGiftQuota: quotaBefore + 1,
+          if (booking.type === 'management_gift') await userRef.update({ data: {
+            managementGiftQuota: Number(currentStudent.managementGiftQuota || 0) + 1,
             managementGiftHistory: [...(currentStudent.managementGiftHistory || []).slice(-49), {
-              action: 'student_cancel_management_gift', delta: 1, before: quotaBefore,
-              after: quotaBefore + 1, by: currentStudent._id, at: nowIso, dataMode: mode
+              action: 'student_cancel_management_gift', delta: 1,
+              before: Number(currentStudent.managementGiftQuota || 0),
+              after: Number(currentStudent.managementGiftQuota || 0) + 1,
+              by: currentStudent._id, at: nowIso, dataMode: mode
             }],
             updatedAt: nowIso
           }});
         }
-
         await bookingRef.update({ data: {
           status: 'cancelled', cancelledAt: nowIso, cancelReason: memo,
-          operationHistory: [...(booking.operationHistory || []), {
-            action: 'student_cancel', by: currentStudent._id, at: nowIso,
-            reason: memo, fromStatus: booking.status, dataMode: mode
-          }],
+          operationHistory: [...(booking.operationHistory || []), { action: 'student_cancel', by: currentStudent._id, at: nowIso, reason: memo, fromStatus: booking.status, dataMode: mode }],
           updatedAt: nowIso
         }});
         return { ok: true, message: '预约已取消，对应权益已退回' };
@@ -499,7 +480,7 @@ exports.main = async (event) => {
       return result;
     }
 
-    if (action === 'confirmLesson') {
+        if (action === 'confirmLesson') {
       const mode = isPreviewAdmin ? previewMode : 'real';
       if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
         return { ok: false, message: '当前预览模式只允许确认隔离的示例课程' };
