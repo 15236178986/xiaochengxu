@@ -1,4 +1,4 @@
-const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=require('../../../utils/api');
+const {callCloud,ensureRole,isRealAdmin,canWriteTeacherActions,formatDateTime,STATUS_MAP,TYPE_MAP}=require('../../../utils/api');
 const EMPTY_FORM={dateDuration:'',knowledgePoints:'',performanceTags:[],performanceNote:'',weakPoints:'',homework:'',nextPlan:'',replayLink:'',replayCode:''};
 const PERF_TAGS=['积极主动','专注认真','需要提醒','掌握较好','进步明显','基础薄弱'];
 const makePerfTagItems=selected=>PERF_TAGS.map(label=>({label,selected:(selected||[]).includes(label)}));
