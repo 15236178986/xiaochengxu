@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {getLessonCompletedAt,getReplayWindow}=require('../cloudfunctions/student/replayAccess');
+const adminReplay=require('../cloudfunctions/admin/replayAccess');
 
 test('replay expiry starts from teacher-reported lesson completion, not later parent confirmation',()=>{
   const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',submittedAt:'2026-12-20T11:05:00.000Z',confirmedAt:'2026-12-23T12:00:00.000Z',scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:1};
@@ -22,4 +23,9 @@ test('replay expires exactly seven days after completion and unknown dates stay 
   const unknown=getReplayWindow({confirmedAt:'2026-12-25T10:00:00.000Z'},'2026-12-28T10:00:00.000Z');
   assert.equal(unknown.unknown,true);
   assert.equal(unknown.expired,false);
+});
+
+test('admin and student cloud functions use the same replay expiry rules',()=>{
+  const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-25T11:00:00.000Z'};
+  assert.deepEqual(adminReplay.getReplayWindow(booking,'2026-12-27T11:00:00.000Z'),getReplayWindow(booking,'2026-12-27T11:00:00.000Z'));
 });
