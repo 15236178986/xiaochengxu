@@ -32,6 +32,7 @@
         <view class="video-mini-pill">{{teacher.videoLabel || (teacher.videoUrl ? '外部链接' : '暂无授课视频')}}<text wx:if="{{teacher.videoDuration}}"> · {{teacher.videoDuration}}</text></view>
       </view>
       <button class="cover-favorite-btn {{teacher.isFavorite ? 'is-favorite' : ''}}" catchtap="onToggleFavorite">{{teacher.favoriteLabel || (teacher.isFavorite ? '已收藏' : '收藏老师')}}</button>
+      <view wx:if="{{teacher.canBook===false}}" class="teacher-availability-tag">{{teacher.availabilityLabel||'暂不可预约'}}</view>
     </view>
   </view>
 </view>
