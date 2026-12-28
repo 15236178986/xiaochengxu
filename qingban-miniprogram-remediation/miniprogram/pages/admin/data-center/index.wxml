@@ -86,7 +86,7 @@
   <view class="section-sub">{{studentDetail.student.grade}} · {{studentDetail.student.phone}}</view>
   <view class="section-sub">订单 {{studentDetail.stats.bookingCount}} · 课程 {{studentDetail.stats.courseCount}} · 试课 {{studentDetail.stats.trialCount}} · 赠课 {{studentDetail.stats.giftCount}} · 补偿 {{studentDetail.stats.compensationCount}}</view>
   <view class="section-title">学员账户操作记录（{{studentDetail.accountOperationHistory.length}}）</view>
-  <view wx:for="{{studentDetail.accountOperationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.by}} · {{item.at}} · {{item.before}} → {{item.after}}</view>
+  <view wx:for="{{studentDetail.accountOperationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.statusBefore||item.remainingBefore||item.before||'未记录'}} → {{item.toStatus||item.statusAfter||item.remainingAfter||item.after||'未记录'}}</view>
   <view class="section-title">试课记录（{{studentDetail.trialRecords.length}}）</view>
   <view wx:for="{{studentDetail.trialRecords}}" wx:key="bookingId" class="section-sub">{{item.bookingId}} · {{item.subject}} · {{item.status}} · {{item.scheduledAt}}</view>
   <view class="section-title">赠课记录（{{studentDetail.giftRecords.length}}）</view>
@@ -97,9 +97,10 @@
   <view wx:for="{{studentDetail.courseRecords}}" wx:key="bookingId" class="section-sub">{{item.bookingId}} · {{item.subject}} · {{item.status}} · {{item.scheduledAt}} · 回执版本{{item.lessonLogVersions.length}}个</view>
   <view class="section-title">预约/订单记录（{{studentDetail.bookingRecords.length}}）</view>
   <view wx:for="{{studentDetail.bookingRecords}}" wx:key="bookingId" class="section-sub">{{item.bookingId}} · {{item.subject}} · {{item.status}} · {{item.scheduledAt}} · 操作记录{{item.operationHistory.length}}条 · 回执版本{{item.lessonLogVersions.length}}个</view>
+  <view wx:for="{{studentDetail.bookingRecords}}" wx:key="bookingId" class="section-sub">预约 {{item.bookingId}} 操作历史：<text wx:for="{{item.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.previousStatus||'未记录'}} → {{item.toStatus||item.status||'未记录'}}；</text></view>
   <view class="section-title">课时包</view>
   <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">{{item._id}} · {{item.subject}} · 剩余{{item.remainingLessons}} · 待上{{item.pendingLessons}} · 已用{{item.usedLessons}}</view>
-  <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">课时包 {{item._id}} 操作记录：<text wx:for="{{item.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}}；</text></view>
+  <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">课时包 {{item._id}} 操作记录：<text wx:for="{{item.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}} · {{item.remainingBefore||item.pendingBefore||item.fromStatus||'未记录'}} → {{item.remainingAfter||item.pendingAfter||item.toStatus||'未记录'}}；</text></view>
   <view class="section-title">投诉/补偿记录：{{studentDetail.stats.complaintCount}}</view>
   <view wx:for="{{studentDetail.complaintRecords}}" wx:key="index" class="section-sub">{{item.type||item.category||'记录'}} · {{item.createdAt||item.at||''}} · {{item.content||item.note||''}}</view>
   <view wx:if="{{studentDetail.stats.complaintCount===0}}" class="section-sub">当前学员档案暂无投诉记录；现有数据结构未发现独立投诉记录表。</view>
