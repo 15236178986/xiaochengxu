@@ -36,7 +36,7 @@ test('student cancellation accepts only the selected mode and validates linked p
   assert.match(cancel, /isRecordForMode\(booking, mode\)/, 'booking must match the resolved mode');
   assert.match(cancel, /isRecordForMode\(pkg, mode\)/, 'linked package must match the resolved mode');
   assert.match(cancel, /pkg\.studentId\s*!==\s*currentStudent\._id/, 'linked package student must match');
-  assert.match(cancel, /pkg\.teacherId\s*!==\s*booking\.teacherId/, 'linked package teacher must match');
+  assert.match(cancel, /pkg\.teacherId\s*!==\s*currentTeacher\._id/, 'linked package teacher must match');
 });
 
 test('parent confirmation validates operational booking relationships transactionally', () => {
