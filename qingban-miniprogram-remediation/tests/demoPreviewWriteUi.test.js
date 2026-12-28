@@ -51,3 +51,133 @@ test('teacher action permission allows teachers and only explicitly selected dem
     else delete global.getApp;
   }
 });
+
+
+function loadTeacherPage(relativePath, dataMode = 'demo') {
+  const Module = require('node:module');
+  const originalLoad = Module._load;
+  const originalPage = global.Page;
+  const originalGetApp = global.getApp;
+  const originalWx = global.wx;
+  const calls = [];
+  let modalOptions = null;
+  const app = {
+    globalData: {
+      user: { role: 'admin' },
+      isRealAdmin: true,
+      dataMode,
+      previewRole: 'teacher',
+      previewTeacherId: dataMode === 'demo' ? 'teacher-demo' : 'teacher-real'
+    }
+  };
+  const wxApi = {
+    showToast() {},
+    showModal(options) { modalOptions = options; }
+  };
+  let definition;
+  global.Page = value => { definition = value; };
+  global.getApp = () => app;
+  global.wx = wxApi;
+  Module._load = function(request, parent, isMain) {
+    if (request === '../../../utils/api') return {
+      callCloud: async (name, payload) => {
+        calls.push({ name, payload });
+        if (payload.action === 'listBookings') return { ok: true, bookings: [] };
+        if (payload.action === 'listStudents') return { ok: true, students: [{ _id: 'student-demo', name: '示例学员' }] };
+        if (payload.action === 'listPackages') return { ok: true, packages: [] };
+        return { ok: true };
+      },
+      ensureRole: () => true,
+      isRealAdmin: () => true,
+      canWriteTeacherActions: () => app.globalData.previewRole === 'teacher' && app.globalData.dataMode === 'demo' && Boolean(app.globalData.previewTeacherId),
+      formatDateTime: value => value,
+      STATUS_MAP: {},
+      TYPE_MAP: {},
+      PKG_STATUS_MAP: {}
+    };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  const absolute = path.join(root, relativePath);
+  delete require.cache[require.resolve(absolute)];
+  require(absolute);
+  return {
+    definition, app, calls, wxApi,
+    getModal: () => modalOptions,
+    restore() {
+      Module._load = originalLoad;
+      global.Page = originalPage;
+      global.getApp = originalGetApp;
+      global.wx = originalWx;
+      delete require.cache[require.resolve(absolute)];
+    }
+  };
+}
+
+function pageInstance(definition) {
+  return {
+    ...definition,
+    data: { ...definition.data },
+    setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback(); }
+  };
+}
+
+test('teacher demo preview can accept bookings and submit teacher-gift records while real preview cannot', async () => {
+  const demo = loadTeacherPage('miniprogram/pages/teacher/bookings/index.js', 'demo');
+  const real = loadTeacherPage('miniprogram/pages/teacher/bookings/index.js', 'real');
+  try {
+    const demoPage = pageInstance(demo.definition);
+    const realPage = pageInstance(real.definition);
+    demoPage.onShow();
+    realPage.onShow();
+    assert.equal(demoPage.data.canWriteTeacherActions, true);
+    assert.equal(realPage.data.canWriteTeacherActions, false);
+
+    await demoPage.onAccept({ currentTarget: { dataset: { id: 'booking-demo' } } });
+    await realPage.onAccept({ currentTarget: { dataset: { id: 'booking-real' } } });
+    assert.equal(demo.calls.some(x => x.payload.action === 'respondBooking'), true);
+    assert.equal(real.calls.some(x => x.payload.action === 'respondBooking'), false);
+
+    demoPage.data = {
+      ...demoPage.data,
+      logMode: 'courtesy',
+      courtesyStudentId: 'student-demo',
+      courtesyRequestId: 'request-demo',
+      courseDate: '2026-12-30',
+      courtesySubject: '数学',
+      courtesyHours: 1,
+      form: {}
+    };
+    realPage.data = { ...realPage.data, logMode: 'courtesy', courtesyStudentId: 'student-real', courtesyRequestId: 'request-real', courseDate: '2026-12-30', form: {} };
+    await demoPage.onSubmitLog();
+    await realPage.onSubmitLog();
+    assert.equal(demo.calls.some(x => x.payload.action === 'createCourtesyLesson'), true);
+    assert.equal(real.calls.some(x => x.payload.action === 'createCourtesyLesson'), false);
+  } finally {
+    demo.restore();
+    real.restore();
+  }
+});
+
+test('teacher demo preview can request package close while real preview remains read-only', async () => {
+  const demo = loadTeacherPage('miniprogram/pages/teacher/packages/index.js', 'demo');
+  const real = loadTeacherPage('miniprogram/pages/teacher/packages/index.js', 'real');
+  try {
+    const demoPage = pageInstance(demo.definition);
+    const realPage = pageInstance(real.definition);
+    demoPage.onShow();
+    realPage.onShow();
+    assert.equal(demoPage.data.canWriteTeacherActions, true);
+    assert.equal(realPage.data.canWriteTeacherActions, false);
+
+    demoPage.onRequestClose({ currentTarget: { dataset: { id: 'package-demo' } } });
+    realPage.onRequestClose({ currentTarget: { dataset: { id: 'package-real' } } });
+    const modal = demo.getModal();
+    assert.equal(Boolean(modal), true);
+    await modal.success({ confirm: true });
+    assert.equal(demo.calls.some(x => x.payload.action === 'requestClosePackage'), true);
+    assert.equal(real.calls.some(x => x.payload.action === 'requestClosePackage'), false);
+  } finally {
+    demo.restore();
+    real.restore();
+  }
+});
