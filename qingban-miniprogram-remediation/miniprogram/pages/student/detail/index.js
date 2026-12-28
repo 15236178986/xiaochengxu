@@ -26,7 +26,7 @@ Page({
     teacherId: '',
     teacher: null,
     activePackages: [],
-    quota: { trialUsedCount: 0, trialQuota: 0, managementGiftQuota: 0, trialCap: 6 },
+    quota: { trialUsedCount: 0, trialQuota: 0, compTrialQuota: 0, managementGiftQuota: 0, trialCap: 6 },
     selectedSubject: '',
     selectedSlot: '',
     scheduledAt: '',
@@ -87,7 +87,7 @@ Page({
         selectedSubject: firstSub,
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
-        bookingType: firstPkg ? 'formal' : 'trial',
+        bookingType: firstPkg ? 'formal' : (Number((res.quota || {}).trialQuota || 0) > 0 ? 'trial' : (Number((res.quota || {}).compTrialQuota || 0) > 0 ? 'comp_trial' : 'management_gift')),
         videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : getVideoPlatformHint(portfolioVideos[0] || {url:res.teacher.videoUrl}),
         selectedVideo: portfolioVideos[0] || null
       });
