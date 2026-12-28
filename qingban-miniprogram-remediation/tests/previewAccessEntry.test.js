@@ -654,3 +654,88 @@ test('student real preview remains read-only for booking creation', async () => 
   assert.match(result.message, /不支持代提交学员操作/);
   assert.equal(documents.bookings.length, 0);
 });
+
+
+test('student demo preview cancellation restores only the demo formal package credit', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { _id: 'package-demo-cancel', studentId: student._id, teacherId: teacher._id, status: 'active', remainingLessons: 0, pendingLessons: 1, noShowLessons: 0, isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const booking = { _id: 'booking-demo-cancel-formal', studentId: student._id, teacherId: teacher._id, packageId: pkg._id, type: 'formal', status: 'pending_teacher', scheduledAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], packages: [pkg], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id, reason: '示例取消'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(booking.status, 'cancelled');
+  assert.equal(pkg.remainingLessons, 1);
+  assert.equal(pkg.pendingLessons, 0);
+});
+
+test('student demo preview late formal cancellation records no-show without returning the lesson', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { _id: 'package-demo-noshow', studentId: student._id, teacherId: teacher._id, status: 'active', remainingLessons: 0, pendingLessons: 1, noShowLessons: 0, isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const booking = { _id: 'booking-demo-noshow', studentId: student._id, teacherId: teacher._id, packageId: pkg._id, type: 'formal', status: 'confirmed', scheduledAt: new Date(Date.now() - 3 * 3600000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], packages: [pkg], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id, reason: '示例爽约'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(booking.status, 'no_show');
+  assert.equal(pkg.remainingLessons, 0);
+  assert.equal(pkg.pendingLessons, 0);
+  assert.equal(pkg.noShowLessons, 1);
+});
+
+test('student demo preview cancellation restores only demo trial quota', async () => {
+  const student = { ...demoStudentOwner, trialUsedCount: 1, trialQuota: 0, trialQuotaHistory: [] };
+  const booking = { _id: 'booking-demo-cancel-trial', studentId: student._id, teacherId: 'teacher-demo', packageId: '', type: 'trial', status: 'pending_teacher', scheduledAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [demoTeacher], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.trialUsedCount, 0);
+  assert.equal(student.trialQuota, 1);
+  assert.equal(booking.status, 'cancelled');
+});
+
+test('student demo preview cancellation restores only demo management gift quota', async () => {
+  const student = { ...demoStudentOwner, managementGiftQuota: 0, managementGiftHistory: [] };
+  const booking = { _id: 'booking-demo-cancel-gift', studentId: student._id, teacherId: 'teacher-demo', packageId: '', type: 'management_gift', status: 'confirmed', scheduledAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [demoTeacher], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.managementGiftQuota, 1);
+  assert.equal(booking.status, 'cancelled');
+});
+
+test('student demo preview refuses to cancel a demo formal booking linked to a real package', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { ...realPackage, studentId: student._id, teacherId: teacher._id, remainingLessons: 0, pendingLessons: 1 };
+  const booking = { _id: 'booking-demo-cross-cancel', studentId: student._id, teacherId: teacher._id, packageId: pkg._id, type: 'formal', status: 'pending_teacher', scheduledAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], packages: [pkg], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(booking.status, 'pending_teacher');
+  assert.equal(pkg.remainingLessons, 0);
+  assert.equal(pkg.pendingLessons, 1);
+});
+
+test('student real preview remains read-only for booking cancellation', async () => {
+  const student = { ...realStudentOwner };
+  const teacher = { ...realTeacherForLists };
+  const booking = { _id: 'booking-real-cancel-readonly', studentId: student._id, teacherId: teacher._id, packageId: '', type: 'trial', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
+  const documents = { users: [student, realTeacherOwnerForLists], teachers: [teacher], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'cancelBooking', previewStudentId: student._id, dataMode: 'real', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /Preview is read-only/);
+  assert.equal(booking.status, 'pending_teacher');
+});
