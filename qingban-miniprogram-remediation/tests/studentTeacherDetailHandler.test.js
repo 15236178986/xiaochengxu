@@ -2,13 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 
-function loadStudentHandler(db, openid) {
+function loadStudentHandler(db, openid, getTempFileURL = async () => ({fileList:[]})) {
   const originalLoad = Module._load;
   const cloud = {
     DYNAMIC_CURRENT_ENV: 'test-env',
     init() {},
     database() { return db; },
-    getWXContext() { return { OPENID: openid }; }
+    getWXContext() { return { OPENID: openid }; },
+    getTempFileURL
   };
   Module._load = function(request, parent, isMain) {
     if (request === 'wx-server-sdk') return cloud;
@@ -65,6 +66,7 @@ function createDb() {
   const users = [student, teacherUser];
   const teachers = [teacher];
   const packages = [{ _id: 'pkg-1', studentId: student._id, teacherId: teacher._id, status: 'active', isDemo: false, dataOrigin: 'real' }];
+  const bookings = [{ _id:'booking-replay',studentId:student._id,teacherId:teacher._id,packageId:'pkg-1',status:'completed',isDemo:false,dataOrigin:'real',lessonCompletedAt:new Date(Date.now()-86400000).toISOString(),lessonLog:{replayLink:'cloud://env/replay.mp4',replayCode:'1234'} }];
 
   function makeQuery(rows) {
     let criteria = null;
@@ -97,10 +99,14 @@ function createDb() {
       if (name === 'packages') {
         return makeQuery(packages);
       }
+      if (name === 'bookings') {
+        const query=makeQuery(bookings);
+        return Object.assign(query,{doc(id){return{async get(){return{data:bookings.find(row=>row._id===id)||null};}};}});
+      }
       throw new Error('unexpected collection: ' + name);
     }
   };
-  return { db, teacher };
+  return { db, teacher, student, bookings, packages };
 }
 
 test('student getTeacherDetail returns the public multi-video portfolio and strips internal teacher fields', async () => {
@@ -117,4 +123,58 @@ test('student getTeacherDetail returns the public multi-video portfolio and stri
   assert.equal('internalScore' in result.teacher, false);
   assert.equal('teacherGiftQuota' in result.teacher, false);
   assert.equal('violations' in result.teacher, false);
+});
+
+test('student can fetch a private replay URL only while the seven-day window remains open',async()=>{
+  const fixture=createDb();
+  let request;
+  const handler=loadStudentHandler(fixture.db,'student-openid',async args=>{
+    request=args;
+    return {fileList:[{fileID:'cloud://env/replay.mp4',tempFileURL:'https://temporary.example/replay?sig=one'}]};
+  });
+  const result=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
+  assert.equal(result.ok,true,result.message);
+  assert.equal(result.accessType,'cloud');
+  assert.match(result.url,/^https:\/\/temporary\.example/);
+  assert.ok(request.fileList[0].maxAge>0&&request.fileList[0].maxAge<=86400);
+  assert.equal(result.tempUrlMaxAge,request.fileList[0].maxAge);
+});
+
+test('student replay access rejects expired and unknown completion times before requesting a file URL',async()=>{
+  const fixture=createDb();
+  fixture.bookings[0].lessonCompletedAt=new Date(Date.now()-8*86400000).toISOString();
+  let calls=0;
+  const handler=loadStudentHandler(fixture.db,'student-openid',async()=>{calls++;return{fileList:[]};});
+  const expired=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
+  assert.equal(expired.ok,false);
+  assert.match(expired.message,/7天/);
+  fixture.bookings[0].lessonCompletedAt='';
+  fixture.bookings[0].submittedAt='';
+  fixture.bookings[0].completedAt='';
+  const unknown=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
+  assert.equal(unknown.ok,false);
+  assert.match(unknown.message,/完成时间/);
+  assert.equal(calls,0);
+});
+
+test('student replay access rejects a replay booking linked to a different data mode',async()=>{
+  const fixture=createDb();
+  fixture.bookings[0].isDemo=true;
+  fixture.bookings[0].dataOrigin='demo';
+  let calls=0;
+  const handler=loadStudentHandler(fixture.db,'student-openid',async()=>{calls++;return{fileList:[]};});
+  const result=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
+  assert.equal(result.ok,false);
+  assert.match(result.message,/当前数据模式/);
+  assert.equal(calls,0);
+});
+
+test('external replay links are returned only inside the valid window with an explicit third-party warning',async()=>{
+  const fixture=createDb();
+  fixture.bookings[0].lessonLog.replayLink='https://video.example/replay';
+  const handler=loadStudentHandler(fixture.db,'student-openid');
+  const result=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
+  assert.equal(result.ok,true,result.message);
+  assert.equal(result.accessType,'external');
+  assert.match(result.warning,/第三方平台/);
 });
