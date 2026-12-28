@@ -7,6 +7,14 @@ function parseMs(value){
   const parsed=Date.parse(value);
   return Number.isFinite(parsed)?parsed:null;
 }
+function getRecordedLessonCompletedAt(record){
+  const booking=record||{};
+  for(const value of [booking.lessonCompletedAt,booking.completedAt,booking.submittedAt,booking.consumedAt]){
+    const ms=parseMs(value);
+    if(ms!==null)return new Date(ms).toISOString();
+  }
+  return '';
+}
 function getLessonCompletedAt(record){
   const booking=record||{};
   for(const value of [booking.lessonCompletedAt,booking.completedAt,booking.submittedAt]){
@@ -29,4 +37,4 @@ function getReplayWindow(record,nowValue){
   const nowMs=parseMs(nowValue===undefined?Date.now():nowValue);
   return{completedAt,expiryAt:new Date(expiryMs).toISOString(),expiryMs,expired:nowMs!==null&&nowMs>=expiryMs,unknown:false};
 }
-module.exports={DAY_MS,HOUR_MS,parseMs,getLessonCompletedAt,getReplayWindow};
+module.exports={DAY_MS,HOUR_MS,parseMs,getRecordedLessonCompletedAt,getLessonCompletedAt,getReplayWindow};
