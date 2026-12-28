@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildDataCenterData, isCourseRecord } = require('../cloudfunctions/admin/dataCenter');
+const { buildDataCenterData, isCourseRecord, filterLessonLogVersionsForMode } = require('../cloudfunctions/admin/dataCenter');
 
 test('data center builds four perspective categories and deduplicates cross-category totals',()=>{
   const now='2026-12-28T12:00:00.000Z';
@@ -77,4 +77,17 @@ test('receipt versions inherit real mode only when legacy-unmarked and reject co
   ];
   assert.deepEqual(filterLessonLogVersionsForMode(rows,new Set(['b1']),'real').map(x=>x._id),['v-real','v-legacy']);
   assert.deepEqual(filterLessonLogVersionsForMode(rows,new Set(['b1']),'demo').map(x=>x._id),['v-demo']);
+});
+
+test('receipt versions are isolated by mode and legacy unmarked versions inherit real mode only',()=>{
+  const rows=[
+    {_id:'v-real',bookingId:'b1',isDemo:false,dataOrigin:'real'},
+    {_id:'v-demo',bookingId:'b2',isDemo:true,dataOrigin:'demo'},
+    {_id:'v-legacy',bookingId:'b1'},
+    {_id:'v-conflict',bookingId:'b1',isDemo:false,dataOrigin:'demo'},
+    {_id:'v-other',bookingId:'b3',isDemo:false,dataOrigin:'real'}
+  ];
+  const ids=new Set(['b1','b2']);
+  assert.deepEqual(filterLessonLogVersionsForMode(rows,ids,'real').map(x=>x._id),['v-real','v-legacy']);
+  assert.deepEqual(filterLessonLogVersionsForMode(rows,ids,'demo').map(x=>x._id),['v-demo']);
 });
