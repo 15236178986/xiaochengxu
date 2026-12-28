@@ -41,7 +41,7 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
       hasPackage:teacherPackages.length>0
     };
   }).filter(Boolean).sort((a,b)=>{
-    const score=row=>(row.isSelected?0:0)+(row.isFavorite?1:0)+(row.hasPackage?2:0);
+    const score=row=>row.isSelected?0:row.isFavorite?1:2;
     return score(a)-score(b)||String(a.name||'').localeCompare(String(b.name||''));
   });
 }
