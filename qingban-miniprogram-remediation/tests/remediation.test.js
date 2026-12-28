@@ -62,23 +62,26 @@ test('auto-confirm partitions explicit real/demo bookings and passes mode to tra
 });
 
 
-test('admin quota mutations retain real-only guards while package mutations use selected data mode', () => {
+test('admin quota mutations validate selected mode and only block global/account operations in demo mode', () => {
   const admin = read('cloudfunctions/admin/index.js');
-  const guard = read('cloudfunctions/admin/operationalGuard.js');
   const packageGuard = read('cloudfunctions/admin/packageModeGuard.js');
-  has(admin, /assertOperationalStudent\(s\)/, 'trial quota adjustment must reject demo students');
-  has(admin, /assertOperationalTeacher\(u, ownerRes\.data\)/, 'teacher gift grants must validate the real teacher account');
-  has(admin, /assertPackageModeOwnership/, 'package mutations must validate package and linked identities in the selected mode');
-  has(packageGuard, /demoData\.belongsToMode/, 'package ownership guard must validate the selected data mode');
-  has(admin, /dataMode==='demo'\?\{isDemo:true,dataOrigin:'demo'\}/, 'new demo packages must carry demo markers');
-  const start = admin.indexOf('const demoModeWriteActions = new Set([');
+  has(admin, /assertStudentInMode\\(tx,studentId\\)/, 'trial quota adjustment must validate student against selected mode');
+  has(admin, /assertTeacherInMode\\(tx,id\\)/, 'teacher gift grants must validate teacher and owner against selected mode');
+  has(admin, /assertStudentInMode\\(tx,id\\)/, 'management gift grants must validate student against selected mode');
+  has(admin, /assertPackageModeOwnership/, 'package mutations must validate package and linked identities in selected mode');
+  has(packageGuard, /demoData\\.belongsToMode/, 'package ownership guard must validate selected data mode');
+  has(admin, /dataMode==='demo'\\?\\{isDemo:true,dataOrigin:'demo'\\}/, 'new demo packages must carry demo markers');
+  const start = admin.indexOf('const demoModeRestrictedActions = new Set([');
   const end = admin.indexOf(']);', start);
+  assert.ok(start >= 0 && end > start, 'demo global/account restriction list exists');
   const blocked = admin.slice(start, end);
-  assert.doesNotMatch(blocked, /assignOrRenewPackage|confirmClosePackage|voidPackageRemainingLessons|adjustPackageRemainingLessons|deletePackage/,
-    'package operations must be available in demo mode through mode-aware validation');
-  has(guard, /dataOrigin === 'demo'/, 'admin guard must recognize demo-origin records');
+  for (const action of ['generateInviteCode','resetUserBinding','updateConfig']) assert.ok(blocked.includes(action), action);
+  for (const action of ['auditTeacher','recordViolation','adjustStudentQuota','adjustTeacherGiftQuota','adjustManagementGiftQuota','assignOrRenewPackage','confirmClosePackage','voidPackageRemainingLessons','adjustPackageRemainingLessons','deletePackage']) {
+    assert.equal(blocked.includes(action), false, action + ' must use mode-aware record validation');
+  }
+  has(admin, /assertStudentInMode/, 'selected-mode student guard must exist');
+  has(admin, /assertTeacherInMode/, 'selected-mode teacher guard must exist');
 });
-
 
 test('student confirmation displays backend errors such as an expired 48-hour deadline', () => {
   const page = read('miniprogram/pages/student/bookings/index.js');
