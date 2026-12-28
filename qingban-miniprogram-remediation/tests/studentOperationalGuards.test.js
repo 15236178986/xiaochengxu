@@ -15,7 +15,7 @@ const block = (source, start, end) => {
 test('student authentication and admin preview reject demo identities', () => {
   const source = read('cloudfunctions/student/index.js');
   const auth = block(source, 'async function requireStudent', 'function isPublicTeacher');
-  assert.match(auth, /isDemoRecord\(user\)/, 'demo student accounts must not enter operational student flows');
+  assert.match(auth, /isRecordForMode\(user, 'real'\)/, 'only explicitly real student/admin accounts may enter operational student flows');
   assert.match(auth, /resolveStudentPreviewAccess/, 'admin preview must validate the selected target against the requested data mode');
 });
 
@@ -76,6 +76,6 @@ test('student teacher discovery and detail exclude demo or mismatched teacher ow
   assert.match(list, /usersById/, 'teacher discovery must resolve each teacher owner');
   assert.match(list, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
   assert.match(list, /owner\.teacherId === t\._id/, 'teacher profile must match its owner account');
-  assert.match(detail, /\.filter\(pkg => !isDemoRecord\(pkg\)\)/,
+  assert.match(detail, /\.filter\(pkg => isRecordForMode\(pkg, 'real'\)\)/,
     'teacher detail must not expose directly marked demo packages');
 });
