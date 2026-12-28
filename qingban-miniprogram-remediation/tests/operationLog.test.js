@@ -52,3 +52,13 @@ test('operation content uses explicit before/after fields without leaking reason
   assert.equal(operationContent({reason:'x',memo:'y'}).oldContent,'未记录');
   assert.equal(operationContent({reason:'x',memo:'y'}).newContent,'未记录');
 });
+
+test('operation log captures status and lifecycle fields whose names end in Before and After',()=>{
+  const change=operationContent({statusBefore:'off',statusAfter:'active',isListedBefore:false,isListedAfter:true,reason:'not a column'});
+  assert.match(change.oldContent,/statusBefore/);
+  assert.match(change.oldContent,/isListedBefore/);
+  assert.match(change.newContent,/statusAfter/);
+  assert.match(change.newContent,/isListedAfter/);
+  assert.doesNotMatch(change.oldContent,/reason/);
+  assert.doesNotMatch(change.newContent,/reason/);
+});
