@@ -237,7 +237,7 @@ test('teacher courtesy idempotency refuses to reuse an existing demo or unclassi
     lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
   });
   assert.equal(result.ok, false);
-  assert.match(result.message, /未分类或非真实数据/);
+  assert.match(result.message, /其他或未分类数据模式/);
   assert.equal(state.bookings.size, 1);
   assert.equal(state.teachers[0].teacherGiftQuota, 3);
   assert.equal(state.versions.length, 0);
