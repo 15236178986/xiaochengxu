@@ -33,5 +33,10 @@
   <view class="card empty-box" wx:elif="{{bookings.length === 0}}">暂无预约记录</view>
   <view class="card empty-box" wx:elif="{{searchKeyword}}">没有找到匹配的预约记录。<text class="link-text" bindtap="onClearSearch">清空搜索</text></view>
   <view class="card empty-box" wx:else>当前分类暂无预约记录。</view>
-  <view class="bottom-nav"><view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view><view class="nav-item" data-url="/pages/student/packages/index" bindtap="goNav">我的老师</view><view class="nav-item active" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view></view>
+  <view class="bottom-nav student-bottom-nav">
+    <view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view>
+    <view class="nav-item" data-url="/pages/student/my-teachers/index" bindtap="goNav">我的老师</view>
+    <view class="nav-item" data-url="/pages/student/packages/index" bindtap="goNav">我的课时包</view>
+    <view class="nav-item active" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view>
+  </view>
 </view>
