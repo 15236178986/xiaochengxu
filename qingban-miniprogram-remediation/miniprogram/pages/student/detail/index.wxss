@@ -385,3 +385,25 @@
   overflow: hidden;
   background: #0F172A;
 }
+
+.teacher-action-row {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+.teacher-action {
+  flex: 1;
+  margin: 0;
+  height: 68rpx;
+  line-height: 68rpx;
+  border-radius: 14rpx;
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.teacher-action::after { border: 0; }
+.teacher-action.primary {
+  background: #0F766E;
+  color: #FFFFFF;
+}
