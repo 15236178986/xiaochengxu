@@ -61,6 +61,7 @@ test('admin and automatic lesson transitions validate operational ownership', ()
     assert.ok(
       /function isDemoRecord/.test(lessonFlow) ||
       lessonFlow.includes("const { isDemoRecord } = require('./operationalGuard')") ||
+      lessonFlow.includes("const { isDemoRecord } = require('./dataIsolation')") ||
       lessonFlow.includes("const { isDemoRecord, belongsToMode } = require('./dataIsolation')"),
       folder + ' lesson flow must use a defined or shared demo-data guard'
     );
