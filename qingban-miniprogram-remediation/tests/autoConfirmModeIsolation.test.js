@@ -150,7 +150,7 @@ test('auto-confirm transaction refuses a demo booking with an unmarked package w
 test('auto-confirm transaction refuses a demo booking with an unmarked teacher profile without changing records', async () => {
   const seed = demoFormalSeed({ unmarkedTeacher: true });
   const { flow, collections } = loadAutoConfirmFlow(seed);
-  await assert.rejects(flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo'), /教师档案不属于当前数据模式/);
+  await assert.rejects(flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo'), /关联教师不存在或不属于当前数据模式/);
   assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
   assert.equal(collections.packages[0].pendingLessons, 1);
   assert.equal(collections.packages[0].usedLessons, 0);
