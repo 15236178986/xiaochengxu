@@ -1,4 +1,10 @@
-<view class="page-wrap">
+<view class="page-wrap">\n  <view class="data-mode-bar" wx:if="{{isRealAdmin}}">
+    <view class="data-mode-current {{dataMode === 'real' ? 'real-mode' : 'demo-mode'}}">
+      <view class="data-mode-caption">当前数据范围</view>
+      <view class="data-mode-name">{{dataModeLabel}}</view>
+    </view>
+    <button class="btn btn-outline btn-sm data-mode-toggle" bindtap="onSwitchDataMode">{{nextDataModeLabel}}</button>
+  </view>
   <view class="role-switch-bar" wx:if="{{isRealAdmin}}">
     <view class="role-switch-pill active" data-role="admin" bindtap="onSwitchRole">管理后台</view>
     <view class="role-switch-pill" data-role="teacher" bindtap="onSwitchRole">老师端</view>
