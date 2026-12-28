@@ -48,3 +48,16 @@ test('teacher panel recent bookings are sorted newest first and bounded', () => 
   assert.equal(result.recentBookings[0]._id,'b34');
   assert.equal(result.recentBookings[9]._id,'b25');
 });
+
+test('teacher data panel exposes teacher, package and recent booking operation histories',()=>{
+  const result=buildTeacherPanelData({
+    teacher:{_id:'t1',name:'教师甲',operationHistory:[{action:'admin_audit_teacher'}],teacherGiftHistory:[{action:'grant'}]},
+    packages:[{_id:'p1',teacherId:'t1',studentId:'s1',operationHistory:[{action:'admin_renew'}]}],
+    bookings:[{_id:'b1',teacherId:'t1',studentId:'s1',status:'confirmed',operationHistory:[{action:'teacher_accept'}]}],
+    students:[{_id:'s1',name:'学员甲'}]
+  });
+  assert.equal(result.operationHistory.length,1);
+  assert.equal(result.teacherGiftHistory.length,1);
+  assert.equal(result.packages[0].operationHistory.length,1);
+  assert.equal(result.recentBookings[0].operationHistory.length,1);
+});
