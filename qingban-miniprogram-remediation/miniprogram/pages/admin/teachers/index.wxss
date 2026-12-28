@@ -126,3 +126,18 @@
   border-top: 1rpx solid rgba(15, 118, 110, 0.12);
 }
 .gift-history-delta { color: #0F766E; font-weight: 700; }
+
+.teacher-panel-actions{display:flex;flex-direction:row;gap:12rpx;margin-top:16rpx;}
+.teacher-panel-actions button{flex:1;margin:0;}
+.teacher-data-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10rpx;margin-top:14rpx;}
+.teacher-data-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:96rpx;padding:10rpx 4rpx;background:#F8FAFC;border:1rpx solid #E2E8F0;border-radius:14rpx;}
+.teacher-data-cell text:first-child{font-size:30rpx;font-weight:800;color:#0F766E;}
+.teacher-data-cell text:last-child{font-size:20rpx;color:#64748B;margin-top:6rpx;text-align:center;}
+.teacher-data-row{padding:14rpx 0;border-bottom:1rpx solid #E2E8F0;}
+.teacher-data-row:last-child{border-bottom:0;}
+.teacher-data-row-title{font-size:25rpx;font-weight:600;color:#1E293B;margin-bottom:6rpx;}
+.teacher-profile-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10rpx;margin-top:14rpx;}
+.teacher-profile-images image{width:100%;height:180rpx;border-radius:12rpx;background:#F1F5F9;}
+.teacher-profile-video{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12rpx;padding:12rpx 0;border-bottom:1rpx solid #E2E8F0;}
+.teacher-profile-video .section-sub{flex:1;min-width:0;}
+.teacher-profile-videos{margin-top:12rpx;}
