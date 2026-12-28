@@ -70,9 +70,9 @@ test('student cancellation records the reason and prior status for every cancell
     'three booking transitions and two formal package balance changes each need an operation-history entry');
   assert.match(cancel, /action:\s*'student_cancel'/, 'ordinary cancellation must be identified');
   assert.match(cancel, /action:\s*'student_no_show'/, 'late formal cancellation must be identified as no-show');
-  assert.match(cancel, /action:'student_cancel_formal'/, 'formal credit restoration must be audited');
-  assert.match(cancel, /action:'student_no_show_formal'/, 'formal no-show credit accounting must be audited');
-  assert.match(cancel, /fromStatus:\s*b\.status/, 'history must preserve the prior booking status');
+  assert.match(cancel, /action:\s*'student_cancel_formal'/, 'formal credit restoration must be audited');
+  assert.match(cancel, /action:\s*'student_no_show_formal'/, 'formal no-show credit accounting must be audited');
+  assert.match(cancel, /fromStatus:\s*booking\.status/, 'history must preserve the prior booking status');
 });
 
 test('student teacher discovery and detail exclude demo or mismatched teacher ownership', () => {
