@@ -1,16 +1,18 @@
 const {callCloud,ensureRole,isRealAdmin}=require('../../../utils/api');
 const { resolveCloudMedia } = require('../../../utils/cloudMedia');
 Page({
- data:{isRealAdmin:false,canEditProfile:false,profileLoadError:'',name:'',schoolTag:'',gradeYear:'',education:'',degree:'',teachingExperience:'',specialties:[],specialtiesText:'',subjects:[],grades:[],gradesText:'',tagline:'',bio:'',availableSlots:[],availableSlotsText:'',highlights:[],highlightsText:'',themeColor:'#0F766E',photoUrl:'',portfolioImages:[],portfolioVideos:[]},
+ data:{isRealAdmin:false,isDemoPreview:false,canEditProfile:false,profileLoadError:'',name:'',schoolTag:'',gradeYear:'',education:'',degree:'',teachingExperience:'',specialties:[],specialtiesText:'',subjects:[],grades:[],gradesText:'',tagline:'',bio:'',availableSlots:[],availableSlotsText:'',highlights:[],highlightsText:'',themeColor:'#0F766E',photoUrl:'',portfolioImages:[],portfolioVideos:[]},
  onShow(){
   const adminPreview=isRealAdmin();
   if(!ensureRole('teacher'))return;
   const app=getApp();
+  const dataMode=app.globalData.dataMode==='demo'?'demo':'real';
   if(adminPreview&&!app.globalData.previewTeacherId){
-    wx.showModal({title:'未选择教师',content:'请先在教师管理中选择一位真实教师，再进入资料只读预览。',showCancel:false,success:()=>wx.reLaunch({url:'/pages/admin/teachers/index'})});
+    wx.showModal({title:'未选择教师',content:'请先在教师管理中选择一位教师，再进入资料预览。',showCancel:false,success:()=>wx.reLaunch({url:'/pages/admin/teachers/index'})});
     return;
   }
-  this.setData({isRealAdmin:adminPreview,canEditProfile:false,profileLoadError:''});
+  const isDemoPreview=adminPreview&&dataMode==='demo';
+  this.setData({isRealAdmin:adminPreview,isDemoPreview,canEditProfile:!adminPreview||isDemoPreview,profileLoadError:''});
   return this.loadProfile();
  },
  async loadProfile(){
@@ -24,7 +26,7 @@ Page({
   return true;
  },
  onEditProfile(){
-  if(this.data.isRealAdmin)return wx.showToast({title:'管理员预览仅支持查看',icon:'none'});
+  if(!this.data.canEditProfile)return wx.showToast({title:'真实数据管理员预览仅支持查看',icon:'none'});
   wx.navigateTo({url:'/pages/teacher/profile-edit/index'});
  },
  onCopyVideoLink(e){
