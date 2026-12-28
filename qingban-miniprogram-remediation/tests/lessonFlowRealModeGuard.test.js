@@ -41,7 +41,7 @@ test('conflicting or partial real markers are not treated as explicit real recor
 test('admin, teacher and student lesson transactions validate every linked record as real', () => {
   const checks = [
     ['admin/lessonFlow.js', /isExplicitRealRecord\(booking\)/, /isExplicitRealRecord\(student\)/, /isExplicitRealRecord\(teacher\)/, /isExplicitRealRecord\(owner\)/, /isExplicitRealRecord\(pkg\)/],
-    ['teacher/lessonFlow.js', /isRecordForMode\(booking, mode = 'real'\)/, /isRecordForMode\(student, mode\)/, /isRecordForMode\(teacher, mode\)/, /isRecordForMode\(owner, mode\)/, /isRecordForMode\(pkg, mode\)/],
+    ['teacher/lessonFlow.js', /assertOperationalBooking\(tx, booking, mode = 'real'/, /!isRecordForMode\(student, mode\)/, /!isRecordForMode\(teacher, mode\)/, /!isRecordForMode\(owner, mode\)/, /!isRecordForMode\(pkg, mode\)/],
     ['student/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/]
   ];
   for (const [file, ...patterns] of checks) {
@@ -157,7 +157,7 @@ test('admin and teacher lesson receipt versions inherit the selected data mode',
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:v/);
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:add\._id,version:1/);
   assert.match(teacher, /function getModeMarker\(mode\)/);
-  assert.match(teacher, /isDemo:\\s*true,\\s*dataOrigin:\\s*'demo'/);
-  assert.match(teacher, /isDemo:\\s*false,\\s*dataOrigin:\\s*'real'/);
+  assert.ok(teacher.includes("isDemo: true, dataOrigin: 'demo'"));
+  assert.ok(teacher.includes("isDemo: false, dataOrigin: 'real'"));
   assert.match(teacher, /\.\.\.modeMarker, bookingId: id, version/);
 });
