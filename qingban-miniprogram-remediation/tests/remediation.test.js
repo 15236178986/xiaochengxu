@@ -65,11 +65,11 @@ test('auto-confirm partitions explicit real/demo bookings and passes mode to tra
 test('admin quota mutations validate selected mode and only block global/account operations in demo mode', () => {
   const admin = read('cloudfunctions/admin/index.js');
   const packageGuard = read('cloudfunctions/admin/packageModeGuard.js');
-  has(admin, /assertStudentInMode\\(tx,studentId\\)/, 'trial quota adjustment must validate student against selected mode');
-  has(admin, /assertTeacherInMode\\(tx,id\\)/, 'teacher gift grants must validate teacher and owner against selected mode');
-  has(admin, /assertStudentInMode\\(tx,id\\)/, 'management gift grants must validate student against selected mode');
+  has(admin, /assertStudentInMode\(tx,studentId\)/, 'trial quota adjustment must validate student against selected mode');
+  has(admin, /assertTeacherInMode\(tx,id\)/, 'teacher gift grants must validate teacher and owner against selected mode');
+  has(admin, /assertStudentInMode\(tx,id\)/, 'management gift grants must validate student against selected mode');
   has(admin, /assertPackageModeOwnership/, 'package mutations must validate package and linked identities in selected mode');
-  has(packageGuard, /demoData\\.belongsToMode/, 'package ownership guard must validate selected data mode');
+  has(packageGuard, /demoData\.belongsToMode/, 'package ownership guard must validate selected data mode');
   has(admin, /dataMode==='demo'\\?\\{isDemo:true,dataOrigin:'demo'\\}/, 'new demo packages must carry demo markers');
   const start = admin.indexOf('const demoModeRestrictedActions = new Set([');
   const end = admin.indexOf(']);', start);
