@@ -71,7 +71,7 @@ function getModeMarker(mode) {
 async function assertStudentForMode(tx, studentId, mode) {
   const result = await tx.collection('users').doc(studentId).get();
   const student = result.data;
-  if (!student || student.role !== 'student' || !isRecordForMode(student, mode)) {
+  if (!student || student.role !== 'student' || student.status === 'deleted' || !isRecordForMode(student, mode)) {
     throw Error('学员不存在、数据模式不匹配或账号类型不正确，已停止操作');
   }
   return student;
