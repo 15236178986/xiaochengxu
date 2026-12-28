@@ -239,7 +239,8 @@ exports.main = async (event) => {
       if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
-        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():(current.selectedTeacherId?[current.selectedTeacherId]:[]);
+        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():[];
+        if(current.selectedTeacherId&&!before.includes(current.selectedTeacherId))before.push(current.selectedTeacherId);
         const target=teacherId||'';
         const after=target?before.filter(id=>id!==target):[];
         if(after.length===before.length)return {selectedTeacherId:current.selectedTeacherId||'',selectedTeacherIds:before,changed:false};
