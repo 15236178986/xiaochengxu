@@ -39,6 +39,7 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
 
   const modeBookings = bookings.filter(row => {
     if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
+    if (!includeDeleted && row.status === 'deleted') return false;
     if (!belongsToMode(row, mode, mode === 'demo')) return false;
     if (row.packageId) return modePackageIds.has(row.packageId);
     return row.type !== 'formal';
