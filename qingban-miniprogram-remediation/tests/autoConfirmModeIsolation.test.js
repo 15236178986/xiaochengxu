@@ -49,12 +49,20 @@ test('auto-confirm rejects cross-mode student, teacher and package relationships
   assert.equal(accepted.includes('demo-to-real-package'), false);
 });
 
-test('demo booking may use a legacy unmarked package only when its student and teacher chain is verified demo', () => {
+test('demo booking with an unmarked package is excluded even when its student and teacher chain is demo', () => {
   const f = fixtures();
-  const legacyPackage = { _id: 'legacy-dp', studentId: 'ds', teacherId: 'dt' };
-  const booking = { _id: 'demo-legacy-package-booking', studentId: 'ds', teacherId: 'dt', packageId: 'legacy-dp', type: 'formal', isDemo: true, dataOrigin: 'demo' };
-  const result = filterAutoConfirmCandidates([booking], { ...f, packages: [legacyPackage] });
-  assert.deepEqual(result.demo.map(row => row._id), ['demo-legacy-package-booking']);
+  const unmarkedPackage = { _id: 'unmarked-dp', studentId: 'ds', teacherId: 'dt' };
+  const booking = { _id: 'demo-unmarked-package-booking', studentId: 'ds', teacherId: 'dt', packageId: 'unmarked-dp', type: 'formal', isDemo: true, dataOrigin: 'demo' };
+  const result = filterAutoConfirmCandidates([booking], { ...f, packages: [unmarkedPackage] });
+  assert.deepEqual(result, { real: [], demo: [] });
+});
+
+test('demo booking with an unmarked teacher profile is excluded even when the teacher account is demo', () => {
+  const f = fixtures();
+  const unmarkedTeacher = { _id: 'dt', userId: 'dtu' };
+  const booking = { _id: 'demo-unmarked-teacher-booking', studentId: 'ds', teacherId: 'dt', type: 'trial', isDemo: true, dataOrigin: 'demo' };
+  const result = filterAutoConfirmCandidates([booking], { ...f, teachers: [unmarkedTeacher], packages: [] });
+  assert.deepEqual(result, { real: [], demo: [] });
 });
 
 const autoConfirmSource = fs.readFileSync(path.join(__dirname, '../cloudfunctions/autoConfirm/index.js'), 'utf8');
@@ -72,6 +80,78 @@ test('automatic lesson transitions validate booking and all linked records again
   assert.match(autoConfirmFlowSource, /belongsToMode\(booking, mode\)/);
   assert.match(autoConfirmFlowSource, /belongsToMode\(student, mode\)/);
   assert.match(autoConfirmFlowSource, /belongsToMode\(owner, mode\)/);
-  assert.match(autoConfirmFlowSource, /belongsToMode\(teacher, mode, linkedDemoTeacher\)/);
-  assert.match(autoConfirmFlowSource, /belongsToMode\(pkg, mode, mode === 'demo'\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(teacher, mode\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(pkg, mode\)/);
+  assert.doesNotMatch(autoConfirmFlowSource, /linkedDemoTeacher/);
+});
+
+
+function loadAutoConfirmFlow(seed) {
+  const Module = require('node:module');
+  const originalLoad = Module._load;
+  const collections = Object.fromEntries(Object.entries(seed).map(([name, rows]) => [name, rows.map(row => ({ ...row }))]));
+  const db = {
+    collection(name) {
+      return {
+        doc(id) {
+          return {
+            async get() {
+              return { data: (collections[name] || []).find(row => row._id === id) || null };
+            },
+            async update({ data }) {
+              const row = (collections[name] || []).find(item => item._id === id);
+              if (!row) throw new Error('missing document ' + name + '/' + id);
+              Object.assign(row, data || {});
+            }
+          };
+        }
+      };
+    },
+    async runTransaction(callback) { return callback(db); }
+  };
+  const cloud = { DYNAMIC_CURRENT_ENV: 'test', init() {}, database() { return db; } };
+  Module._load = function(request, parent, isMain) {
+    if (request === 'wx-server-sdk') return cloud;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const file = require.resolve('../cloudfunctions/autoConfirm/lessonFlow');
+    delete require.cache[file];
+    const flow = require(file);
+    return { flow, collections };
+  } finally {
+    Module._load = originalLoad;
+  }
+}
+
+function demoFormalSeed({ unmarkedTeacher = false, unmarkedPackage = false } = {}) {
+  const student = { _id: 'ds-tx', role: 'student', isDemo: true, dataOrigin: 'demo' };
+  const owner = { _id: 'dtu-tx', role: 'teacher', teacherId: 'dt-tx', isDemo: true, dataOrigin: 'demo' };
+  const teacher = { _id: 'dt-tx', userId: owner._id, ...(unmarkedTeacher ? {} : { isDemo: true, dataOrigin: 'demo' }) };
+  const pkg = { _id: 'dp-tx', studentId: student._id, teacherId: teacher._id, pendingLessons: 1, usedLessons: 0, ...(unmarkedPackage ? {} : { isDemo: true, dataOrigin: 'demo' }) };
+  const booking = {
+    _id: 'db-tx', studentId: student._id, teacherId: teacher._id, packageId: pkg._id,
+    type: 'formal', status: 'pending_parent_confirm',
+    parentDeadlineAt: new Date(Date.now() - 60000).toISOString(),
+    isDemo: true, dataOrigin: 'demo', operationHistory: []
+  };
+  return { users: [student, owner], teachers: [teacher], packages: [pkg], bookings: [booking] };
+}
+
+test('auto-confirm transaction refuses a demo booking with an unmarked package without changing either record', async () => {
+  const seed = demoFormalSeed({ unmarkedPackage: true });
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  await assert.rejects(flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo'), /关联课时包不存在|不属于当前数据模式/);
+  assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
+  assert.equal(collections.packages[0].pendingLessons, 1);
+  assert.equal(collections.packages[0].usedLessons, 0);
+});
+
+test('auto-confirm transaction refuses a demo booking with an unmarked teacher profile without changing records', async () => {
+  const seed = demoFormalSeed({ unmarkedTeacher: true });
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  await assert.rejects(flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo'), /教师档案不属于当前数据模式/);
+  assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
+  assert.equal(collections.packages[0].pendingLessons, 1);
+  assert.equal(collections.packages[0].usedLessons, 0);
 });
