@@ -40,6 +40,13 @@ async function invokeCloudFunction(kind, event, documents) {
               return { stats: { updated: 1 } };
             }
           };
+        },
+        add: async ({ data }) => {
+          const source = documents[name] || (documents[name] = []);
+          const row = { _id: 'generated-' + name + '-' + rowsFor(name).length, ...(data || {}) };
+          if (Array.isArray(source)) source.push(row);
+          else source[row._id] = row;
+          return { _id: row._id };
         }
       };
     },
@@ -457,4 +464,44 @@ test('teacher real preview remains read-only for package close requests', async 
   assert.equal(result.ok, false);
   assert.match(result.message, /仅支持查看/);
   assert.equal(pkg.status, 'active');
+});
+
+
+test('teacher demo preview submits a demo receipt and marks every version as demo', async () => {
+  const booking = { _id: 'booking-demo-receipt', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'confirmed', lessonLogVersion: 0, isDemo: true, dataOrigin: 'demo' };
+  const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner], packages: [{ ...demoPackage }], bookings: [booking], lesson_log_versions: [] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'submitLessonLog', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, lessonLog: { knowledgePoints: '示例知识点', replayLink: 'https://meeting.tencent.com/dm/demo' }
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(booking.status, 'pending_review');
+  assert.equal(booking.lessonLogVersion, 1);
+  assert.equal(documents.lesson_log_versions.length, 1);
+  assert.equal(documents.lesson_log_versions[0].isDemo, true);
+  assert.equal(documents.lesson_log_versions[0].dataOrigin, 'demo');
+});
+
+test('teacher demo preview refuses to submit a receipt with a real linked package', async () => {
+  const booking = { _id: 'booking-demo-cross-receipt', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-real', type: 'formal', status: 'confirmed', lessonLogVersion: 0, isDemo: true, dataOrigin: 'demo' };
+  const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner, realStudentOwner], packages: [{ ...realPackage }], bookings: [booking], lesson_log_versions: [] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'submitLessonLog', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, lessonLog: { knowledgePoints: '示例知识点', replayLink: 'https://meeting.tencent.com/dm/demo' }
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(booking.status, 'confirmed');
+  assert.equal(documents.lesson_log_versions.length, 0);
+});
+
+test('teacher real preview remains read-only for receipt submission', async () => {
+  const booking = { _id: 'booking-real-receipt', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'confirmed', lessonLogVersion: 0, isDemo: false, dataOrigin: 'real' };
+  const documents = { teachers: [realTeacherForLists], users: [realTeacherOwnerForLists, realStudentOwner], packages: [{ ...realPackage }], bookings: [booking], lesson_log_versions: [] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'submitLessonLog', previewTeacherId: 'teacher-real', dataMode: 'real',
+    bookingId: booking._id, lessonLog: { knowledgePoints: '真实知识点', replayLink: 'https://meeting.tencent.com/dm/real' }
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /仅支持查看/);
+  assert.equal(booking.status, 'confirmed');
 });
