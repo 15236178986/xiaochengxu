@@ -17,8 +17,9 @@
     </view>
     <view class="section-sub" wx:if="{{tagline}}">{{tagline}}</view>
     <view class="profile-bio">{{bio || '暂未填写教学风格简介'}}</view>
-    <button wx:if="{{!isRealAdmin}}" class="btn btn-primary" style="width:100%;margin-top:18rpx;" bindtap="onEditProfile">编辑资料</button>
-    <view wx:if="{{isRealAdmin}}" class="tip-box" style="margin-top:14rpx;">管理员真实数据预览：只读预览，不可修改教师资料。</view>
+    <button wx:if="{{canEditProfile}}" class="btn btn-primary" style="width:100%;margin-top:18rpx;" bindtap="onEditProfile">{{isDemoPreview ? '编辑示例资料' : '编辑资料'}}</button>
+    <view wx:if="{{isRealAdmin && !canEditProfile}}" class="tip-box" style="margin-top:14rpx;">管理员真实数据预览：只读预览，不可修改教师资料。</view>
+    <view wx:if="{{isDemoPreview}}" class="tip-box" style="margin-top:14rpx;">当前为示例数据预览，编辑和保存仅影响示例教师资料。</view>
   </view>
   <view class="card">
     <view class="section-title">基本资料</view>
