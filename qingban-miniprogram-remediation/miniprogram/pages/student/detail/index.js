@@ -83,7 +83,7 @@ Page({
       const firstSlot = (res.teacher.availableSlots && res.teacher.availableSlots[0]) || '';
       const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
       this.setData({
-        teacher,
+        teacher:{...teacher,isFavorite:Boolean(res.isFavorite),canBook:res.canBook!==false},
         canBook:res.canBook!==false,
         availabilityMessage:res.availabilityMessage||'',
         activePackages: res.activePackages || [],
