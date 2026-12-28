@@ -49,7 +49,7 @@ async function requireTeacher(openid, previewTeacherId, dataMode) {
   }
   if (user.role !== 'teacher' || !user.teacherId) throw new Error('无权限：仅老师账号可访问');
   const tRes = await db.collection('teachers').doc(user.teacherId).get();
-  if (!tRes.data || !isRecordForMode(tRes.data, 'real')) throw new Error('老师档案不存在或未明确归属真实数据');
+  if (!tRes.data || tRes.data.status === 'deleted' || !isRecordForMode(tRes.data, 'real')) throw new Error('老师档案不存在、已删除或未明确归属真实数据');
   return { user, teacher: tRes.data, teacherOwner: user, isPreviewAdmin: false, previewMode: 'real', canWritePreview: false };
 }
 
