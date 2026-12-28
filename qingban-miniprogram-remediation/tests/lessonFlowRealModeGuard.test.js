@@ -129,7 +129,7 @@ test('student booking creation and cancellation validate real student, teacher, 
   assert.match(cancel, /isRecordForMode\(p, 'real'\)/);
 });
 
-test('teacher package close, booking response and courtesy submission validate real linked records', () => {
+test('teacher package close, booking response and courtesy submission validate selected-mode linked records', () => {
   const source = fs.readFileSync(path.join(root, 'teacher/index.js'), 'utf8');
   const close = source.slice(source.indexOf("if (action === 'requestClosePackage')"), source.indexOf("if (action === 'listBookings')"));
   const respond = source.slice(source.indexOf("if (action === 'respondBooking')"), source.indexOf("if (action === 'submitLessonLog')"));
@@ -140,10 +140,11 @@ test('teacher package close, booking response and courtesy submission validate r
   assert.match(respond, /assertTeacherForMode\(tx, teacher\._id, mode/);
   assert.match(respond, /assertStudentForMode\(tx, b\.studentId, mode\)/);
   assert.match(respond, /isRecordForMode\(b, mode\)/);
-  assert.match(courtesy, /isRecordForMode\(s, 'real'\)/);
-  assert.match(courtesy, /currentStudent\.role !== 'student' \|\| !isRecordForMode\(currentStudent, 'real'\)/);
-  assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
-  assert.match(courtesy, /isRecordForMode\(existing, 'real'\)/, 'idempotent reuse must reject cross-mode existing booking IDs');
+  assert.match(courtesy, /const mode = isPreviewAdmin \? previewMode : 'real'/);
+  assert.match(courtesy, /assertStudentForMode\(tx, studentId, mode\)/);
+  assert.match(courtesy, /assertTeacherForMode\(tx, teacher\._id, mode/);
+  assert.match(courtesy, /isRecordForMode\(existing, mode\)/, 'idempotent reuse must reject cross-mode existing booking IDs');
+  assert.match(courtesy, /\.\.\.getModeMarker\(mode\)/);
 });
 
 
