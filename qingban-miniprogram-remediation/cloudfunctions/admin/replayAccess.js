@@ -1,5 +1,4 @@
 const DAY_MS=86400000;
-const HOUR_MS=3600000;
 function parseMs(value){
   if(value===null||value===undefined||value==='')return null;
   if(value instanceof Date)return Number.isFinite(value.getTime())?value.getTime():null;
@@ -9,7 +8,7 @@ function parseMs(value){
 }
 function getRecordedLessonCompletedAt(record){
   const booking=record||{};
-  for(const value of [booking.lessonCompletedAt,booking.submittedAt,booking.completedAt,booking.consumedAt]){
+  for(const value of [booking.lessonCompletedAt,booking.submittedAt,booking.completedAt]){
     const ms=parseMs(value);
     if(ms!==null)return new Date(ms).toISOString();
   }
@@ -21,14 +20,7 @@ function getLessonCompletedAt(record){
     const ms=parseMs(value);
     if(ms!==null)return new Date(ms).toISOString();
   }
-  const scheduled=parseMs(booking.scheduledAt);
-  if(scheduled!==null){
-    const rawDuration=Number(booking.durationHours||1);
-    const duration=Number.isFinite(rawDuration)&&rawDuration>0?Math.max(0.25,rawDuration):1;
-    return new Date(scheduled+duration*HOUR_MS).toISOString();
-  }
-  const consumed=parseMs(booking.consumedAt);
-  return consumed===null?'':new Date(consumed).toISOString();
+  return '';
 }
 function getReplayWindow(record,nowValue){
   const completedAt=getLessonCompletedAt(record);
