@@ -34,7 +34,7 @@ test('teacher preview requires target profile and owner to match the selected mo
   assert.deepEqual(resolveTeacherPreviewAccess({ adminUser: realAdmin, targetTeacher: demoTeacher, targetOwner: demoTeacherOwner, dataMode: 'demo' }), { mode: 'demo', canWrite: true });
 });
 test('teacher preview rejects mixed-mode profile and owner associations', () => {
-  assert.throws(() => resolveTeacherPreviewAccess({ adminUser: realAdmin, targetTeacher: demoTeacher, targetOwner: { ...realTeacherOwner, _id: 'teacher-user-demo' }, dataMode: 'demo' }), /mode mismatch/i);
+  assert.throws(() => resolveTeacherPreviewAccess({ adminUser: realAdmin, targetTeacher: demoTeacher, targetOwner: { ...realTeacherOwner, _id: 'teacher-user-demo', teacherId: 'teacher-demo' }, dataMode: 'demo' }), /mode mismatch/i);
   assert.throws(() => resolveTeacherPreviewAccess({ adminUser: realAdmin, targetTeacher: realTeacher, targetOwner: { ...demoTeacherOwner, _id: 'teacher-user-real', teacherId: 'teacher-real' }, dataMode: 'real' }), /mode mismatch/i);
 });
 test('teacher preview rejects invalid target ownership and unclassified records', () => {
