@@ -1,5 +1,6 @@
 Component({
   properties: {
+    canWriteActions: { type: Boolean, value: true },
     teacher: {
       type: Object,
       value: {}
