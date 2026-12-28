@@ -287,3 +287,80 @@ test('admin lesson log versions reject a booking from another mode', async () =>
   assert.equal(result.ok, false);
   assert.match(result.message, /不属于当前数据模式/);
 });
+
+
+test('teacher demo preview accepts only a demo booking', async () => {
+  const demoBooking = { _id: 'booking-demo-accept', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+  const realBooking = { _id: 'booking-real-untouched', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
+  const documents = {
+    teachers: [demoTeacher, realTeacherForLists],
+    users: [demoTeacherOwner, demoStudentOwner, realTeacherOwnerForLists, realStudentOwner],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking]
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: demoBooking._id, decision: 'accept', meetingNote: '示例会议'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(demoBooking.status, 'confirmed');
+  assert.equal(realBooking.status, 'pending_teacher');
+});
+
+test('teacher demo preview rejection restores only the linked demo formal credit', async () => {
+  const pkg = { ...demoPackage, pendingLessons: 1, remainingLessons: 0, operationHistory: [] };
+  const booking = { _id: 'booking-demo-reject', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: pkg._id, type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = {
+    teachers: [demoTeacher],
+    users: [demoTeacherOwner, demoStudentOwner],
+    packages: [pkg],
+    bookings: [booking]
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reject', rejectionReason: '示例拒绝'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(pkg.pendingLessons, 0);
+  assert.equal(pkg.remainingLessons, 1);
+  assert.equal(pkg.isDemo, true);
+  assert.equal(pkg.dataOrigin, 'demo');
+  assert.equal(booking.status, 'teacher_rejected');
+  assert.equal(booking.rejectionEntitlementRestored, 'formal_credit');
+});
+
+test('teacher demo preview rejects a booking linked to a real package without writes', async () => {
+  const pkg = { ...realPackage, pendingLessons: 1, remainingLessons: 0, operationHistory: [] };
+  const booking = { _id: 'booking-demo-cross-package', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: pkg._id, type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = {
+    teachers: [demoTeacher],
+    users: [demoTeacherOwner, demoStudentOwner],
+    packages: [pkg],
+    bookings: [booking]
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reject', rejectionReason: '不应跨模式退课时'
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(pkg.pendingLessons, 1);
+  assert.equal(pkg.remainingLessons, 0);
+  assert.equal(booking.status, 'pending_teacher');
+});
+
+test('teacher real preview remains read-only for booking responses', async () => {
+  const booking = { _id: 'booking-real-readonly', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
+  const documents = {
+    teachers: [realTeacherForLists],
+    users: [realTeacherOwnerForLists, realStudentOwner],
+    packages: [realPackage],
+    bookings: [booking]
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-real', dataMode: 'real',
+    bookingId: booking._id, decision: 'accept'
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /仅支持查看/);
+  assert.equal(booking.status, 'pending_teacher');
+});
