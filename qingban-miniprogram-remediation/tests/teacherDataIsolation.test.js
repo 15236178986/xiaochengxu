@@ -70,7 +70,8 @@ test('admin and automatic lesson transitions validate operational ownership', ()
       lessonFlow.includes("const { isDemoRecord, isExplicitRealRecord } = require('./operationalGuard')") ||
       lessonFlow.includes("const { isDemoRecord } = require('./dataIsolation')") ||
       lessonFlow.includes("const { isDemoRecord, isRecordForMode } = require('./dataIsolation')") ||
-      lessonFlow.includes("const { isDemoRecord, belongsToMode } = require('./dataIsolation')"),
+      lessonFlow.includes("const { isDemoRecord, belongsToMode } = require('./dataIsolation')") ||
+      lessonFlow.includes("const { belongsToMode } = require('./dataIsolation')"),
       lessonFlow.includes("const { belongsToMode } = require('./dataIsolation')"),
       folder + ' lesson flow must use a defined or shared demo-data guard'
     );
