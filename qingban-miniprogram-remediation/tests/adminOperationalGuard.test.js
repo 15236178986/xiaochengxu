@@ -114,6 +114,6 @@ test('admin teacher audit and violation handlers guard linked teacher internal r
   assert.ok(auditStart >= 0 && violationStart > auditStart && inviteStart > violationStart);
   const audit = source.slice(auditStart, violationStart);
   const violation = source.slice(violationStart, inviteStart);
-  assert.match(audit, /assertOperationalTeacherInternal\(tiRes\.data\[0\], teacherId\)/);
-  assert.match(violation, /assertOperationalTeacherInternal\(ti, teacherId\)/);
+  assert.match(audit, /assertTeacherInternalInMode\(tiRes\.data\[0\],teacherId\)/);
+  assert.match(violation, /assertTeacherInternalInMode\(ti,teacherId\)/);
 });
