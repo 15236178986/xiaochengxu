@@ -3,12 +3,17 @@ const { callCloud, ensureRole, isRealAdmin, PKG_STATUS_MAP } = require('../../..
 Page({
   data: {
     isRealAdmin: false,
+    isDemoPreview: false,
+    canWriteTeacherActions: true,
     packages: [],
     statusMap: PKG_STATUS_MAP
   },
   onShow() {
     if (!ensureRole('teacher')) return;
-    this.setData({ isRealAdmin: isRealAdmin() });
+    const adminPreview = isRealAdmin();
+    const app = getApp();
+    const isDemoPreview = adminPreview && app.globalData.dataMode === 'demo';
+    this.setData({ isRealAdmin: adminPreview, isDemoPreview, canWriteTeacherActions: !adminPreview || isDemoPreview });
     this.loadData();
   },
   async loadData() {
@@ -17,7 +22,7 @@ Page({
       this.setData({ packages: res.packages || [] });
     }
   },
-  onRequestClose(e) { if (this.data.isRealAdmin) return;
+  onRequestClose(e) { if (!this.data.canWriteTeacherActions) return;
     const id = e.currentTarget.dataset.id;
     wx.showModal({
       title: '提交结单申请',
