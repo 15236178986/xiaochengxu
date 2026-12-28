@@ -422,10 +422,8 @@ exports.main = async (event) => {
         const currentStudent = studentRes.data;
         if (!currentStudent || currentStudent.role !== 'student' || !isRecordForMode(currentStudent, 'real')) throw Error('关联学员不存在或未明确归属真实数据');
 
-        const teacherRef = tx.collection('teachers').doc(teacher._id);
-        const teacherRes = await teacherRef.get();
-        const currentTeacher = teacherRes.data;
-        if (!currentTeacher || !isRecordForMode(currentTeacher, 'real')) throw Error('教师资料不存在或未明确归属真实数据');
+        const currentTeacher = await assertRealTeacher(tx, teacher._id);
+        const teacherRef = tx.collection('teachers').doc(currentTeacher._id);
         const giftQuota = Number(currentTeacher.teacherGiftQuota || 0);
         const giftUsed = Number(currentTeacher.teacherGiftUsed || 0);
         if (giftQuota < 1) throw Error('老师赠课额度不足，请联系管理员发放额度');
