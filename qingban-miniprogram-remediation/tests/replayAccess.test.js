@@ -13,9 +13,9 @@ test('replay expiry starts from teacher-reported lesson completion, not later pa
   assert.equal(window.expiryAt,'2026-12-27T11:00:00.000Z');
 });
 
-test('legacy replay records fall back to receipt submission then scheduled lesson end, never parent confirmation',()=>{
+test('legacy replay records use receipt submission but never scheduled time or parent confirmation',()=>{
   assert.equal(getLessonCompletedAt({submittedAt:'2026-12-21T09:00:00.000Z',confirmedAt:'2026-12-24T09:00:00.000Z'}),'2026-12-21T09:00:00.000Z');
-  assert.equal(getLessonCompletedAt({scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:1,confirmedAt:'2026-12-24T09:00:00.000Z'}),'2026-12-20T11:00:00.000Z');
+  assert.equal(getLessonCompletedAt({scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:1,confirmedAt:'2026-12-24T09:00:00.000Z'}),'');
 });
 
 test('replay expires exactly seven days after completion and unknown dates stay distinct from expired',()=>{
@@ -64,8 +64,10 @@ test('data views do not label a future confirmed booking as already completed',(
   assert.equal(getRecordedLessonCompletedAt({lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-23T12:00:00.000Z'}),'2026-12-20T11:00:00.000Z');
 });
 
-test('invalid duration falls back safely to one hour for scheduled lesson completion',()=>{
-  assert.equal(getLessonCompletedAt({scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:'invalid'}),'2026-12-20T11:00:00.000Z');
+test('scheduled time without an actual completion record remains unknown',()=>{
+  const window=getReplayWindow({scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:1,confirmedAt:'2026-12-24T09:00:00.000Z'},'2026-12-28T10:00:00.000Z');
+  assert.equal(window.unknown,true);
+  assert.equal(window.expiryAt,'');
 });
 
 test('receipt submission timestamp wins over later accounting completion timestamp',()=>{
