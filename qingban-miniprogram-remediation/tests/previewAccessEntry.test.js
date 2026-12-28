@@ -38,6 +38,13 @@ async function invokeCloudFunction(kind, event, documents) {
               if (!row) throw new Error('document not found: ' + name + '/' + id);
               Object.assign(row, data || {});
               return { stats: { updated: 1 } };
+            },
+            set: async ({ data }) => {
+              const source = documents[name] || (documents[name] = []);
+              const row = { _id: id, ...(data || {}) };
+              if (Array.isArray(source)) source.push(row);
+              else source[id] = row;
+              return { _id: id };
             }
           };
         },
@@ -504,4 +511,78 @@ test('teacher real preview remains read-only for receipt submission', async () =
   assert.equal(result.ok, false);
   assert.match(result.message, /仅支持查看/);
   assert.equal(booking.status, 'confirmed');
+});
+
+
+test('teacher demo preview creates a teacher-gift booking and version in demo mode and consumes only demo quota', async () => {
+  const demoTeacherWithQuota = { ...demoTeacher, name: '示例教师', teacherGiftQuota: 2, teacherGiftUsed: 0, teacherGiftHistory: [] };
+  const realTeacherWithQuota = { ...realTeacherForLists, teacherGiftQuota: 5, teacherGiftUsed: 0, teacherGiftHistory: [] };
+  const documents = {
+    teachers: [demoTeacherWithQuota, realTeacherWithQuota],
+    users: [demoTeacherOwner, demoStudentOwner, realTeacherOwnerForLists, realStudentOwner],
+    bookings: [],
+    lesson_log_versions: []
+  };
+  const event = {
+    action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    studentId: 'student-demo', subject: '示例学科答疑', durationHours: 1,
+    scheduledAt: '2026-12-30T10:00:00.000Z', requestId: 'demo-gift-req-001',
+    lessonLog: { knowledgePoints: '示例赠课内容', replayLink: 'https://meeting.tencent.com/dm/demo-gift' }
+  };
+  const result = await invokeCloudFunction('teacher', event, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(demoTeacherWithQuota.teacherGiftQuota, 1);
+  assert.equal(demoTeacherWithQuota.teacherGiftUsed, 1);
+  assert.equal(realTeacherWithQuota.teacherGiftQuota, 5);
+  assert.equal(realTeacherWithQuota.teacherGiftUsed, 0);
+  assert.equal(documents.bookings[0].isDemo, true);
+  assert.equal(documents.bookings[0].dataOrigin, 'demo');
+  assert.equal(documents.lesson_log_versions[0].isDemo, true);
+  assert.equal(documents.lesson_log_versions[0].dataOrigin, 'demo');
+});
+
+test('teacher demo courtesy request is idempotent and consumes demo gift quota once', async () => {
+  const demoTeacherWithQuota = { ...demoTeacher, name: '示例教师', teacherGiftQuota: 2, teacherGiftUsed: 0, teacherGiftHistory: [] };
+  const documents = { teachers: [demoTeacherWithQuota], users: [demoTeacherOwner, demoStudentOwner], bookings: [], lesson_log_versions: [] };
+  const event = {
+    action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    studentId: 'student-demo', subject: '示例学科答疑', durationHours: 1,
+    scheduledAt: '2026-12-30T10:00:00.000Z', requestId: 'demo-gift-idem-001',
+    lessonLog: { knowledgePoints: '示例赠课内容', replayLink: 'https://meeting.tencent.com/dm/demo-gift' }
+  };
+  const first = await invokeCloudFunction('teacher', event, documents);
+  const second = await invokeCloudFunction('teacher', event, documents);
+  assert.equal(first.ok, true, first.message);
+  assert.equal(second.ok, true, second.message);
+  assert.equal(documents.bookings.length, 1);
+  assert.equal(documents.lesson_log_versions.length, 1);
+  assert.equal(demoTeacherWithQuota.teacherGiftQuota, 1);
+  assert.equal(demoTeacherWithQuota.teacherGiftUsed, 1);
+});
+
+test('teacher demo courtesy request refuses a real student without consuming quota', async () => {
+  const demoTeacherWithQuota = { ...demoTeacher, teacherGiftQuota: 2, teacherGiftUsed: 0, teacherGiftHistory: [] };
+  const documents = { teachers: [demoTeacherWithQuota], users: [demoTeacherOwner, realStudentOwner], bookings: [], lesson_log_versions: [] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    studentId: 'student-real', requestId: 'demo-gift-cross-001',
+    lessonLog: { knowledgePoints: '不应写入', replayLink: 'https://meeting.tencent.com/dm/no' }
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(demoTeacherWithQuota.teacherGiftQuota, 2);
+  assert.equal(documents.bookings.length, 0);
+  assert.equal(documents.lesson_log_versions.length, 0);
+});
+
+test('teacher real preview remains read-only for courtesy lesson creation', async () => {
+  const realTeacherWithQuota = { ...realTeacherForLists, teacherGiftQuota: 2, teacherGiftUsed: 0, teacherGiftHistory: [] };
+  const documents = { teachers: [realTeacherWithQuota], users: [realTeacherOwnerForLists, realStudentOwner], bookings: [], lesson_log_versions: [] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'createCourtesyLesson', previewTeacherId: 'teacher-real', dataMode: 'real',
+    studentId: 'student-real', requestId: 'real-gift-readonly-001',
+    lessonLog: { knowledgePoints: '不应写入', replayLink: 'https://meeting.tencent.com/dm/no' }
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(realTeacherWithQuota.teacherGiftQuota, 2);
+  assert.equal(documents.bookings.length, 0);
 });
