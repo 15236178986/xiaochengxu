@@ -5,6 +5,7 @@ const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
+const { assertPackageModeOwnership } = require('./packageModeGuard');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -88,30 +89,7 @@ exports.main = async (event) => {
       const ref = tx.collection('packages').doc(packageId);
       const packageRes = await ref.get();
       const pkg = packageRes && packageRes.data;
-      if (!pkg || !demoData.belongsToMode(pkg, dataMode)) {
-        throw new Error('课时包不存在或不属于当前数据模式，已拒绝操作');
-      }
-      const studentRes = await tx.collection('users').doc(pkg.studentId).get();
-      const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
-      const student = studentRes && studentRes.data;
-      const teacher = teacherRes && teacherRes.data;
-      const ownerRes = teacher && teacher.userId
-        ? await tx.collection('users').doc(teacher.userId).get()
-        : { data: null };
-      const owner = ownerRes && ownerRes.data;
-      if (!student || student.role !== 'student' || !demoData.belongsToMode(student, dataMode)) {
-        throw new Error('课时包关联学员不存在或不属于当前数据模式，已拒绝操作');
-      }
-      if (!teacher || !teacher.userId || !demoData.belongsToMode(teacher, dataMode)) {
-        throw new Error('课时包关联教师不存在或不属于当前数据模式，已拒绝操作');
-      }
-      if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id ||
-          !demoData.belongsToMode(owner, dataMode)) {
-        throw new Error('教师账号关联不匹配或不属于当前数据模式，已拒绝操作');
-      }
-      if (pkg.studentId !== student._id || pkg.teacherId !== teacher._id) {
-        throw new Error('课时包归属不匹配，已拒绝操作');
-      }
+      assertPackageModeOwnership({ pkg, student, teacher, owner }, dataMode);
       return { ref, pkg, student, teacher, owner };
     };
     if (action === 'listDemoData') return await demoData.list(db);
