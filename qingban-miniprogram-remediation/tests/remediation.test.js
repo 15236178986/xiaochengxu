@@ -70,7 +70,7 @@ test('admin quota mutations validate selected mode and only block global/account
   has(admin, /assertStudentInMode\(tx,id\)/, 'management gift grants must validate student against selected mode');
   has(admin, /assertPackageModeOwnership/, 'package mutations must validate package and linked identities in selected mode');
   has(packageGuard, /demoData\.belongsToMode/, 'package ownership guard must validate selected data mode');
-  has(admin, /dataMode==='demo'\\?\\{isDemo:true,dataOrigin:'demo'\\}/, 'new demo packages must carry demo markers');
+  has(admin, /dataMode==='demo'\?\{isDemo:true,dataOrigin:'demo'\}/, 'new demo packages must carry demo markers');
   const start = admin.indexOf('const demoModeRestrictedActions = new Set([');
   const end = admin.indexOf(']);', start);
   assert.ok(start >= 0 && end > start, 'demo global/account restriction list exists');
