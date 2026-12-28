@@ -68,6 +68,7 @@ test('soft deletion refuses any package with consumed, pending, or no-show credi
 
 test('package deletion is soft and operational package filters hide deleted packages in all data modes', () => {
   const admin = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/index.js'), 'utf8');
+  const ledger = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/packageLedger.js'), 'utf8');
   const demo = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/demoData.js'), 'utf8');
   const student = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/dataIsolation.js'), 'utf8');
   const teacher = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/teacher/dataIsolation.js'), 'utf8');
