@@ -85,7 +85,7 @@ test('package actions validate ownership and data mode for package, student, tea
   const guard = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/packageModeGuard.js'), 'utf8');
   assert.match(admin, /const assertPackageInMode = async/);
   assert.match(admin, /assertPackageModeOwnership/);
-  assert.match(guard, /demoData\\.belongsToMode/);
+  assert.match(guard, /demoData\.belongsToMode/);
 });
 
 test('admin package page exposes the three distinct actions and keeps voided balance visible', () => {
