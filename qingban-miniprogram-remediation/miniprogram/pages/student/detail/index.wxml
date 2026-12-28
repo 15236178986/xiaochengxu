@@ -75,9 +75,11 @@
   <view class="card">
     <view class="section-title">预约试课与正课</view>
     <view class="section-sub">试课权益：已使用 {{quota.trialUsedCount}} / {{quota.trialCap}} 次，剩余 {{quota.trialQuota}} 次。次数由邀请码初始化，后续由管理员增加。</view>
+    <view class="section-sub">补偿试课权益：剩余 {{quota.compTrialQuota}} 次，由管理员按实际补偿情况发放。</view>
     <view class="section-sub" wx:if="{{quota.trialQuota <= 0}}">当前没有剩余试课次数，请联系管理员增加。</view>
     <view class="row" style="margin-bottom: 18rpx;">
       <view class="type-pill {{bookingType === 'trial' ? 'active' : ''}}" data-type="trial" bindtap="onTypeChange" wx:if="{{quota.trialQuota > 0}}">试课预约（剩余{{quota.trialQuota}}次）</view>
+      <view class="type-pill {{bookingType === 'comp_trial' ? 'active' : ''}}" data-type="comp_trial" bindtap="onTypeChange" wx:if="{{quota.compTrialQuota > 0}}">补偿试课预约（剩余{{quota.compTrialQuota}}次）</view>
       <view class="type-pill" data-type="management_gift" bindtap="onTypeChange" wx:if="{{quota.managementGiftQuota > 0}}">管理赠课预约</view>
       <view class="type-pill {{bookingType === 'formal' ? 'active' : ''}}" data-type="formal" bindtap="onTypeChange" wx:if="{{activePackages.length > 0}}">正课课时预约</view>
     </view>
@@ -103,7 +105,7 @@
     </view>
 
     <button class="btn btn-primary cta-btn" wx:if="{{canWriteStudentActions}}" loading="{{submitting}}" bindtap="onSubmitBooking">
-      {{bookingType === 'formal' ? '预约正课' : (bookingType === 'management_gift' ? '预约管理赠课' : '预约试课')}}
+      {{bookingType === 'formal' ? '预约正课' : (bookingType === 'management_gift' ? '预约管理赠课' : (bookingType === 'comp_trial' ? '预约补偿试课' : '预约试课'))}}
     </button>
   </view>
 
