@@ -16,10 +16,10 @@ test('admin teacher audit and violation actions reject demo-linked teacher recor
   const admin = read('cloudfunctions/admin/index.js');
   const audit = block(admin, "if (action === 'auditTeacher')", "if (action === 'recordViolation')");
   const violation = block(admin, "if (action === 'recordViolation')", "if (action === 'generateInviteCode')");
-  assert.match(audit, /assertOperationalTeacher\(teacher, ownerRes\.data\)/,
-    'teacher audit must validate the teacher and owning account');
-  assert.match(violation, /assertOperationalTeacher\(teacher, ownerRes\.data\)/,
-    'violation handling must validate the teacher and owning account');
+  assert.match(audit, /assertTeacherInMode\(tx,teacherId\)/,
+    'teacher audit must validate the teacher and owning account against the selected mode');
+  assert.match(violation, /assertTeacherInMode\(tx,teacherId\)/,
+    'violation handling must validate the teacher and owning account against the selected mode');
 });
 
 test('admin teacher changes and package closure append operation history', () => {
