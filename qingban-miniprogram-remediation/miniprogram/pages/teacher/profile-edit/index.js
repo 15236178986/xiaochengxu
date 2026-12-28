@@ -3,14 +3,21 @@ const { normalizeExternalLink, extractShareCode, detectProvider } = require('../
 const { resolveCloudMedia } = require('../../../utils/cloudMedia');
 function getExt(filePath){const m=String(filePath||'').match(/\.(jpg|jpeg|png|webp)$/i);return m?m[0].toLowerCase():'.jpg';}
 Page({
- data:{isRealAdmin:false,canEditProfile:false,schoolTag:'',gradeYear:'',education:'',degree:'',teachingExperience:'',specialtiesText:'',subjectsText:'',gradesText:'',tagline:'',bio:'',slotsText:'',highlightsText:'',themeColor:'#0F766E',colors:['#0F766E','#0D9488','#14B8A6','#0369A1'],photoUrl:'',videoTitle:'',videoUrl:'',videoCode:'',videoDuration:'',videoCoverUrl:'',portfolioImages:[],portfolioVideos:[],newVideoTitle:'',newVideoDescription:'',newVideoUrl:'',newVideoCode:'',newVideoDuration:'',newVideoCoverUrl:'',uploadingPhoto:false,uploadingCover:false,uploadingPortfolioImages:false,uploadingVideoCover:false,saving:false,profileLoadError:''},
+ data:{isRealAdmin:false,isDemoPreview:false,canEditProfile:false,schoolTag:'',gradeYear:'',education:'',degree:'',teachingExperience:'',specialtiesText:'',subjectsText:'',gradesText:'',tagline:'',bio:'',slotsText:'',highlightsText:'',themeColor:'#0F766E',colors:['#0F766E','#0D9488','#14B8A6','#0369A1'],photoUrl:'',videoTitle:'',videoUrl:'',videoCode:'',videoDuration:'',videoCoverUrl:'',portfolioImages:[],portfolioVideos:[],newVideoTitle:'',newVideoDescription:'',newVideoUrl:'',newVideoCode:'',newVideoDuration:'',newVideoCoverUrl:'',uploadingPhoto:false,uploadingCover:false,uploadingPortfolioImages:false,uploadingVideoCover:false,saving:false,profileLoadError:''},
  onShow(){
   if(!ensureRole('teacher'))return;
-  if(isRealAdmin()){
-    wx.showModal({title:'当前为只读预览',content:'管理员教师端预览为只读模式，不能进入编辑页面。',showCancel:false,success:()=>wx.navigateBack({delta:1})});
+  const app=getApp();
+  const adminPreview=isRealAdmin();
+  const isDemoPreview=adminPreview&&app.globalData.dataMode==='demo';
+  if(adminPreview&&!isDemoPreview){
+    wx.showModal({title:'当前为只读预览',content:'管理员真实数据预览为只读模式，不能进入编辑页面。',showCancel:false,success:()=>wx.navigateBack({delta:1})});
     return;
   }
-  this.setData({isRealAdmin:false,canEditProfile:true,profileLoadError:''});
+  if(adminPreview&&!app.globalData.previewTeacherId){
+    wx.showModal({title:'未选择教师',content:'请先在教师管理中选择一位教师。',showCancel:false,success:()=>wx.reLaunch({url:'/pages/admin/teachers/index'})});
+    return;
+  }
+  this.setData({isRealAdmin:adminPreview,isDemoPreview,canEditProfile:true,profileLoadError:''});
   return this.loadProfile();
  },
  async loadProfile(){const r=await callCloud('teacher',{action:'getDashboard'});if(!r.ok||!r.teacher){this.setData({profileLoadError:r.message||'未能读取当前教师资料，请返回教师管理重新选择教师'});return;}const t=r.teacher;this.setData({profileLoadError:''});const images=Array.isArray(t.portfolioImages)&&t.portfolioImages.length?t.portfolioImages:(t.photoUrl?[{id:'legacy-photo',url:t.photoUrl,title:'形象照',sortOrder:0}]:[]);const videos=Array.isArray(t.portfolioVideos)&&t.portfolioVideos.length?t.portfolioVideos:(t.videoUrl?[{id:'legacy-video',title:t.videoTitle||'原试讲视频',description:'',url:t.videoUrl,code:t.videoCode||'',duration:t.videoDuration||'',coverUrl:t.videoCoverUrl||'',sortOrder:0}]:[]);const [displayImages,displayVideos]=await Promise.all([resolveCloudMedia(images,['url']),resolveCloudMedia(videos,['coverUrl'])]);this.setData({schoolTag:t.schoolTag||'',gradeYear:t.gradeYear||'',education:t.education||'',degree:t.degree||'',teachingExperience:t.teachingExperience||'',specialtiesText:(t.specialties||[]).join('，'),subjectsText:(t.subjects||[]).join('，'),gradesText:(t.grades||[]).join('，'),tagline:t.tagline||'',bio:t.bio||'',slotsText:(t.availableSlots||[]).join('，'),highlightsText:(t.highlights||[]).join('，'),themeColor:t.themeColor||'#0F766E',portfolioImages:displayImages,portfolioVideos:displayVideos,photoUrl:images[0]?.url||t.photoUrl||'',videoTitle:videos[0]?.title||'',videoUrl:videos[0]?.url||'',videoCode:videos[0]?.code||'',videoDuration:videos[0]?.duration||'',videoCoverUrl:videos[0]?.coverUrl||''});},
