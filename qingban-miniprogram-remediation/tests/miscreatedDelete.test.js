@@ -12,7 +12,7 @@ test('student soft delete is allowed only when no booking or package references 
   assert.equal(assertMiscreatedStudentDeletable({student,bookings:[],packages:[],mode:'real'}),true);
   assert.throws(()=>assertMiscreatedStudentDeletable({student,bookings:[{_id:'b1'}],packages:[],mode:'real'}),/关联/);
   assert.throws(()=>assertMiscreatedStudentDeletable({student,bookings:[],packages:[pkg],mode:'real'}),/关联/);
-  assert.throws(()=>assertMiscreatedStudentDeletable({student:{...student,status:'deleted'},bookings:[],packages:[],mode:'real'}),/已删除/);
+  assert.throws(()=>assertMiscreatedStudentDeletable({student:{...student,status:'deleted'},bookings:[],packages:[],mode:'real'}),/已经删除/);
 });
 
 test('pending unaccepted formal booking can be soft deleted with one safe package-credit restoration',()=>{
