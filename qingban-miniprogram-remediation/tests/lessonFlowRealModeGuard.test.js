@@ -137,6 +137,6 @@ test('teacher package close, booking response and courtesy submission validate r
   assert.match(respond, /assertRealStudent\(tx, b\.studentId\)/);
   assert.match(respond, /isRecordForMode\(pkg, 'real'\)/);
   assert.match(courtesy, /isRecordForMode\(s, 'real'\)/);
-  assert.match(courtesy, /assertRealStudent\(tx, studentId\)/);
+  assert.match(courtesy, /currentStudent\.role !== 'student' \|\| !isRecordForMode\(currentStudent, 'real'\)/);
   assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
 });
