@@ -46,6 +46,8 @@ function createDb() {
     userId: 'teacher-user-1',
     name: '教师甲',
     auditStatus: 'approved',
+    isDemo: false,
+    dataOrigin: 'real',
     isBlacklisted: false,
     dispatchPaused: false,
     subjects: ['数学'],
