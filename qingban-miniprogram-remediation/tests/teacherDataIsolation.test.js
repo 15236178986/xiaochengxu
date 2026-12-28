@@ -48,8 +48,12 @@ test('teacher cloud function applies isolation to dashboard, students, packages,
 test('teacher mutations reject demo-linked booking and package records', () => {
   const teacher = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/index.js'), 'utf8');
   const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
-  assert.match(teacher, /!isRecordForMode\(pkg, 'real'\).*课时包不存在、未明确归属真实数据/);
-  assert.match(teacher, /!isRecordForMode\(b, 'real'\).*课程记录未明确归属真实数据/);
+  const respond = teacher.slice(teacher.indexOf("if (action === 'respondBooking')"), teacher.indexOf("if (action === 'submitLessonLog')"));
+  const close = teacher.slice(teacher.indexOf("if (action === 'requestClosePackage')"), teacher.indexOf("if (action === 'listBookings')"));
+  assert.match(close, /!isRecordForMode\(pkg, 'real'\)/);
+  assert.match(respond, /!isRecordForMode\(b, mode\)/);
+  assert.match(respond, /assertTeacherForMode\(tx, teacher\._id, mode/);
+  assert.match(respond, /assertStudentForMode\(tx, b\.studentId, mode\)/);
   assert.match(lessonFlow, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可提交回执'\)/);
   assert.match(lessonFlow, /if\(!student\|\|isDemoRecord\(student\)\)/);
 });
