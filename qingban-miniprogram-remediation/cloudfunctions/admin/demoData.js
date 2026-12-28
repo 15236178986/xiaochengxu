@@ -241,28 +241,65 @@ async function previewDelete(db, openid) {
 
 async function deleteAll(db, openid) {
   const inspection = await inspectForDeletion(db, openid);
+  const emptyCounts = () => Object.fromEntries(NAMES.map(name => [name, 0]));
+  const deleted = emptyCounts();
+
   if (inspection.blockers.length) {
     return {
       ok: false,
       blocked: true,
+      partial: false,
+      deleted,
+      remaining: inspection.summary,
       blockers: inspection.blockers,
       message: '发现示例与非示例数据交叉关联，已停止删除；未修改任何数据。'
     };
   }
 
-  const remove = async (name, rows) => {
-    let count = 0;
-    for (const row of rows) {
-      await db.collection(name).doc(row._id).remove();
-      count++;
-    }
-    return count;
-  };
-  const deleted = {};
   for (const name of ['lesson_log_versions', 'bookings', 'packages', 'teacher_internal', 'invite_codes', 'teachers', 'users']) {
-    deleted[name] = await remove(name, inspection.planned[name]);
+    for (const row of inspection.planned[name]) {
+      try {
+        await db.collection(name).doc(row._id).remove();
+        deleted[name]++;
+      } catch (error) {
+        let remaining = null;
+        let remainingError = null;
+        let remainingBlockers = [];
+        try {
+          const refreshed = await inspectForDeletion(db, openid);
+          remaining = refreshed.summary;
+          remainingBlockers = refreshed.blockers;
+        } catch (scanError) {
+          remainingError = scanError && scanError.message ? scanError.message : String(scanError);
+        }
+        return {
+          ok: false,
+          blocked: false,
+          partial: true,
+          deleted,
+          failed: {
+            collection: name,
+            id: row._id,
+            message: error && error.message ? error.message : String(error)
+          },
+          remaining,
+          remainingError,
+          remainingBlockers,
+          message: '示例数据清理部分完成，已在首个失败处停止。请核验失败记录后重新执行完整预检查。'
+        };
+      }
+    }
   }
-  return { ok: true, deleted, message: '已安全清理示例数据' };
+
+  return {
+    ok: true,
+    blocked: false,
+    partial: false,
+    deleted,
+    remaining: emptyCounts(),
+    remainingError: null,
+    message: '已安全清理示例数据'
+  };
 }
 
 const PRESERVED_UNCLASSIFIED_IDS = { users: ['user_student_001'] };
