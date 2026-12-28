@@ -58,3 +58,54 @@ test('lesson-flow mode guard remains fail-closed for unclassified records until 
     assert.match(source, /未明确归属真实数据/, file + ' must fail closed on unclassified records');
   }
 });
+
+
+test('real-mode teacher and student read filters exclude unclassified and cross-linked records', () => {
+  const teacherIsolation = require(pathJoin(root, 'teacher/dataIsolation'));
+  const studentIsolation = require(pathJoin(root, 'student/dataIsolation'));
+  const realStudent = { _id: 's-real', role: 'student', ...real };
+  const unknownStudent = { _id: 's-unknown', role: 'student' };
+  const realTeacher = { _id: 't-real', userId: 'u-real', ...real };
+  const realOwner = { _id: 'u-real', role: 'teacher', teacherId: 't-real', ...real };
+  const unknownTeacher = { _id: 't-unknown', userId: 'u-unknown' };
+  const unknownOwner = { _id: 'u-unknown', role: 'teacher', teacherId: 't-unknown' };
+  const realPackage = { _id: 'p-real', studentId: 's-real', teacherId: 't-real', ...real };
+  const unknownPackage = { _id: 'p-unknown', studentId: 's-real', teacherId: 't-real' };
+  const realBooking = { _id: 'b-real', studentId: 's-real', teacherId: 't-real', packageId: 'p-real', type: 'formal', ...real };
+  const unknownBooking = { _id: 'b-unknown', studentId: 's-real', teacherId: 't-real', packageId: 'p-unknown', type: 'formal' };
+
+  const teacherView = teacherIsolation.filterTeacherOperationalData({
+    students: [realStudent, unknownStudent],
+    packages: [realPackage, unknownPackage],
+    bookings: [realBooking, unknownBooking]
+  });
+  assert.deepEqual(teacherView.students.map(row => row._id), ['s-real']);
+  assert.deepEqual(teacherView.packages.map(row => row._id), ['p-real']);
+  assert.deepEqual(teacherView.bookings.map(row => row._id), ['b-real']);
+
+  const studentView = studentIsolation.filterStudentOperationalPackages(
+    [realPackage, unknownPackage], 's-real', [realTeacher, unknownTeacher], [realOwner, unknownOwner]
+  );
+  assert.deepEqual(studentView.map(row => row._id), ['p-real']);
+  const studentBookings = studentIsolation.filterStudentOperationalBookings(
+    [realBooking, unknownBooking], 's-real', [realTeacher, unknownTeacher], [realOwner, unknownOwner], [realPackage, unknownPackage]
+  );
+  assert.deepEqual(studentBookings.map(row => row._id), ['b-real']);
+  const publicTeachers = studentIsolation.filterPublicTeachersForMode(
+    [realTeacher, unknownTeacher], [realOwner, unknownOwner], 'real'
+  );
+  assert.deepEqual(publicTeachers.map(row => row._id), ['t-real']);
+});
+
+function pathJoin(base, child) {
+  return require('node:path').join(base, child);
+}
+
+test('teacher and student authenticated workbenches require explicit real identity markers', () => {
+  const teacherSource = fs.readFileSync(path.join(root, 'teacher/index.js'), 'utf8');
+  const studentSource = fs.readFileSync(path.join(root, 'student/index.js'), 'utf8');
+  assert.match(teacherSource, /if \(!isRecordForMode\(user, 'real'\)\)/);
+  assert.match(teacherSource, /!isRecordForMode\(tRes\.data, 'real'\)/);
+  assert.match(studentSource, /!isRecordForMode\(user, 'real'\)/);
+  assert.match(studentSource, /!isRecordForMode\(t, 'real'\)/);
+});
