@@ -16,7 +16,8 @@ Page({
   const requestSeq=(this.data.requestSeq||0)+1;
   this.setData({requestSeq,...(reset?{loading:true,loadingMore:false}:{loadingMore:true})});
   const result=await callCloud('admin',{action:'getDataCenter',pageType,page,pageSize:this.data.pageSize,query});
-  if(requestSeq!==this.data.requestSeq||pageType!==this.data.pageType||query!==this.data.query)return;
+  if(requestSeq!==this.data.requestSeq)return;
+  if(pageType!==this.data.pageType||query!==this.data.query){this.setData({loading:false,loadingMore:false});return;}
   if(result.ok){
    this.setData({
     dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},currentStats:(result.categoryStats&&result.categoryStats[pageType])||{},
