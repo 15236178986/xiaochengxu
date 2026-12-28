@@ -83,7 +83,7 @@ function resolveActor(entry,actors){
   return {operatorId:by,operatorName:by||'未记录',operatorRole:role};
 }
 function objectMeta(collection,row){
-  if(collection==='users')return {objectType:row.role==='student'?'学员':'用户账号',objectName:row.name||row._id};
+  if(collection==='users')return {objectType:row.role==='student'?'学员':row.role==='teacher'?'教师账号':'用户账号',objectName:row.name||row._id};
   if(collection==='teachers')return {objectType:'教师',objectName:row.name||row._id};
   if(collection==='packages')return {objectType:'课时包',objectName:row.subject||row._id};
   if(collection==='bookings')return {objectType:'预约/课程',objectName:[row.studentName,row.teacherName,row.subject].filter(Boolean).join(' / ')||row._id};
