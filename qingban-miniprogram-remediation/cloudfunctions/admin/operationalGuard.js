@@ -27,6 +27,13 @@ function assertOperationalTeacher(teacher, owner) {
   return teacher;
 }
 
+function assertOperationalTeacherInternal(record, teacherId) {
+  if (!record || !isExplicitRealRecord(record) || record.teacherId !== teacherId) {
+    throw new Error('教师内部资料不存在、未明确归属真实数据或教师关联不匹配，已停止操作');
+  }
+  return record;
+}
+
 function assertOperationalPackage(pkg) {
   if (!pkg) throw new Error('课时包不存在');
   if (!isExplicitRealRecord(pkg)) throw new Error('课时包未明确归属真实数据（isDemo=false 且 dataOrigin=real），已停止操作');
@@ -48,6 +55,7 @@ module.exports = {
   isExplicitRealRecord,
   assertOperationalStudent,
   assertOperationalTeacher,
+  assertOperationalTeacherInternal,
   assertOperationalPackage,
   assertOperationalPackageOwnership
 };
