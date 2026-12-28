@@ -154,13 +154,13 @@ exports.main = async (event) => {
     if (action === 'deleteDemoData') { if (event.confirm !== true) return {ok:false,message:'需要明确确认后才能清理示例数据'}; return await demoData.deleteAll(db, openid); }
 
     if (action === 'getDataCenter') {
-      const [uRes,tRes,tiRes,pRes,bRes,vRes] = await Promise.all([
+      const [uRes,tRes,tiRes,pRes,bRes,vRes,cRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
-        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'invite_codes')
       ]);
       const scoped = demoData.filterDataForMode({
         users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
-        packages:pRes.data||[],bookings:bRes.data||[]
+        packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[]
       },dataMode);
       const bookingIds = new Set(scoped.bookings.map(row=>row._id));
       const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
@@ -168,6 +168,7 @@ exports.main = async (event) => {
         users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
         packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
       });
+      data.summary.operationHistoryCount = buildOperationLog({...scoped,admin:adminUser,mode:dataMode}).length;
       const allowed = new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
       const pageType = allowed.has(event.pageType) ? event.pageType : 'studentOrders';
       const query = String(event.query||'').trim().toLowerCase();
