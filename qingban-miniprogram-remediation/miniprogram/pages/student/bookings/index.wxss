@@ -7,3 +7,10 @@
 .timeline-row:last-child{border-bottom:0;}
 .timeline-label{font-size:22rpx;color:#64748B;flex-shrink:0;}
 .timeline-value{font-size:22rpx;color:#334155;text-align:right;font-variant-numeric:tabular-nums;}
+
+.booking-tools{margin:18rpx 0 22rpx;}
+.booking-search{box-sizing:border-box;width:100%;height:76rpx;padding:0 24rpx;background:#FFFFFF;border:1rpx solid #CBD5E1;border-radius:14rpx;font-size:26rpx;}
+.booking-filter-row{display:flex;flex-direction:row;gap:12rpx;margin-top:16rpx;white-space:nowrap;}
+.booking-filter{flex:1;text-align:center;padding:15rpx 6rpx;background:#F1F5F9;border-radius:999rpx;color:#475569;font-size:23rpx;}
+.booking-filter.active{background:#0F766E;color:#FFFFFF;font-weight:600;}
+.link-text{margin-left:10rpx;color:#0F766E;text-decoration:underline;}
