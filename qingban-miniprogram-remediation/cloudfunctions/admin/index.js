@@ -799,6 +799,117 @@ exports.main = async (event) => {
       return { ok: true, message: '剩余课时数量已调整，并已记录调整前后数量' };
     }
 
+    if (action === 'deleteMiscreatedStudent') {
+      const { studentId } = event;
+      if (!studentId) throw new Error('缺少学员ID');
+      await db.runTransaction(async tx => {
+        const studentRef=tx.collection('users').doc(studentId);
+        const studentRes=await studentRef.get();
+        const student=studentRes&&studentRes.data;
+        const [bookingRes,packageRes]=await Promise.all([
+          tx.collection('bookings').where({studentId}).limit(1).get(),
+          tx.collection('packages').where({studentId}).limit(1).get()
+        ]);
+        assertMiscreatedStudentDeletable({
+          student,bookings:bookingRes.data||[],packages:packageRes.data||[],mode:dataMode
+        });
+        await studentRef.update({data:{
+          status:'deleted',deletedAt:nowIso,deletedBy:adminUser._id,
+          operationHistory:[...(student.operationHistory||[]),{
+            action:'admin_soft_delete_miscreated_student',by:adminUser._id,at:nowIso,
+            fromStatus:student.status||'active',toStatus:'deleted',dataMode
+          }],
+          updatedAt:nowIso
+        }});
+      });
+      return {ok:true,message:'误创建学员已从业务列表移除，数据库保留原记录和操作历史'};
+    }
+
+    if (action === 'deleteMiscreatedBooking') {
+      const { bookingId } = event;
+      if (!bookingId) throw new Error('缺少预约/课程记录ID');
+      await db.runTransaction(async tx => {
+        const bookingRef=tx.collection('bookings').doc(bookingId);
+        const bookingRes=await bookingRef.get();
+        const booking=bookingRes&&bookingRes.data;
+        if(!booking)throw new Error('预约/课程记录不存在');
+        const studentRef=tx.collection('users').doc(booking.studentId);
+        const teacherRef=tx.collection('teachers').doc(booking.teacherId);
+        const [studentRes,teacherRes,versionRes]=await Promise.all([
+          studentRef.get(),teacherRef.get(),
+          tx.collection('lesson_log_versions').where({bookingId}).limit(1).get()
+        ]);
+        const student=studentRes&&studentRes.data;
+        const teacher=teacherRes&&teacherRes.data;
+        const ownerRes=teacher&&teacher.userId?await tx.collection('users').doc(teacher.userId).get():{data:null};
+        const teacherOwner=ownerRes&&ownerRes.data;
+        let pkg=null;
+        let packageRef=null;
+        if(booking.packageId){
+          packageRef=tx.collection('packages').doc(booking.packageId);
+          const packageRes=await packageRef.get();
+          pkg=packageRes&&packageRes.data;
+        }
+        const eligibility=assertMiscreatedBookingDeletable({
+          booking,student,teacher,teacherOwner,pkg,versions:versionRes.data||[],mode:dataMode
+        });
+        if(eligibility.restoreEntitlement==='formal'){
+          const remainingBefore=Number(pkg.remainingLessons||0);
+          const pendingBefore=Number(pkg.pendingLessons||0);
+          await packageRef.update({data:{
+            remainingLessons:remainingBefore+1,pendingLessons:pendingBefore-1,
+            operationHistory:[...(pkg.operationHistory||[]),{
+              action:'admin_delete_miscreated_booking_refund',by:adminUser._id,at:nowIso,
+              bookingId,remainingBefore,remainingAfter:remainingBefore+1,
+              pendingBefore,pendingAfter:pendingBefore-1,dataMode
+            }],
+            updatedAt:nowIso
+          }});
+        }else if(eligibility.restoreEntitlement==='trial'){
+          const before=Number(student.trialQuota||0),after=before+1;
+          const usedBefore=Number(student.trialUsedCount||0),usedAfter=usedBefore-1;
+          await studentRef.update({data:{
+            trialQuota:after,trialUsedCount:usedAfter,
+            trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{
+              action:'admin_delete_miscreated_booking_refund',delta:1,before,after,
+              usedBefore,usedAfter,bookingId,by:adminUser._id,at:nowIso,dataMode
+            }],
+            updatedAt:nowIso
+          }});
+        }else if(eligibility.restoreEntitlement==='comp_trial'){
+          const before=Number(student.compTrialQuota||0),after=before+1;
+          await studentRef.update({data:{
+            compTrialQuota:after,
+            compTrialQuotaHistory:[...(student.compTrialQuotaHistory||[]).slice(-49),{
+              action:'admin_delete_miscreated_booking_refund',delta:1,before,after,
+              bookingId,by:adminUser._id,at:nowIso,dataMode
+            }],
+            updatedAt:nowIso
+          }});
+        }else if(eligibility.restoreEntitlement==='management_gift'){
+          const before=Number(student.managementGiftQuota||0),after=before+1;
+          await studentRef.update({data:{
+            managementGiftQuota:after,
+            managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{
+              action:'admin_delete_miscreated_booking_refund',delta:1,before,after,
+              bookingId,by:adminUser._id,at:nowIso,dataMode
+            }],
+            updatedAt:nowIso
+          }});
+        }
+        await bookingRef.update({data:{
+          status:'deleted',deletedAt:nowIso,deletedBy:adminUser._id,
+          operationHistory:[...(booking.operationHistory||[]),{
+            action:'admin_delete_miscreated_booking',by:adminUser._id,at:nowIso,
+            fromStatus:booking.status,toStatus:'deleted',
+            restoredEntitlement:eligibility.restoreEntitlement,dataMode
+          }],
+          updatedAt:nowIso
+        }});
+      });
+      return {ok:true,message:'误创建预约/课程记录已从业务列表移除；必要课时/权益已按原账目恢复，数据库保留原记录和操作历史'};
+    }
+
     if (action === 'deletePackage') {
       const { packageId } = event;
       await db.runTransaction(async tx => {
