@@ -35,7 +35,7 @@ test('data center builds four perspective categories and deduplicates cross-cate
   assert.equal(result.teacherRows.find(x=>x._id==='t1').remainingLessons,4);
 });
 
-test('course classification includes receipt and completed states, plus past confirmed classes',()=>{
+test('course classification includes confirmed bookings and receipt/completed states',()=>{
   const now='2026-12-28T12:00:00.000Z';
   assert.equal(isCourseRecord({status:'completed'},now),true);
   assert.equal(isCourseRecord({status:'pending_review'},now),true);
