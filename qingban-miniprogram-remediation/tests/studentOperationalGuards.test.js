@@ -16,7 +16,7 @@ test('student authentication and admin preview reject demo identities', () => {
   const source = read('cloudfunctions/student/index.js');
   const auth = block(source, 'async function requireStudent', 'function isPublicTeacher');
   assert.match(auth, /isDemoRecord\(user\)/, 'demo student accounts must not enter operational student flows');
-  assert.match(auth, /isDemoRecord\(target\)/, 'admin preview must reject demo students');
+  assert.match(auth, /resolveStudentPreviewAccess/, 'admin preview must validate the selected target against the requested data mode');
 });
 
 test('formal booking cannot reserve a demo or mismatched package', () => {
