@@ -7,6 +7,8 @@ const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
 const { assertPackageModeOwnership } = require('./packageModeGuard');
 const { buildTeacherPanelData } = require('./teacherPanelData');
+const { assertTeacherModeOwnership } = require('./teacherModeGuard');
+const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -84,6 +86,19 @@ exports.main = async (event) => {
         throw new Error('课程记录不属于当前数据模式，或关联身份不完整；已拒绝操作');
       }
       return booking;
+    };
+    const assertTeacherInMode = async (tx, teacherId) => {
+      if (!teacherId) throw new Error('缺少教师ID');
+      const ref = tx.collection('teachers').doc(teacherId);
+      const teacherRes = await ref.get();
+      const teacher = teacherRes && teacherRes.data;
+      if (!teacher) throw new Error('教师不存在');
+      const ownerRes = teacher.userId
+        ? await tx.collection('users').doc(teacher.userId).get()
+        : { data: null };
+      const owner = ownerRes && ownerRes.data;
+      assertTeacherModeOwnership({ teacher, owner }, dataMode);
+      return { ref, teacher, owner };
     };
     const assertPackageInMode = async (tx, packageId) => {
       if (!packageId) throw new Error('缺少课时包ID');
@@ -200,7 +215,7 @@ exports.main = async (event) => {
           conversionRate: trialCompleted > 0 ? Math.min(100, Math.round((convertedStudents / trialCompleted) * 100)) : 0
         },
         subjects: [...new Set(realBookings.map(b => b.subject).filter(Boolean))].sort(),
-        teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId)).map((t) => ({
+        teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId) && t.status !== 'deleted').map((t) => ({
           ...t,
           teacherGiftQuota: Number(t.teacherGiftQuota || 0),
           teacherGiftHistory: Array.isArray(t.teacherGiftHistory) ? t.teacherGiftHistory : [],
@@ -223,6 +238,30 @@ exports.main = async (event) => {
           ...(cfgRes.data || {}),
         }
       };
+    }
+
+    if (action === 'setTeacherLifecycle') {
+      const { teacherId, lifecycleAction } = event;
+      await db.runTransaction(async tx => {
+        const { ref, teacher } = await assertTeacherInMode(tx, teacherId);
+        if (lifecycleAction === 'delete') {
+          const linkedBookings = await tx.collection('bookings').where({ teacherId }).limit(1).get();
+          const linkedPackages = await tx.collection('packages').where({ teacherId }).limit(1).get();
+          if ((linkedBookings && linkedBookings.data && linkedBookings.data.length) ||
+              (linkedPackages && linkedPackages.data && linkedPackages.data.length)) {
+            throw Error('该教师已有预约、课程或课时包记录，不能删除；可选择下架或作废合作');
+          }
+        }
+        const patch = buildTeacherLifecycleUpdate(teacher, lifecycleAction, openid, nowIso, dataMode);
+        await ref.update({ data: patch });
+      });
+      const messages = {
+        down:'教师已下架，合作关系和历史记录保留，已暂停新派单',
+        void:'教师合作已终止，历史课程和记录保留',
+        restore:'教师已重新上架',
+        delete:'误创建教师资料已软删除，数据库记录和操作历史保留'
+      };
+      return { ok:true, message:messages[lifecycleAction] || '教师状态已更新' };
     }
 
     if (action === 'getTeacherPanelData') {
