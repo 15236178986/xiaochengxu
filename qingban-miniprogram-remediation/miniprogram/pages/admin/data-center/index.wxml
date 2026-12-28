@@ -41,6 +41,7 @@
    <view class="row data-center-actions">
     <button class="btn btn-outline btn-sm" data-id="{{item.bookingId}}" bindtap="onOpenDetail">查看详情</button>
     <button wx:if="{{item.studentId}}" class="btn btn-outline btn-sm" data-id="{{item.studentId}}" bindtap="onOpenStudent">学生资料与数据</button>
+    <button wx:if="{{item.status==='pending_teacher'||item.status==='cancelled'}}" class="btn btn-danger btn-sm" data-id="{{item.bookingId}}" bindtap="onDeleteBooking">删除误创建记录</button>
    </view>
   </view>
   <view wx:if="{{loadingMore}}" class="empty-state">正在加载下一页…</view>
@@ -52,7 +53,7 @@
    <view class="row-between"><view class="data-center-row-title">{{item.name}}</view><view class="section-sub">{{item.grade}}</view></view>
    <view class="section-sub">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 试课 {{item.trialCount}} · 赠课 {{item.giftCount}} · 补偿 {{item.compensationCount}} · 投诉 {{item.complaintCount}}</view>
    <view class="section-sub">课时余额 {{item.remainingLessons}} · 待上 {{item.pendingLessons}} · 已用 {{item.usedLessons}} · 爽约 {{item.noShowLessons}} · 作废 {{item.voidedLessons}}</view>
-   <button class="btn btn-outline btn-sm" data-id="{{item._id}}" bindtap="onOpenStudent">学生资料、订单及课程详情</button>
+   <view class="row data-center-actions"><button class="btn btn-outline btn-sm" data-id="{{item._id}}" bindtap="onOpenStudent">学生资料、订单及课程详情</button><button class="btn btn-danger btn-sm" data-id="{{item._id}}" bindtap="onDeleteStudent">删除误创建学员</button></view>
   </view>
  </view>
  <view class="card">
@@ -76,6 +77,7 @@
   <view wx:for="{{detail.operationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.previousStatus||item.remainingBefore||item.before||'未记录'}} → {{item.toStatus||item.status||item.remainingAfter||item.after||'未记录'}}</view>
   <view class="section-title">回执版本（{{detail.lessonLogVersionCount}}）</view>
   <view wx:for="{{detail.lessonLogVersions}}" wx:key="_id" class="section-sub">版本{{item.version}} · {{item.submittedAt}} · {{item.lessonLog.knowledgePoints}}</view>
+  <button wx:if="{{detail.status==='pending_teacher'||detail.status==='cancelled'}}" class="btn btn-danger" data-id="{{detail.bookingId}}" bindtap="onDeleteBooking">删除误创建记录</button>
   <button class="btn btn-primary" bindtap="onCloseDetail">关闭</button>
  </view></view>
  <view wx:if="{{showStudentDetail}}" class="modal-mask" bindtap="onCloseStudent"><view class="modal-card" catchtap="noop">
@@ -101,6 +103,8 @@
   <view class="section-title">投诉/补偿记录：{{studentDetail.stats.complaintCount}}</view>
   <view wx:for="{{studentDetail.complaintRecords}}" wx:key="index" class="section-sub">{{item.type||item.category||'记录'}} · {{item.createdAt||item.at||''}} · {{item.content||item.note||''}}</view>
   <view wx:if="{{studentDetail.stats.complaintCount===0}}" class="section-sub">当前学员档案暂无投诉记录；现有数据结构未发现独立投诉记录表。</view>
+  <view class="section-sub">删除仅用于误创建补救；有任何预约/课程或课时包关联时系统会拒绝删除。</view>
+  <button class="btn btn-danger" data-id="{{studentDetail.student._id}}" bindtap="onDeleteStudent">删除误创建学员</button>
   <button class="btn btn-primary" bindtap="onCloseStudent">关闭</button>
  </view></view>
  <view class="bottom-nav">
