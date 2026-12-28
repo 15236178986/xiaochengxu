@@ -140,3 +140,31 @@ test('teacher mode classifier never infers demo ownership from a linked record',
   assert.equal(isRecordForMode({ _id: 'explicit-demo', isDemo: true, dataOrigin: 'demo' }, 'demo'), true);
   assert.equal(isRecordForMode({ _id: 'conflicting', isDemo: false, dataOrigin: 'demo' }, 'demo'), false);
 });
+
+
+test('admin, student, auto-confirm and teacher active writes stamp their selected data mode', () => {
+  const readSource = relative => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
+  const admin = readSource('cloudfunctions/admin/lessonFlow.js');
+  const student = readSource('cloudfunctions/student/lessonFlow.js');
+  const auto = readSource('cloudfunctions/autoConfirm/lessonFlow.js');
+  const teacher = readSource('cloudfunctions/teacher/index.js');
+
+  for (const marker of [
+    "fromStatus:b.status,dataMode:mode",
+    "action:'auto_release',by:'system',at:now,dataMode:mode",
+    "action:'admin_approve',by:admin,at:now,dataMode:mode",
+    "action:'admin_reject',by:admin,at:now,reason:String(reason).trim().slice(0,500),dataMode:mode",
+    "action:'admin_void',by:admin,at:now,reason:memo.slice(0,500),formalCreditRestored:restored,dataMode:mode",
+    "action:'admin_correction_created',by:admin,at:now,sourceBookingId:id,reason:memo.slice(0,500),dataMode:mode",
+    "action:'admin_reverse_for_correction',by:admin,at:now,reason:memo.slice(0,500),replacementBookingId:add._id,dataMode:mode",
+    "action:'admin_recall',by:admin,at:now,reason:String(reason).trim().slice(0,500),dataMode:mode"
+  ]) {
+    assert.ok(admin.includes(marker), 'admin lesson history marker missing: ' + marker);
+  }
+  const adminComplete = admin.slice(admin.indexOf('async function complete('), admin.indexOf('async function voidLesson('));
+  assert.match(adminComplete, /operationHistory:[\\s\\S]*dataMode:mode/);
+  const studentComplete = student.slice(student.indexOf('async function complete('), student.indexOf('async function voidLesson('));
+  assert.match(studentComplete, /operationHistory:[\\s\\S]*dataMode:\\s*mode/);
+  assert.match(auto, /action:source==='auto'\?'auto_complete':'parent_confirm',by:studentId\|\|'system',at:now,dataMode:mode/);
+  assert.match(teacher, /teacherGiftHistory:[\\s\\S]*action: 'consume',[\\s\\S]*dataMode: mode/);
+});
