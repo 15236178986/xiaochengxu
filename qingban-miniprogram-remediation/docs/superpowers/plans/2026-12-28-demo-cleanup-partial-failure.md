@@ -49,7 +49,7 @@
 - [ ] **Step 4: 运行定向测试确认 RED**
   - Run: `node --test qingban-miniprogram-remediation/tests/demoData.test.js`
   - Expected: 两个新测试因当前 `deleteAll` 抛出删除异常而失败。
-- [ ] **Step 5: 扩展 CI PR 目标分支**
+- [x] **Step 5: 扩展 CI PR 目标分支**
   - 为 `ci-qb-wave6.yml` 的 pull_request.branches 加入 `qb-pr4-wave7-data-mode-audit-20261228`。
 
 ### Task 2: 实现部分失败结果
@@ -62,12 +62,13 @@
 - `deleteAll(db, openid)` 保持现有函数签名。
 - 返回字段按设计文档“结果契约”固定。
 
-- [ ] **Step 1: 初始化所有集合的删除计数为 0**
-- [ ] **Step 2: 预检查阻断时返回零删除计数及剩余摘要**
-- [ ] **Step 3: 逐条删除时捕获首个失败并立即停止**
-- [ ] **Step 4: 失败后重新执行全量 `inspectForDeletion` 生成剩余摘要**
-- [ ] **Step 5: 重新扫描失败时返回 `remaining: null` 与 `remainingError`**
-- [ ] **Step 6: 运行定向测试确认 GREEN**
+- [x] **Step 1: 初始化所有集合的删除计数为 0**
+- [x] **Step 2: 预检查阻断时返回零删除计数及剩余摘要**
+- [x] **Step 3: 逐条删除时捕获首个失败并立即停止**
+- [x] **Step 4: 失败后重新执行全量 `inspectForDeletion` 生成剩余摘要**
+- [x] **Step 5: 重新扫描失败时返回 `remaining: null` 与 `remainingError`**
+- [x] **Step 5a: 删除计划完成后执行最终全量复查，残留数据或复查失败不得返回成功**
+- [ ] **Step 6: 运行定向测试确认 GREEN（最新提交待 CI 复验）**
   - Run: `node --test qingban-miniprogram-remediation/tests/demoData.test.js`
   - Expected: 所有定向测试通过。
 
