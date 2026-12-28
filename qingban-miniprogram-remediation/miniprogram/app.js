@@ -3,12 +3,15 @@ App({
     user: null,
     teacherInfo: null,
     isRealAdmin: false,
+    dataMode: 'real',
     previewRole: '',
     previewTeacherId: '',
     previewStudentId: '',
     envId: 'qingban-d7gh55yzicbb4efe6'
   },
   onLaunch() {
+    const savedMode = wx.getStorageSync('qingban_data_mode');
+    this.globalData.dataMode = savedMode === 'demo' ? 'demo' : 'real';
     if (!wx.cloud) {
       wx.showModal({ title: '提示', content: '请使用 2.2.3 或以上的基础库以使用云能力', showCancel: false });
       return;
@@ -21,6 +24,24 @@ App({
     if (role === 'teacher') return '/pages/teacher/dashboard/index';
     if (role === 'admin') return '/pages/admin/dashboard/index';
     return '/pages/login/index';
+  },
+  switchDataMode(targetMode) {
+    const user = this.globalData.user;
+    if (!user || user.role !== 'admin' || this.globalData.isRealAdmin !== true) {
+      wx.showToast({ title: '仅真实管理员可切换数据模式', icon: 'none' });
+      return false;
+    }
+    if (targetMode !== 'real' && targetMode !== 'demo') {
+      wx.showToast({ title: '无效的数据模式', icon: 'none' });
+      return false;
+    }
+    this.globalData.dataMode = targetMode;
+    this.globalData.previewRole = 'admin';
+    this.globalData.previewTeacherId = '';
+    this.globalData.previewStudentId = '';
+    wx.setStorageSync('qingban_data_mode', targetMode);
+    wx.reLaunch({ url: '/pages/admin/dashboard/index' });
+    return true;
   },
   switchViewRole(targetRole) {
     if (!this.globalData.user || this.globalData.user.role !== 'admin' || !this.globalData.isRealAdmin) return;
