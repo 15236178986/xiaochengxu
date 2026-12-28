@@ -16,7 +16,7 @@ function assertMiscreatedBookingDeletable({booking,student,teacher,teacherOwner,
   assertMode(mode);
   if(!booking||!booking._id)throw new Error('预约/课程记录不存在');
   assertBelongs(booking,mode,'预约/课程记录');
-  if(!student||student._id!==booking.studentId||student.role!=='student')throw new Error('预约关联学员不匹配');
+  if(!student||student._id!==booking.studentId||student.role!=='student'||student.status==='deleted')throw new Error('预约关联学员不匹配或已删除');
   assertBelongs(student,mode,'关联学员');
   if(!teacher||teacher._id!==booking.teacherId||!teacher.userId)throw new Error('预约关联教师不匹配');
   assertBelongs(teacher,mode,'关联教师');
