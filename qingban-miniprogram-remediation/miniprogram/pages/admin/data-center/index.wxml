@@ -20,6 +20,7 @@
    <view class="stat-box"><view class="stat-num">{{currentStats.voided||0}}</view><view class="stat-label">作废</view></view>
    <view class="stat-box"><view class="stat-num">{{currentStats.noShow||0}}</view><view class="stat-label">爽约</view></view>
    <view class="stat-box"><view class="stat-num">{{currentStats.operationCount||0}}</view><view class="stat-label">操作记录</view></view>
+   <view class="stat-box"><view class="stat-num">{{currentStats.lessonLogVersionCount||0}}</view><view class="stat-label">回执版本</view></view>
   </view>
   <view class="section-sub">本页 {{total}} 条 · 第 {{page}}/{{totalPages||1}} 页</view>
   <view class="row data-center-search">
