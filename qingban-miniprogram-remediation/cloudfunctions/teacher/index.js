@@ -2,7 +2,7 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const { normalizeExternalLink, detectProvider, extractShareCode, isCloudFileId } = require('./linkProviders');
 const lessonFlow = require("./lessonFlow");
-const { isDemoRecord, filterTeacherOperationalData, filterTeacherDataForMode, resolveTeacherPreviewAccess } = require("./dataIsolation");
+const { isDemoRecord, isRecordForMode, filterTeacherOperationalData, filterTeacherDataForMode, resolveTeacherPreviewAccess } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
@@ -31,7 +31,7 @@ async function requireTeacher(openid, previewTeacherId, dataMode) {
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
   if (!user) throw new Error('无权限：仅老师账号可访问');
-  if (isDemoRecord(user)) throw new Error('示例账号不可访问真实教师工作台');
+  if (!isRecordForMode(user, 'real')) throw new Error('账号未明确归属真实数据，不可访问真实教师工作台');
   if (user.role === 'admin') {
     if (!previewTeacherId) throw new Error('请先在管理总览选择要预览的教师');
     const tRes = await db.collection('teachers').doc(previewTeacherId).get();
@@ -43,7 +43,7 @@ async function requireTeacher(openid, previewTeacherId, dataMode) {
   }
   if (user.role !== 'teacher' || !user.teacherId) throw new Error('无权限：仅老师账号可访问');
   const tRes = await db.collection('teachers').doc(user.teacherId).get();
-  if (!tRes.data || isDemoRecord(tRes.data)) throw new Error('老师档案不存在或属于示例数据');
+  if (!tRes.data || !isRecordForMode(tRes.data, 'real')) throw new Error('老师档案不存在或未明确归属真实数据');
   return { user, teacher: tRes.data, teacherOwner: user, isPreviewAdmin: false, previewMode: 'real', canWritePreview: false };
 }
 
