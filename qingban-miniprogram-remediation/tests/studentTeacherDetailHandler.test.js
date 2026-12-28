@@ -196,6 +196,7 @@ test('student cannot use teacher detail endpoint to enumerate an unavailable una
   const fixture=createDb();
   fixture.teacher.status='voided';
   fixture.teacher.isListed=false;
+  fixture.packages.splice(0);
   const handler=loadStudentHandler(fixture.db,'student-openid');
   const result=await handler.main({action:'getTeacherDetail',teacherId:'teacher-1'});
   assert.equal(result.ok,false);
