@@ -1,5 +1,5 @@
 const COURSE_STATUSES = new Set([
-  'pending_review','revision_required','pending_parent_confirm','pending_confirm',
+  'confirmed','pending_review','revision_required','pending_parent_confirm','pending_confirm',
   'completed','reversed','recalled','voided','no_show'
 ]);
 const TRIAL_TAGS = new Set(['trial','comp_trial']);
@@ -13,10 +13,6 @@ function count(value) {
 function isCourseRecord(booking, nowValue) {
   if (!booking) return false;
   if (COURSE_STATUSES.has(booking.status) || booking.lessonLog || Number(booking.lessonLogVersion||0)>0) return true;
-  if (booking.status === 'confirmed' && booking.scheduledAt) {
-    const scheduled=Date.parse(booking.scheduledAt), now=Date.parse(nowValue||new Date().toISOString());
-    return Number.isFinite(scheduled)&&Number.isFinite(now)&&scheduled<=now;
-  }
   return false;
 }
 function statsForRows(rows) {
