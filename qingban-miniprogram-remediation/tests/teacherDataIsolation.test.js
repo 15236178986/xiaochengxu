@@ -50,7 +50,7 @@ test('teacher mutations reject demo-linked booking and package records', () => {
   const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
   const respond = teacher.slice(teacher.indexOf("if (action === 'respondBooking')"), teacher.indexOf("if (action === 'submitLessonLog')"));
   const close = teacher.slice(teacher.indexOf("if (action === 'requestClosePackage')"), teacher.indexOf("if (action === 'listBookings')"));
-  assert.match(close, /!isRecordForMode\(pkg, 'real'\)/);
+  assert.match(close, /!isRecordForMode\(pkg, mode\)/);
   assert.match(respond, /!isRecordForMode\(b, mode\)/);
   assert.match(respond, /assertTeacherForMode\(tx, teacher\._id, mode/);
   assert.match(respond, /assertStudentForMode\(tx, b\.studentId, mode\)/);
