@@ -9,16 +9,9 @@ function isExplicitRealRecord(row) {
   return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
 }
 
-function hasExplicitRealMarker(row) {
-  return Boolean(row && (row.isDemo === false || row.dataOrigin === 'real'));
-}
-
-function belongsToMode(row, mode, linkedDemo = false) {
+function belongsToMode(row, mode) {
   if (mode === 'real') return isExplicitRealRecord(row);
-  if (mode === 'demo') {
-    if (hasExplicitRealMarker(row)) return false;
-    return isDemo(row) || linkedDemo;
-  }
+  if (mode === 'demo') return isDemo(row);
   throw new Error('invalid data mode: expected real or demo');
 }
 
@@ -34,14 +27,13 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
   const modeTeachers = teachers.filter(row => {
     if (!row || !row.userId || adminTeacherIds.has(row._id)) return false;
     const owner = usersById.get(row.userId);
-    const linkedDemo = mode === 'demo' && Boolean(owner && isDemo(owner));
-    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === row._id && belongsToMode(row, mode, linkedDemo));
+    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === row._id && belongsToMode(row, mode));
   });
   const modeTeacherIds = new Set(modeTeachers.map(row => row._id));
 
   const modePackages = packages.filter(row => {
     if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
-    return belongsToMode(row, mode, mode === 'demo');
+    return belongsToMode(row, mode);
   });
   const modePackageIds = new Set(modePackages.map(row => row._id));
 
