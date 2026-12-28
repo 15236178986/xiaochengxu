@@ -53,7 +53,7 @@ test('replay with missing scheduled lesson time is treated as unavailable, not g
   assert.equal(getReplayExpiryMs({ confirmedAt:'2026-12-20T12:00:00.000Z' }), null);
 });
 
-test('student booking feed withholds replay links after the seven-day completion window', () => {
+test('student booking feed withholds replay links after the seven-day scheduled lesson window', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/index.js'), 'utf8');
   assert.match(source, /const expiryMs = getReplayExpiryMs\(b\);/);
   assert.match(source, /require\('\.\/replayExpiry'\)/);
