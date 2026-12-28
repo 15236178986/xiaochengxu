@@ -29,14 +29,14 @@ test('teacher accept and reschedule actions are recorded on the booking', () => 
 
 test('trial booking records both booking creation and quota consumption', () => {
   const source = read('cloudfunctions/student/index.js');
-  const action = block(source, "if (type === 'trial')", 'if (type === "management_gift")');
+  const action = block(source, "if (type === 'trial')", "if (type === 'management_gift')");
   assert.match(action, /action:\s*'student_book_trial'/, 'trial booking must have an operation record');
   assert.match(action, /trialQuotaHistory:/, 'trial quota consumption must be auditable');
 });
 
 test('management gift booking records its non-cash quota consumption', () => {
   const source = read('cloudfunctions/student/index.js');
-  const action = block(source, 'if (type === "management_gift")', "if (type === 'formal')");
+  const action = block(source, "if (type === 'management_gift')", "if (type === 'formal')");
   assert.match(action, /action:\s*'student_book_management_gift'/, 'management gift booking must be recorded');
   assert.match(action, /managementGiftHistory:/, 'management gift quota consumption must be auditable');
 });
