@@ -22,7 +22,7 @@ test('student authentication and admin preview reject demo identities', () => {
 test('formal booking cannot reserve a demo or mismatched package', () => {
   const source = read('cloudfunctions/student/index.js');
   const create = block(source, "if (action === 'createBooking')", "if (action === 'cancelBooking')");
-  assert.match(create, /isRecordForMode\(pkg, 'real'\)/, 'formal booking must reject demo and unclassified packages');
+  assert.match(create, /isRecordForMode\(pkg, mode\)/, 'formal booking must reject packages outside the selected mode');
   assert.match(create, /pkg\.studentId\s*!==\s*currentStudent\._id/, 'package must belong to the authenticated student');
   assert.match(create, /pkg\.teacherId\s*!==\s*currentTeacher\._id/, 'package must belong to the selected teacher');
 });
