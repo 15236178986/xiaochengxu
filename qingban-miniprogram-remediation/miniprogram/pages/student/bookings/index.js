@@ -27,7 +27,19 @@ Page({
   async loadData(){const res=await callCloud('student',{action:'listMyBookings'});if(res.ok)this.setData({rawBookings:res.bookings||[]},()=>this.refreshPresentation());},
   onConfirm(e){const id=e.currentTarget.dataset.id,booking=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(booking,Date.now())){wx.showToast({title:'确认期限已过或当前状态不可确认',icon:'none'});this.loadData();return;}wx.showModal({title:'确认消课',content:'确认本节课程已完成，且课堂记录和回放资料无误？',success:async m=>{if(!m.confirm)return;const latest=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(latest,Date.now())){wx.showToast({title:'确认期限已过，等待系统自动消课',icon:'none'});this.loadData();return;}const r=await callCloud('student',{action:'confirmLesson',bookingId:id});if(r.ok){wx.showToast({title:'已确认消课',icon:'success'});this.loadData();}}});},
   onCancel(e){const id=e.currentTarget.dataset.id;wx.showModal({title:'取消预约',content:'距开课2小时以上可退回正课课时；不足2小时将按爽约规则处理。',success:async m=>{if(!m.confirm)return;const r=await callCloud('student',{action:'cancelBooking',bookingId:id});if(r.ok){wx.showToast({title:r.noShow?'已按爽约规则处理':'已取消预约',icon:'none'});this.loadData();}}});},
-  onCopyReplay(e){wx.setClipboardData({data:e.currentTarget.dataset.text||''});},
+  async onOpenReplay(e){
+    const bookingId=e.currentTarget.dataset.id;
+    const booking=(this.data.bookings||[]).find(row=>row._id===bookingId);
+    if(!booking)return wx.showToast({title:'预约记录不存在',icon:'none'});
+    const res=await callCloud('student',{action:'getReplayAccess',bookingId});
+    if(!res.ok)return wx.showToast({title:res.message||'暂时无法获取回放',icon:'none'});
+    const code=booking.lessonLog&&booking.lessonLog.replayCode;
+    const payload=String(res.url||'')+(code?' 提取码:'+code:'');
+    wx.setClipboardData({data:payload,success:()=>{
+      if(res.warning)wx.showModal({title:'外部回放链接',content:res.warning,showCancel:false});
+      else wx.showToast({title:'临时回放链接已复制',icon:'success'});
+    }});
+  },
   onCopyApology(e){wx.setClipboardData({data:e.currentTarget.dataset.text||''});},
   goNav(e){wx.reLaunch({url:e.currentTarget.dataset.url});},
   onBackToAdmin(){getApp().switchViewRole('admin');}
