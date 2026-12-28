@@ -1,7 +1,9 @@
-<view class="page-wrap">\n  <view class="data-mode-bar" wx:if="{{isRealAdmin}}">
+<view class="page-wrap">
+  <view class="data-mode-bar" wx:if="{{isRealAdmin}}">
     <view class="data-mode-current {{dataMode === 'real' ? 'real-mode' : 'demo-mode'}}">
       <view class="data-mode-caption">当前数据范围</view>
-      <view class="data-mode-name">{{dataModeLabel}}</view>
+      <view class="data-mode-name real-mode-text" wx:if="{{dataMode === 'real'}}">真实数据模式</view>
+      <view class="data-mode-name demo-mode-text" wx:else>示例数据模式</view>
     </view>
     <button class="btn btn-outline btn-sm data-mode-toggle" bindtap="onSwitchDataMode">{{nextDataModeLabel}}</button>
   </view>
