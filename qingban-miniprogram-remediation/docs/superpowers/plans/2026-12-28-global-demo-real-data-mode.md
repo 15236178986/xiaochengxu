@@ -11,7 +11,7 @@
 ## 全局约束
 
 - 不把 isRealAdmin、previewRole 与 dataMode 混为一谈。
-- dataMode 默认 real；非法/缺失时按 real 处理。
+- dataMode 缺失时默认 real；非法值必须拒绝，不能静默回退。
 - 前端传参不能代替后端校验。
 - unclassified 数据不自动并入 real 或 demo。
 - 数据管理中心固定管理 real 数据。
@@ -54,14 +54,14 @@
 - Modify: miniprogram/pages/admin/dashboard/*
 - Modify: miniprogram/pages/admin/examples/*
 
-- [ ] real 模式只允许选择 real 教师/学生；预览只读。
-- [ ] demo 模式只允许选择 demo 教师/学生；写操作仅作用于 demo。
+- [x] real 模式只允许选择 real 教师/学生；预览只读。
+- [x] demo 模式只允许选择 demo 教师/学生；当前管理员学生/教师预览仍只读，写操作尚未开放。
 - [ ] 建立明确的目标身份选择交互；不自动回退到真实账号。
-- [ ] 后端每次请求重新校验目标账号、教师档案和关联记录的模式。
-- [ ] 任何跨模式引用、错误身份或未分类记录写入都必须拒绝。
-- [ ] 覆盖预约、课时包、回执版本、操作记录和邀请码等关联对象。
+- [x] 学生/教师管理员预览入口每次请求重新校验目标账号、教师档案和关联关系；主要读取列表按模式过滤。
+- [x] 已覆盖预览身份跨模式、教师账号绑定不一致、非法 dataMode 的拒绝测试；管理端写入尚待全量覆盖。
+- [ ] 回执版本、操作记录、邀请码等关联对象及所有写入仍需逐项覆盖。
 
-**Task 2 已完成的子项：** 管理员预览身份解析及学生/教师端主要读取路径的模式过滤已接入；专用 CI 已对真实云函数入口和纯函数验证通过（见本节结果）。仍不表示学生/教师端 demo 写入业务链已经完成。\n\n**Ruling:** demo 模式的 `canWrite` 仅表示模式策略允许；在 Task 5 对所有业务写入、关联记录和自动消课完成模式化改造之前，学生/教师管理员预览入口继续保持只读。原因是当前写操作仍有多处硬编码 real 标记与拒绝 demo 关联数据；提前开放会导致真实/示例混写。代价是 demo 三端完整操作暂缓到 Task 5。\n\n**Task 2 当前验证结果（2026-12-28）：** GitHub Actions run `52239268084`，commit `c81d84cce94e114758e9f8c82a5cee51ebc27eb5`；Node 测试 `233/233` 通过，JS 语法检查通过，JSON/WXML 结构检查通过。CI 使用独立 workflow `.github/workflows/ci-qb-pr9.yml`，`contents: read`，不会写回锁文件。该结果只证明当前自动化测试覆盖的行为，不替代真机三端验收或云端验证。\n\n## Task 3：全局 dataMode 与管理端入口
+**Task 2 已完成的子项：** 管理员预览身份解析及学生/教师端主要读取路径的模式过滤已接入；管理员总览、课程预约列表和 CSV/XLSX 导出也已接入同一 real/demo 过滤函数。学生/教师管理员预览目前保持只读，demo 写操作尚未开放。\n\n**Ruling:** demo 模式的 `canWrite` 仅表示模式策略允许；在 Task 5 对所有业务写入、关联记录和自动消课完成模式化改造之前，学生/教师管理员预览入口继续保持只读。原因是当前写操作仍有多处硬编码 real 标记与拒绝 demo 关联数据；提前开放会导致真实/示例混写。代价是 demo 三端完整操作暂缓到 Task 5。\n\n**Task 2 / Task 4 读取子项验证结果（2026-12-28）：** GitHub Actions run `52240024717`，commit `7712ee3546cc5660067ef446e445cef259394ab8`；Node 测试 `238/238` 通过，JS 语法检查通过，JSON/WXML 结构检查通过。测试覆盖学生/教师预览身份、主要列表、管理员总览、课程列表、CSV/XLSX 导出模式过滤及非法模式拒绝。该结果只证明当前自动化测试覆盖的行为，不替代真机三端验收或云端验证。\n\n**Task 4 状态：部分完成。** 当前已覆盖 getDashboard、listLessonBookings、exportCsv、exportXlsx；管理端其他列表、详情、统计和写入动作尚未全部接入 dataMode。\n\n## Task 3：全局 dataMode 与管理端入口
 
 **Files:**
 - Modify: miniprogram/app.js
