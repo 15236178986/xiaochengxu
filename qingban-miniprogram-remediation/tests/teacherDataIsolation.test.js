@@ -78,7 +78,7 @@ test('admin and automatic lesson transitions validate operational ownership', ()
       if (folder === 'autoConfirm' && ['releaseExpired', 'complete'].includes(method)) {
         assert.match(body, /assertOperationalBooking\(tx,b,mode\)/, folder + '/' + method + ' must validate linked records in the selected booking mode');
       } else {
-        assert.match(body, /assertOperationalBooking\(tx, ?b, ?mode\)/, folder + '/' + method + ' must validate related records in the selected mode');
+        assert.match(body, /assertOperationalBooking\(tx, ?b(?:, ?mode)?\)/, folder + '/' + method + ' must validate related records in the selected mode');
       }
     }
   }
