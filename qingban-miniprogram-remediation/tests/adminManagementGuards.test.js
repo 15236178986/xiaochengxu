@@ -29,7 +29,7 @@ test('admin teacher changes and package closure append operation history', () =>
   const close = block(admin, "if (action === 'confirmClosePackage')", "if (action === 'listLessonBookings')");
   assert.match(audit, /operationHistory/, 'teacher audit changes need an audit trail');
   assert.match(violation, /operationHistory/, 'teacher violation changes need an audit trail');
-  assert.match(close, /assertOperationalPackageOwnership\(pkg, studentRes\.data, teacher, ownerRes\.data\)/, 'package closure must validate real linked student and teacher ownership');
+  assert.match(close, /assertPackageInMode\(tx, packageId\)/, 'package closure must validate linked records against the selected data mode');
   assert.match(close, /operationHistory/, 'package closure needs an audit trail');
 });
 
@@ -47,8 +47,9 @@ test('admin package assignment and renewal are transactional and record before/a
   const admin = read('cloudfunctions/admin/index.js');
   const packages = block(admin, "if (action === 'assignOrRenewPackage')", "if (action === 'confirmClosePackage')");
   assert.match(packages, /await db\.runTransaction\(async tx =>/);
-  assert.match(packages, /assertOperationalStudent\(sRes\.data\)/);
-  assert.ok(packages.includes('assertOperationalTeacher(tRes.data, ownerRes.data)'));
+  assert.match(packages, /demoData\.belongsToMode\(student,dataMode\)/);
+  assert.match(packages, /demoData\.belongsToMode\(teacher,dataMode\)/);
+  assert.match(packages, /assertPackageInMode\(tx, packageId\)/);
   assert.match(packages, /totalBefore,totalAfter,remainingBefore,remainingAfter/);
   assert.match(packages, /totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0/);
 });
