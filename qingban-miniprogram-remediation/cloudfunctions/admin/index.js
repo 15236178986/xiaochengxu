@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
-const { assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
+const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -404,7 +404,7 @@ exports.main = async (event) => {
         const ref = tx.collection('users').doc(userId);
         const userRes = await ref.get();
         const target = userRes.data;
-        if (!target || isDemoRecord(target) || target.role === 'admin') {
+        if (!target || !isExplicitRealRecord(target) || target.role === 'admin') {
           throw Error('目标账号不存在、属于示例数据或不允许重置管理员绑定');
         }
         if (target.role === 'student') {
