@@ -38,3 +38,17 @@ test('student detail panel reads optional complaint history without inventing re
   const existing=buildStudentPanelData({student:{_id:'s1',complaintHistory:[{id:'c1',status:'open'}]}});
   assert.equal(existing.stats.complaintCount,1);
 });
+
+test('student detail includes only mode-scoped selected and favorite teacher relationships',()=>{
+  const result=buildStudentPanelData({
+    student:{_id:'s1',favoriteTeacherIds:['t1','t2'],selectedTeacherIds:['t2','t3']},
+    teachers:[{_id:'t1',userId:'u1',name:'收藏老师',status:'active',subjects:['数学']},{_id:'t2',userId:'u2',name:'已选老师',status:'off',subjects:['英语']}],
+    teacherUsers:[{_id:'u1',role:'teacher',teacherId:'t1'},{_id:'u2',role:'teacher',teacherId:'t2'}]
+  });
+  assert.deepEqual(result.teacherRelations.map(row=>row.teacherId),['t1','t2','t3']);
+  assert.equal(result.teacherRelations[0].isFavorite,true);
+  assert.equal(result.teacherRelations[0].isSelected,false);
+  assert.equal(result.teacherRelations[1].isFavorite,true);
+  assert.equal(result.teacherRelations[1].isSelected,true);
+  assert.equal(result.teacherRelations[2].status,'missing');
+});
