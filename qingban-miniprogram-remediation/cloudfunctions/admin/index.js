@@ -56,9 +56,9 @@ exports.main = async (event) => {
     const demoModeWriteActions = new Set([
       'auditTeacher', 'recordViolation', 'generateInviteCode',
       'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota',
-      'correctCompletedLesson', 'resetUserBinding', 'assignOrRenewPackage',
-      'confirmClosePackage', 'reviewLessonLog', 'recallLessonLog',
-      'voidLessonLog', 'updateConfig'
+      'resetUserBinding', 'assignOrRenewPackage',
+      'confirmClosePackage', 
+      'updateConfig'
     ]);
     if (dataMode === 'demo' && demoModeWriteActions.has(action)) {
       return { ok: false, message: '该管理操作尚未完成示例数据全链路隔离，已拒绝执行；未修改任何数据。' };
