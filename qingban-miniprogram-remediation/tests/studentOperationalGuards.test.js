@@ -79,3 +79,32 @@ test('student teacher discovery and detail exclude demo or mismatched teacher ow
   assert.match(detail, /\.filter\(pkg => isRecordForMode\(pkg, 'real'\)\)/,
     'teacher detail must not expose directly marked demo packages');
 });
+
+
+test('demo student preview can confirm only a demo booking through the mode-aware lesson transaction', () => {
+  const index = read('cloudfunctions/student/index.js');
+  const handler = block(index, "if (action === 'confirmLesson')", "if (action === 'confirmLessonLegacyDisabled')");
+  assert.match(handler, /const mode = isPreviewAdmin \? previewMode : 'real'/);
+  assert.match(handler, /canWritePreview/);
+  assert.match(handler, /mode !== 'demo'/);
+  assert.match(handler, /lessonFlow\.complete\(bookingId, 'parent', nowIso, student\._id, mode\)/);
+
+  const flow = read('cloudfunctions/student/lessonFlow.js');
+  const guard = block(flow, 'async function assertOperationalBooking', 'async function submit');
+  assert.match(guard, /isRecordForMode\(booking, mode\)/);
+  assert.match(guard, /isRecordForMode\(student, mode\)/);
+  assert.match(guard, /isRecordForMode\(teacher, mode\)/);
+  assert.match(guard, /isRecordForMode\(owner, mode\)/);
+  assert.match(guard, /isRecordForMode\(pkg, mode\)/);
+  const complete = block(flow, 'async function complete', 'async function voidLesson');
+  assert.match(complete, /mode = 'real'/);
+  assert.match(complete, /assertOperationalBooking\(tx, booking, mode\)/);
+  assert.match(complete, /dataMode: mode/);
+});
+
+test('student demo confirmation does not alter a real package or booking', () => {
+  const flow = read('cloudfunctions/student/lessonFlow.js');
+  const complete = block(flow, 'async function complete', 'async function voidLesson');
+  assert.match(complete, /!isRecordForMode\(pkg, mode\)/);
+  assert.match(complete, /dataMode: mode/);
+});
