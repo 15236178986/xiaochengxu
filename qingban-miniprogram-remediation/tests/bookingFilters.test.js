@@ -12,8 +12,9 @@ const rows = [
 ];
 
 test('booking categories cover every supported status without overlap', () => {
-  const allStatuses = Object.values(BOOKING_FILTERS).flat();
-  assert.equal(new Set(allStatuses).size, allStatuses.length);
+  const groupedStatuses = ['pending','completed','otherEnded'].flatMap(key => BOOKING_FILTERS[key]);
+  assert.equal(new Set(groupedStatuses).size, groupedStatuses.length);
+  assert.deepEqual(new Set(BOOKING_FILTERS.all), new Set(groupedStatuses));
   assert.deepEqual(new Set(BOOKING_FILTERS.all), new Set([
     'pending_teacher','confirmed','awaiting_receipt','pending_review','revision_required',
     'pending_parent_confirm','pending_confirm','completed','teacher_rejected','reversed',
