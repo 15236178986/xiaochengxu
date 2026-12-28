@@ -28,6 +28,7 @@ Page({
  onSearch(){this.loadData(true);},
  onClearSearch(){this.setData({query:''},()=>this.loadData(true));},
  onReachBottom(){if(this.data.page<this.data.totalPages)this.loadData(false);},
+ onOpenTeacherPanel(e){const id=e.currentTarget.dataset.id;const panel=e.currentTarget.dataset.panel||'management';wx.navigateTo({url:'/pages/admin/teachers/index?teacherId='+encodeURIComponent(id)+'&panel='+encodeURIComponent(panel)});},
  onOpenDetail(e){const id=e.currentTarget.dataset.id;const row=this.data.rows.find(x=>x.bookingId===id);if(!row)return;this.setData({detail:row,showDetail:true});},
  onCloseDetail(){this.setData({showDetail:false,detail:null});},
  async onOpenStudent(e){const studentId=e.currentTarget.dataset.id;const result=await callCloud('admin',{action:'getStudentPanelData',studentId});if(!result.ok)return wx.showToast({title:result.message||'学员详情读取失败',icon:'none'});this.setData({studentDetail:result,showStudentDetail:true});},
