@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
-const { filterStudentOperationalPackages, filterStudentOperationalBookings } = require('./dataIsolation');
+const { filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -14,7 +14,7 @@ function isDemoRecord(row) {
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
-async function requireStudent(openid, previewStudentId) {
+async function requireStudent(openid, previewStudentId, dataMode) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
@@ -22,13 +22,13 @@ async function requireStudent(openid, previewStudentId) {
     throw new Error('无权限：示例账号不可进入真实学员业务流程');
   }
   if (user.role === 'admin') {
-    if (!previewStudentId) throw new Error('请先在管理总览选择要预览的真实学员');
+    if (!previewStudentId) throw new Error('请先在管理总览选择要预览的学员');
     const targetRes = await db.collection('users').doc(previewStudentId).get();
     const target = targetRes.data;
-    if (!target || target.role !== 'student' || isDemoRecord(target)) throw new Error('所选学员不存在、属于示例数据或不可预览');
-    return { user: target, isPreviewAdmin: true };
+    const previewAccess = resolveStudentPreviewAccess({ adminUser: user, targetStudent: target, dataMode });
+    return { user: target, isPreviewAdmin: true, previewMode: previewAccess.mode, canWritePreview: previewAccess.canWrite };
   }
-  return { user, isPreviewAdmin: false };
+  return { user, isPreviewAdmin: false, previewMode: 'real', canWritePreview: false };
 }
 
 function isPublicTeacher(t) {
@@ -58,7 +58,7 @@ exports.main = async (event) => {
   const nowIso = now.toISOString();
 
   try {
-    const { user: student, isPreviewAdmin } = await requireStudent(openid, event.previewStudentId);
+    const { user: student, isPreviewAdmin, previewMode, canWritePreview } = await requireStudent(openid, event.previewStudentId, event.dataMode);
 
     if (action === 'listTeachers') {
       const { subject, grade, keyword } = event;

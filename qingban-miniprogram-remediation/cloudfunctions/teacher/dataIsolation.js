@@ -18,6 +18,29 @@ function isRecordForMode(row, mode, linkedDemo = false) {
   throw new Error('invalid data mode: expected real or demo');
 }
 
+function normalizePreviewMode(dataMode) {
+  if (dataMode === undefined || dataMode === null) return 'real';
+  if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('invalid data mode');
+  return dataMode;
+}
+
+function resolveTeacherPreviewAccess({ adminUser, targetTeacher, targetOwner, dataMode } = {}) {
+  const mode = normalizePreviewMode(dataMode);
+  if (!adminUser || adminUser.role !== 'admin' || !isExplicitRealRecord(adminUser)) {
+    throw new Error('only an authorized real admin may preview');
+  }
+  if (!targetTeacher || targetTeacher.isAdmin || !targetTeacher._id || !targetTeacher.userId) {
+    throw new Error('invalid teacher identity');
+  }
+  if (!targetOwner || targetOwner.role !== 'teacher' || targetOwner.teacherId !== targetTeacher._id) {
+    throw new Error('teacher ownership mismatch');
+  }
+  if (!isRecordForMode(targetTeacher, mode) || !isRecordForMode(targetOwner, mode)) {
+    throw new Error('teacher data mode mismatch');
+  }
+  return { mode, canWrite: mode === 'demo' };
+}
+
 function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packages = [], bookings = [], mode } = {}) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   const ownerMatches = Boolean(teacherOwner && teacherOwner.role === 'teacher' && teacherOwner.teacherId === (teacher && teacher._id) && isRecordForMode(teacherOwner, mode));
@@ -56,4 +79,4 @@ function filterTeacherOperationalData({ students = [], packages = [], bookings =
   };
 }
 
-module.exports = { isDemoRecord, isExplicitRealRecord, isRecordForMode, filterTeacherOperationalData, filterTeacherDataForMode };
+module.exports = { isDemoRecord, isExplicitRealRecord, isRecordForMode, normalizePreviewMode, resolveTeacherPreviewAccess, filterTeacherOperationalData, filterTeacherDataForMode };

@@ -16,6 +16,22 @@ function isRecordForMode(row, mode, linkedDemo = false) {
   throw new Error('invalid data mode: expected real or demo');
 }
 
+function normalizePreviewMode(dataMode) {
+  if (dataMode === undefined || dataMode === null) return 'real';
+  if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('invalid data mode');
+  return dataMode;
+}
+
+function resolveStudentPreviewAccess({ adminUser, targetStudent, dataMode } = {}) {
+  const mode = normalizePreviewMode(dataMode);
+  if (!adminUser || adminUser.role !== 'admin' || !isExplicitRealRecord(adminUser)) {
+    throw new Error('only an authorized real admin may preview');
+  }
+  if (!targetStudent || targetStudent.role !== 'student') throw new Error('invalid student identity');
+  if (!isRecordForMode(targetStudent, mode)) throw new Error('student data mode mismatch');
+  return { mode, canWrite: mode === 'demo' };
+}
+
 function filterStudentDataForMode({ student, packages = [], bookings = [], teachers = [], teacherUsers = [], mode } = {}) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   if (!student || student.role !== 'student' || !isRecordForMode(student, mode)) throw new Error('identity does not match data mode');
@@ -90,5 +106,7 @@ module.exports = {
   isDemoRecord,
   isExplicitRealRecord,
   isRecordForMode,
-  filterStudentDataForMode
+  filterStudentDataForMode,
+  normalizePreviewMode,
+  resolveStudentPreviewAccess
 };

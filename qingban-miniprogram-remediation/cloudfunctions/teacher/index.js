@@ -26,23 +26,25 @@ function stableStringify(value) {
   return '{' + keys.map(key => JSON.stringify(key) + ':' + stableStringify(value[key])).join(',') + '}';
 }
 
-async function requireTeacher(openid, previewTeacherId) {
+async function requireTeacher(openid, previewTeacherId, dataMode) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
   if (!user) throw new Error('无权限：仅老师账号可访问');
   if (isDemoRecord(user)) throw new Error('示例账号不可访问真实教师工作台');
   if (user.role === 'admin') {
-    if (!previewTeacherId) throw new Error('请先在管理总览选择要预览的真实教师');
+    if (!previewTeacherId) throw new Error('请先在管理总览选择要预览的教师');
     const tRes = await db.collection('teachers').doc(previewTeacherId).get();
     const target = tRes.data;
-    if (!target || isDemoRecord(target) || target.isAdmin || !target.userId) throw new Error('所选教师资料不存在或不可预览'); const ownerRes = await db.collection('users').doc(target.userId).get(); if (!ownerRes.data || isDemoRecord(ownerRes.data) || ownerRes.data.role !== 'teacher' || ownerRes.data.teacherId !== target._id) throw new Error('所选教师未绑定真实教师账号，无法预览');
-    return { user, teacher: target, isPreviewAdmin: true };
+    if (!target || !target.userId) throw new Error('所选教师资料不存在或不可预览');
+    const ownerRes = await db.collection('users').doc(target.userId).get();
+    const previewAccess = resolveTeacherPreviewAccess({ adminUser: user, targetTeacher: target, targetOwner: ownerRes.data, dataMode });
+    return { user, teacher: target, teacherOwner: ownerRes.data, isPreviewAdmin: true, previewMode: previewAccess.mode, canWritePreview: previewAccess.canWrite };
   }
   if (user.role !== 'teacher' || !user.teacherId) throw new Error('无权限：仅老师账号可访问');
   const tRes = await db.collection('teachers').doc(user.teacherId).get();
   if (!tRes.data || isDemoRecord(tRes.data)) throw new Error('老师档案不存在或属于示例数据');
-  return { user, teacher: tRes.data, isPreviewAdmin: false };
+  return { user, teacher: tRes.data, teacherOwner: user, isPreviewAdmin: false, previewMode: 'real', canWritePreview: false };
 }
 
 async function getAllRows(query, pageSize = 100) {
@@ -63,7 +65,7 @@ exports.main = async (event) => {
   const nowIso = new Date().toISOString();
 
   try {
-    const { user, teacher, isPreviewAdmin } = await requireTeacher(openid, event.previewTeacherId);
+    const { user, teacher, teacherOwner, isPreviewAdmin, previewMode, canWritePreview } = await requireTeacher(openid, event.previewTeacherId, event.dataMode);
 
     if (action === 'getDashboard') {
       const [rawPackages, rawBookings, students, cfgRes] = await Promise.all([
