@@ -56,6 +56,13 @@ Page({
     wx.showToast({title:'已选择该老师',icon:'success'});
     this.loadData();
   },
+  async onClearSelectedTeacher(e) {
+    const teacherId=e.detail.teacherId;
+    const result=await callCloud('student',{action:'clearSelectedTeacher',teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'取消失败',icon:'none'});
+    wx.showToast({title:'已取消选择',icon:'success'});
+    this.loadData();
+  },
   async onToggleFavorite(e) {
     const teacherId=e.detail.teacherId;
     const result=await callCloud('student',{action:'toggleFavoriteTeacher',teacherId});
