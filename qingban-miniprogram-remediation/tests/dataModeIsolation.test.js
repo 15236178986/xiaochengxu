@@ -60,12 +60,12 @@ test('admin mode filter returns only real records and excludes unknown and demo-
  assert.deepEqual(result.codes.map(x=>x._id),['real-code']);
  assert.deepEqual(result.internals.map(x=>x._id),['real-internal']);
 });
-test('admin mode filter returns only demo records and safe demo-linked legacy records',()=>{
+test('admin mode filter returns only explicitly marked demo records',()=>{
  const result=filterDataForMode(fixtures(),'demo');
  assert.deepEqual(result.users.map(x=>x._id),['demo-student','demo-teacher-user']);
  assert.deepEqual(result.teachers.map(x=>x._id),['demo-teacher']);
- assert.deepEqual(result.packages.map(x=>x._id).sort(),['demo-package','linked-demo-package']);
- assert.deepEqual(result.bookings.map(x=>x._id).sort(),['demo-booking','linked-demo-booking']);
+ assert.deepEqual(result.packages.map(x=>x._id).sort(),['demo-package']);
+ assert.deepEqual(result.bookings.map(x=>x._id).sort(),['demo-booking']);
  assert.deepEqual(result.codes.map(x=>x._id),['demo-code']);
  assert.deepEqual(result.internals.map(x=>x._id),['demo-internal']);
 });
