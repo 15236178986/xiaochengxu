@@ -9,7 +9,7 @@ function parseMs(value){
 }
 function getRecordedLessonCompletedAt(record){
   const booking=record||{};
-  for(const value of [booking.lessonCompletedAt,booking.completedAt,booking.submittedAt,booking.consumedAt]){
+  for(const value of [booking.lessonCompletedAt,booking.submittedAt,booking.completedAt,booking.consumedAt]){
     const ms=parseMs(value);
     if(ms!==null)return new Date(ms).toISOString();
   }
@@ -17,7 +17,7 @@ function getRecordedLessonCompletedAt(record){
 }
 function getLessonCompletedAt(record){
   const booking=record||{};
-  for(const value of [booking.lessonCompletedAt,booking.completedAt,booking.submittedAt]){
+  for(const value of [booking.lessonCompletedAt,booking.submittedAt,booking.completedAt]){
     const ms=parseMs(value);
     if(ms!==null)return new Date(ms).toISOString();
   }
