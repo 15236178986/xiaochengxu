@@ -58,7 +58,7 @@ function filterTeacherOperationalData({ students = [], packages = [], bookings =
   const operationalStudents = students.filter(row => row && row.role === 'student' && isRecordForMode(row, 'real'));
   const operationalStudentIds = new Set(operationalStudents.map(row => row._id));
   const operationalPackages = packages.filter(row =>
-    row && isRecordForMode(row, 'real') && operationalStudentIds.has(row.studentId)
+    row && row.status !== 'deleted' && isRecordForMode(row, 'real') && operationalStudentIds.has(row.studentId)
   );
   const operationalPackageIds = new Set(operationalPackages.map(row => row._id));
   const operationalBookings = bookings.filter(row =>
