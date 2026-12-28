@@ -13,11 +13,11 @@ function hasExplicitRealMarker(row) {
   return Boolean(row && (row.isDemo === false || row.dataOrigin === 'real'));
 }
 
-function belongsToMode(row, mode, linkedDemo = false) {
+function belongsToMode(row, mode) {
   if (mode === 'real') return isExplicitRealRecord(row);
   if (mode === 'demo') {
     if (hasExplicitRealMarker(row)) return false;
-    return isDemoRecord(row) || linkedDemo;
+    return isDemoRecord(row);
   }
   return false;
 }
@@ -45,13 +45,12 @@ function filterAutoConfirmCandidates(bookings, { users = [], teachers = [], pack
     if (!teacher || !teacher.userId) continue;
     const owner = usersById.get(teacher.userId);
     if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || !belongsToMode(owner, mode)) continue;
-    const linkedDemoTeacher = mode === 'demo' && isDemoRecord(owner);
-    if (!belongsToMode(teacher, mode, linkedDemoTeacher)) continue;
+    if (!belongsToMode(teacher, mode)) continue;
 
     if (booking.packageId) {
       const pkg = packagesById.get(booking.packageId);
       if (!pkg || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId ||
-          !belongsToMode(pkg, mode, mode === 'demo')) continue;
+          !belongsToMode(pkg, mode)) continue;
     } else if (booking.type === 'formal') {
       continue;
     }
