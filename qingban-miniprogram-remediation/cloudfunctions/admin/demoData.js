@@ -15,9 +15,9 @@ function belongsToMode(row, mode) {
   throw new Error('invalid data mode: expected real or demo');
 }
 
-function filterDataForMode({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [] } = {}, mode) {
+function filterDataForMode({ users = [], teachers = [], packages = [], bookings = [], codes = [], internals = [], includeDeleted = false } = {}, mode) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
-  const modeUsers = users.filter(row => row && row.role !== 'admin' && belongsToMode(row, mode));
+  const modeUsers = users.filter(row => row && row.role !== 'admin' && (includeDeleted || row.status !== 'deleted') && belongsToMode(row, mode));
   const usersById = new Map(modeUsers.map(row => [row._id, row]));
   const modeUserIds = new Set(modeUsers.map(row => row._id));
   const modeStudentIds = new Set(modeUsers.filter(row => row.role === 'student').map(row => row._id));
@@ -25,7 +25,7 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
   const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
 
   const modeTeachers = teachers.filter(row => {
-    if (!row || !row.userId || row.status === 'deleted' || adminTeacherIds.has(row._id)) return false;
+    if (!row || !row.userId || (!includeDeleted && row.status === 'deleted') || adminTeacherIds.has(row._id)) return false;
     const owner = usersById.get(row.userId);
     return Boolean(owner && owner.role === 'teacher' && owner.teacherId === row._id && belongsToMode(row, mode));
   });
@@ -33,7 +33,7 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
 
   const modePackages = packages.filter(row => {
     if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
-    return row.status !== 'deleted' && belongsToMode(row, mode);
+    return (includeDeleted || row.status !== 'deleted') && belongsToMode(row, mode);
   });
   const modePackageIds = new Set(modePackages.map(row => row._id));
 
