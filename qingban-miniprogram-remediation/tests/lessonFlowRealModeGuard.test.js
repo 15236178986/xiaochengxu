@@ -141,3 +141,14 @@ test('teacher package close, booking response and courtesy submission validate r
   assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
   assert.match(courtesy, /isRecordForMode\(existing, 'real'\)/, 'idempotent reuse must reject cross-mode existing booking IDs');
 });
+
+
+test('real-only admin and teacher lesson flows mark every newly created receipt version as real', () => {
+  const admin = fs.readFileSync(path.join(root, 'admin/lessonFlow.js'), 'utf8');
+  const teacher = fs.readFileSync(path.join(root, 'teacher/lessonFlow.js'), 'utf8');
+  for (const [name, source] of [['admin', admin], ['teacher', teacher]]) {
+    assert.match(source, /lesson_log_versions'\)\.add\(\{data:\{isDemo:false,dataOrigin:'real',bookingId:id,version:0/, name + ' legacy version must be real');
+    assert.match(source, /lesson_log_versions'\)\.add\(\{data:\{isDemo:false,dataOrigin:'real',bookingId:id,version:v/, name + ' submitted version must be real');
+    assert.match(source, /lesson_log_versions'\)\.add\(\{data:\{isDemo:false,dataOrigin:'real',bookingId:add\._id,version:1/, name + ' correction version must be real');
+  }
+});
