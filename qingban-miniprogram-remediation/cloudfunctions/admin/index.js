@@ -89,6 +89,15 @@ exports.main = async (event) => {
       const ref = tx.collection('packages').doc(packageId);
       const packageRes = await ref.get();
       const pkg = packageRes && packageRes.data;
+      if (!pkg) throw new Error('课时包不存在');
+      const studentRes = await tx.collection('users').doc(pkg.studentId).get();
+      const teacherRes = await tx.collection('teachers').doc(pkg.teacherId).get();
+      const student = studentRes && studentRes.data;
+      const teacher = teacherRes && teacherRes.data;
+      const ownerRes = teacher && teacher.userId
+        ? await tx.collection('users').doc(teacher.userId).get()
+        : { data: null };
+      const owner = ownerRes && ownerRes.data;
       assertPackageModeOwnership({ pkg, student, teacher, owner }, dataMode);
       return { ref, pkg, student, teacher, owner };
     };
