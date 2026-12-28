@@ -82,6 +82,7 @@ function createDb() {
       throw new Error('unexpected collection: ' + name);
     }
   };
+  db.runTransaction = async callback => callback(db);
   return { db, teacher, updates };
 }
 
