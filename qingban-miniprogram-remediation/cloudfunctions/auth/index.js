@@ -29,6 +29,9 @@ exports.main = async (event) => {
       if (user.role === 'teacher' && user.teacherId) {
         const tRes = await db.collection('teachers').doc(user.teacherId).get().catch(() => ({ data: null }));
         teacherInfo = tRes.data || null;
+        if (teacherInfo && teacherInfo.status === 'deleted') {
+          return { ok: false, bound: false, message: '该教师账号已从业务列表移除，无法登录。' };
+        }
       }
       return {
         ok: true,
