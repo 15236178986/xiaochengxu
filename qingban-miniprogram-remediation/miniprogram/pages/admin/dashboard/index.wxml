@@ -42,6 +42,11 @@
         <view class="input">学员：{{studentNames[studentIdx]}}</view>
       </picker>
     </view>
+    <view class="grid-3" style="margin-top: 10rpx; margin-bottom: 16rpx; align-items:center;">
+      <view class="section-sub">所选学员补偿试课：{{studentIdx > 0 ? students[studentIdx-1].compTrialQuota : '未选择学员'}}</view>
+      <input class="input" type="number" value="{{compTrialGrantDelta}}" bindinput="onCompTrialGrantDeltaInput" placeholder="增加次数（1-6）" />
+      <button class="btn btn-outline btn-sm" loading="{{compTrialGranting}}" disabled="{{studentIdx === 0 || compTrialGranting}}" bindtap="onGrantCompTrialQuota">发放补偿试课</button>
+    </view>
     <view class="grid-2" style="margin-top: 14rpx; margin-bottom: 16rpx;">
       <picker class="grid-item" mode="date" value="{{startDate}}" data-field="startDate" bindchange="onDateChange">
         <view class="input">起：{{startDate || '不限'}}</view>
