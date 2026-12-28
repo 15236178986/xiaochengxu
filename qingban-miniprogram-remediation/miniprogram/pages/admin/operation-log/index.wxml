@@ -1,0 +1,40 @@
+<view class="page-wrap operation-log-page">
+ <view class="card">
+  <view class="section-title">操作记录总览</view>
+  <view class="section-sub">当前范围：{{dataMode==='demo'?'示例数据':'真实数据'}} · 共 {{summary.total||0}} 条记录</view>
+  <view class="section-sub">按当前模式隔离；没有保存的新旧值会明确显示“未记录”，不会推测补写。</view>
+  <view class="operation-log-search">
+   <input class="input" value="{{query}}" placeholder="搜索对象、编号、操作人、操作类型" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearch"/>
+   <button class="btn btn-outline btn-sm" bindtap="onSearch">搜索</button>
+   <button class="btn btn-outline btn-sm" bindtap="onClearSearch">清空</button>
+  </view>
+  <scroll-view class="operation-log-types" scroll-x="true">
+   <view class="operation-log-type-list">
+    <view wx:for="{{types}}" wx:key="*this" class="operation-log-type {{(objectType==='all'&&item==='全部')||objectType===item?'active':''}}" data-type="{{item==='全部'?'all':item}}" bindtap="onFilterType">{{item}}</view>
+   </view>
+  </scroll-view>
+  <view class="section-sub">筛选结果 {{total}} 条 · 第 {{page}}/{{totalPages||1}} 页</view>
+  <button class="btn btn-primary" loading="{{exporting}}" disabled="{{exporting}}" bindtap="onExport">导出当前筛选操作记录 Excel</button>
+ </view>
+ <view wx:if="{{loading}}" class="empty-state">正在读取操作记录…</view>
+ <view wx:elif="{{rows.length===0}}" class="empty-state">当前筛选范围没有操作记录</view>
+ <view wx:for="{{rows}}" wx:key="id" class="card operation-log-card">
+  <view class="row-between">
+   <view class="operation-log-title">{{item.operationType}}</view>
+   <view class="operation-log-role">{{item.operatorRole}}</view>
+  </view>
+  <view class="section-sub">{{item.objectType}}：{{item.objectName}}</view>
+  <view class="section-sub">对象编号：{{item.objectId}}</view>
+  <view class="section-sub">操作人：{{item.operatorName}}（{{item.operatorId||'未记录'}}）</view>
+  <view class="section-sub">操作时间：{{item.operatedAt||'未记录'}}</view>
+  <view class="operation-log-change">
+   <view class="operation-log-change-label">变更前</view>
+   <view class="operation-log-change-value">{{item.oldContent}}</view>
+   <view class="operation-log-change-label">变更后</view>
+   <view class="operation-log-change-value">{{item.newContent}}</view>
+  </view>
+ </view>
+ <view wx:if="{{loadingMore}}" class="empty-state">正在加载下一页…</view>
+ <view wx:elif="{{rows.length>0&&page>=totalPages}}" class="empty-state">已显示全部操作记录</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">操作记录</view></view>
+</view>
