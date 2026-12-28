@@ -562,5 +562,6 @@ test('demo cleanup is not labeled partial when the first deletion fails before a
   });
   assert.equal(result.failed.collection, 'lesson_log_versions');
   assert.equal(result.failed.id, 'demo-version');
+  assert.doesNotMatch(result.message, /部分完成/);
   assert.deepEqual(db.removed, []);
 });
