@@ -25,6 +25,9 @@ Page({
     canWriteStudentActions: true,
     teacherId: '',
     teacher: null,
+    isFavorite: false,
+    isSelected: false,
+    requestedBookingType: '',
     activePackages: [],
     quota: { trialUsedCount: 0, trialQuota: 0, compTrialQuota: 0, managementGiftQuota: 0, trialCap: 6 },
     selectedSubject: '',
@@ -47,6 +50,7 @@ Page({
       isDemoPreview,
       canWriteStudentActions: !adminPreview || isDemoPreview,
       teacherId: options.teacherId || '',
+      requestedBookingType: options.bookingType || '',
       scheduledAt: getDefaultScheduledAt()
     });
     this.loadDetail();
@@ -82,16 +86,36 @@ Page({
       const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
       this.setData({
         teacher,
+        isFavorite:Boolean(res.isFavorite),
+        isSelected:Boolean(res.isSelected),
         activePackages: res.activePackages || [],
         quota: res.quota || this.data.quota,
         selectedSubject: firstSub,
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
-        bookingType: firstPkg ? 'formal' : (Number((res.quota || {}).trialQuota || 0) > 0 ? 'trial' : (Number((res.quota || {}).compTrialQuota || 0) > 0 ? 'comp_trial' : (Number((res.quota || {}).managementGiftQuota || 0) > 0 ? 'management_gift' : 'trial'))),
+        bookingType: this.data.requestedBookingType || (firstPkg ? 'formal' : (Number((res.quota || {}).trialQuota || 0) > 0 ? 'trial' : (Number((res.quota || {}).compTrialQuota || 0) > 0 ? 'comp_trial' : (Number((res.quota || {}).managementGiftQuota || 0) > 0 ? 'management_gift' : 'trial')))),
         videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : getVideoPlatformHint(portfolioVideos[0] || {url:res.teacher.videoUrl}),
         selectedVideo: portfolioVideos[0] || null
       });
     }
+  },
+  async onToggleFavoriteTeacher() {
+    const result=await callCloud('student',{action:'toggleFavoriteTeacher',teacherId:this.data.teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'操作失败',icon:'none'});
+    this.setData({isFavorite:Boolean(result.isFavorite)});
+    wx.showToast({title:result.isFavorite?'已收藏老师':'已取消收藏',icon:'success'});
+  },
+  async onSelectTeacher() {
+    const result=await callCloud('student',{action:'selectTeacher',teacherId:this.data.teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'选择失败',icon:'none'});
+    this.setData({isSelected:true});
+    wx.showToast({title:'已选择该老师',icon:'success'});
+  },
+  async onClearSelectedTeacher() {
+    const result=await callCloud('student',{action:'clearSelectedTeacher',teacherId:this.data.teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'取消失败',icon:'none'});
+    this.setData({isSelected:false});
+    wx.showToast({title:'已取消选择',icon:'success'});
   },
   onOpenVideoModal(e) {
     const videos = (this.data.teacher && this.data.teacher.portfolioVideos) || [];
