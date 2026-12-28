@@ -2,6 +2,7 @@ const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
+const { getReplayExpiryMs } = require('./replayExpiry');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -237,9 +238,7 @@ exports.main = async (event) => {
         ok: true,
         bookings: operationalBookings.map(b => {
           const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b;
-          const completedAt = b.confirmedAt || b.completedAt || b.consumedAt || '';
-          const completedMs = completedAt ? Date.parse(completedAt) : NaN;
-          const expiryMs = Number.isFinite(completedMs) ? completedMs + 7 * 86400000 : null;
+          const expiryMs = getReplayExpiryMs(b);
           const hasReplay = Boolean(b.lessonLog && b.lessonLog.replayLink);
           const isCompleted = ['completed', 'reversed'].includes(b.status);
           const replayExpiryUnknown = hasReplay && isCompleted && expiryMs === null;
