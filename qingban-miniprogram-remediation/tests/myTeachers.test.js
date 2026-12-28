@@ -1,0 +1,56 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {buildMyTeachers}=require('../cloudfunctions/student/myTeachers');
+const real={isDemo:false,dataOrigin:'real'};
+const demo={isDemo:true,dataOrigin:'demo'};
+
+test('my teachers combines selected, favorite and package teachers while keeping teacher capabilities visible',()=>{
+  const student={_id:'s1',role:'student',favoriteTeacherIds:['t1'],selectedTeacherId:'t2',...real};
+  const teachers=[
+    {_id:'t1',userId:'u1',name:'可预约老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,subjects:['数学'],availableSlots:['周一 18:00'],portfolioVideos:[{url:'https://example.com/a.mp4'}],...real},
+    {_id:'t2',userId:'u2',name:'已下架老师',auditStatus:'approved',status:'off',isListed:false,isBlacklisted:false,dispatchPaused:false,subjects:['英语'],...real},
+    {_id:'t3',userId:'u3',name:'示例老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,...demo}
+  ];
+  const users=[
+    {_id:'u1',role:'teacher',teacherId:'t1',...real},
+    {_id:'u2',role:'teacher',teacherId:'t2',...real},
+    {_id:'u3',role:'teacher',teacherId:'t3',...demo}
+  ];
+  const packages=[
+    {_id:'p1',studentId:'s1',teacherId:'t2',subject:'英语',status:'active',remainingLessons:4,pendingLessons:1,...real},
+    {_id:'p2',studentId:'s1',teacherId:'t3',status:'active',remainingLessons:3,...demo},
+    {_id:'p3',studentId:'s1',teacherId:'t1',status:'deleted',remainingLessons:0,...real}
+  ];
+  const rows=buildMyTeachers({student,teachers,teacherUsers:users,packages,mode:'real'});
+  assert.deepEqual(rows.map(row=>row._id),['t2','t1']);
+  assert.equal(rows[0].isSelected,true);
+  assert.equal(rows[0].canBook,false);
+  assert.equal(rows[0].packageCount,1);
+  assert.equal(rows[0].packages[0].remainingLessons,4);
+  assert.equal(rows[1].isFavorite,true);
+  assert.equal(rows[1].canBook,true);
+  assert.equal(rows[1].availableSlots[0],'周一 18:00');
+  assert.equal(rows[1].portfolioVideos.length,1);
+});
+
+test('my teachers isolates demo students, teachers and packages from real mode',()=>{
+  const student={_id:'sd',role:'student',favoriteTeacherIds:['td'],selectedTeacherId:'td',...demo};
+  const teachers=[{_id:'td',userId:'ud',name:'示例老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,...demo}];
+  const users=[{_id:'ud',role:'teacher',teacherId:'td',...demo}];
+  const packages=[{_id:'pd',studentId:'sd',teacherId:'td',status:'active',remainingLessons:2,...demo}];
+  assert.equal(buildMyTeachers({student,teachers,teacherUsers:users,packages,mode:'demo'}).length,1);
+  assert.throws(()=>buildMyTeachers({student,teachers,teacherUsers:users,packages,mode:'real'}),/mode|模式/);
+});
+
+test('stale, deleted or mismatched teacher accounts are not surfaced in my teachers',()=>{
+  const student={_id:'s1',role:'student',favoriteTeacherIds:['t1','t2'],...real};
+  const teachers=[
+    {_id:'t1',userId:'u1',name:'账号不匹配',status:'active',...real},
+    {_id:'t2',userId:'u2',name:'已删除',status:'deleted',...real}
+  ];
+  const users=[
+    {_id:'u1',role:'teacher',teacherId:'different',...real},
+    {_id:'u2',role:'teacher',teacherId:'t2',...real}
+  ];
+  assert.deepEqual(buildMyTeachers({student,teachers,teacherUsers:users,packages:[],mode:'real'}),[]);
+});
