@@ -89,7 +89,7 @@ for (const item of [
     assert.equal(pkg.pendingLessons, 0);
     assert.equal(pkg.usedLessons, 3);
     assert.equal(pkg.operationHistory.length, 1);
-    assert.deepEqual(pkg.operationHistory[0], {
+    const expectedHistory = {
       action: item.action,
       bookingId: 'booking-1',
       by: item.actor || 'system',
@@ -98,7 +98,9 @@ for (const item of [
       pendingAfter: 0,
       usedBefore: 2,
       usedAfter: 3
-    });
+    };
+    if (item.folder === 'student') expectedHistory.dataMode = 'real';
+    assert.deepEqual(pkg.operationHistory[0], expectedHistory);
     assert.equal(records.bookings['booking-1'].status, 'completed');
   });
 }
