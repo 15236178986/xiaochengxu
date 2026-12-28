@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '../cloudfunctions');
+const adminGuard = require(path.join(root, 'admin/operationalGuard'));
+const teacherGuard = require(path.join(root, 'teacher/dataIsolation'));
+const studentGuard = require(path.join(root, 'student/dataIsolation'));
+
+const real = { isDemo: false, dataOrigin: 'real' };
+const demo = { isDemo: true, dataOrigin: 'demo' };
+const legacy = {};
+
+test('all three lesson-flow guards accept only explicitly marked real records', () => {
+  assert.equal(adminGuard.isExplicitRealRecord(real), true);
+  assert.equal(adminGuard.isExplicitRealRecord(demo), false);
+  assert.equal(adminGuard.isExplicitRealRecord(legacy), false);
+  assert.equal(teacherGuard.isRecordForMode(real, 'real'), true);
+  assert.equal(teacherGuard.isRecordForMode(demo, 'real'), false);
+  assert.equal(teacherGuard.isRecordForMode(legacy, 'real'), false);
+  assert.equal(studentGuard.isRecordForMode(real, 'real'), true);
+  assert.equal(studentGuard.isRecordForMode(demo, 'real'), false);
+  assert.equal(studentGuard.isRecordForMode(legacy, 'real'), false);
+});
+
+test('conflicting or partial real markers are not treated as explicit real records', () => {
+  for (const row of [
+    { isDemo: false },
+    { dataOrigin: 'real' },
+    { isDemo: true, dataOrigin: 'real' },
+    { isDemo: false, dataOrigin: 'demo' },
+    { isDemo: true, dataOrigin: 'demo' }
+  ]) {
+    assert.equal(adminGuard.isExplicitRealRecord(row), false);
+    assert.equal(teacherGuard.isRecordForMode(row, 'real'), false);
+    assert.equal(studentGuard.isRecordForMode(row, 'real'), false);
+  }
+});
+
+test('admin, teacher and student lesson transactions validate every linked record as real', () => {
+  const checks = [
+    ['admin/lessonFlow.js', /isExplicitRealRecord\(booking\)/, /isExplicitRealRecord\(student\)/, /isExplicitRealRecord\(teacher\)/, /isExplicitRealRecord\(owner\)/, /isExplicitRealRecord\(pkg\)/],
+    ['teacher/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/],
+    ['student/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/]
+  ];
+  for (const [file, ...patterns] of checks) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const pattern of patterns) assert.match(source, pattern, file + ' must verify ' + pattern);
+    assert.match(source, /booking\.studentId !== booking\.studentId|pkg\.studentId !== booking\.studentId|pkg\.studentId === booking\.studentId/);
+  }
+});
+
+test('lesson-flow mode guard remains fail-closed for unclassified records until demo transactions are implemented', () => {
+  const files = ['admin/lessonFlow.js', 'teacher/lessonFlow.js', 'student/lessonFlow.js'];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(source, /未明确归属真实数据/, file + ' must fail closed on unclassified records');
+  }
+});
