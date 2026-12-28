@@ -3,7 +3,7 @@ const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 const { getReplayExpiryMs } = require('./replayExpiry');
-const { buildMyTeachers } = require('./myTeachers');
+const { buildMyTeachers, addSelectedTeacherId, removeSelectedTeacherId, toggleFavoriteTeacherId } = require('./myTeachers');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -189,20 +189,18 @@ exports.main = async (event) => {
       if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
-        const before=Array.isArray(current.favoriteTeacherIds)?current.favoriteTeacherIds:[];
-        const wasFavorite=before.includes(teacherId);
-        if(!wasFavorite)await assertPublicTeacherForMode(tx,teacherId,mode);
-        const after=wasFavorite?before.filter(id=>id!==teacherId):[...before,teacherId];
+        const {before,after,isFavorite}=toggleFavoriteTeacherId(current,teacherId);
+        if(isFavorite)await assertPublicTeacherForMode(tx,teacherId,mode);
         await tx.collection('users').doc(current._id).update({data:{
           favoriteTeacherIds:after,
           operationHistory:[...(current.operationHistory||[]).slice(-99),{
-            action:wasFavorite?'student_unfavorite_teacher':'student_favorite_teacher',
+            action:isFavorite?'student_favorite_teacher':'student_unfavorite_teacher',
             by:openid,at:nowIso,teacherId,
             favoriteTeacherIdsBefore:before,favoriteTeacherIdsAfter:after,dataMode:mode
           }],
           updatedAt:nowIso
         }});
-        return {isFavorite:!wasFavorite,favoriteTeacherIds:after};
+        return {isFavorite,favoriteTeacherIds:after};
       });
       return {ok:true,...result};
     }
@@ -215,20 +213,18 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
         await assertPublicTeacherForMode(tx,teacherId,mode);
-        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():[];
-        if(current.selectedTeacherId&&!before.includes(current.selectedTeacherId))before.push(current.selectedTeacherId);
-        if(before.includes(teacherId))return {selectedTeacherId:current.selectedTeacherId||teacherId,selectedTeacherIds:before,changed:false};
-        const after=[...before,teacherId];
+        const {before,after,primary,changed}=addSelectedTeacherId(current,teacherId);
+        if(!changed)return {selectedTeacherId:primary,selectedTeacherIds:after,changed:false};
         await tx.collection('users').doc(current._id).update({data:{
-          selectedTeacherIds:after,selectedTeacherId:teacherId,
+          selectedTeacherIds:after,selectedTeacherId:primary,
           operationHistory:[...(current.operationHistory||[]).slice(-99),{
             action:'student_select_teacher',by:openid,at:nowIso,teacherId,
             selectedTeacherIdsBefore:before,selectedTeacherIdsAfter:after,
-            selectedTeacherIdBefore:current.selectedTeacherId||'',selectedTeacherIdAfter:teacherId,dataMode:mode
+            selectedTeacherIdBefore:current.selectedTeacherId||'',selectedTeacherIdAfter:primary,dataMode:mode
           }],
           updatedAt:nowIso
         }});
-        return {selectedTeacherId:teacherId,selectedTeacherIds:after,changed:true};
+        return {selectedTeacherId:primary,selectedTeacherIds:after,changed:true};
       });
       return {ok:true,...result};
     }
@@ -239,23 +235,18 @@ exports.main = async (event) => {
       if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
-        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():[];
-        if(current.selectedTeacherId&&!before.includes(current.selectedTeacherId))before.push(current.selectedTeacherId);
-        const target=teacherId||'';
-        const after=target?before.filter(id=>id!==target):[];
-        if(after.length===before.length)return {selectedTeacherId:current.selectedTeacherId||'',selectedTeacherIds:before,changed:false};
-        const oldPrimary=current.selectedTeacherId||'';
-        const nextPrimary=oldPrimary&&after.includes(oldPrimary)?oldPrimary:(after[after.length-1]||'');
+        const {before,after,primary,changed}=removeSelectedTeacherId(current,teacherId||'');
+        if(!changed)return {selectedTeacherId:current.selectedTeacherId||'',selectedTeacherIds:before,changed:false};
         await tx.collection('users').doc(current._id).update({data:{
-          selectedTeacherIds:after,selectedTeacherId:nextPrimary,
+          selectedTeacherIds:after,selectedTeacherId:primary,
           operationHistory:[...(current.operationHistory||[]).slice(-99),{
-            action:'student_clear_selected_teacher',by:openid,at:nowIso,teacherId:target||oldPrimary,
+            action:'student_clear_selected_teacher',by:openid,at:nowIso,teacherId:teacherId||current.selectedTeacherId||'',
             selectedTeacherIdsBefore:before,selectedTeacherIdsAfter:after,
-            selectedTeacherIdBefore:oldPrimary,selectedTeacherIdAfter:nextPrimary,dataMode:mode
+            selectedTeacherIdBefore:current.selectedTeacherId||'',selectedTeacherIdAfter:primary,dataMode:mode
           }],
           updatedAt:nowIso
         }});
-        return {selectedTeacherId:nextPrimary,selectedTeacherIds:after,changed:true};
+        return {selectedTeacherId:primary,selectedTeacherIds:after,changed:true};
       });
       return {ok:true,...result};
     }
