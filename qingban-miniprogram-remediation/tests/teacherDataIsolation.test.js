@@ -41,15 +41,15 @@ test('teacher cloud function applies isolation to dashboard, students, packages,
   assert.match(source, /if \(action === 'listStudents'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /if \(action === 'listPackages'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /if \(action === 'listBookings'\)[\s\S]*filterTeacherOperationalData/);
-  assert.match(source, /!s \|\| s\.role !== 'student' \|\| isDemoRecord\(s\)/);
+  assert.match(source, /!s \|\| s\.role !== 'student' \|\| !isRecordForMode\(s, 'real'\)/);
   assert.match(source, /if \(!isRecordForMode\(user, 'real'\)\)/);
 });
 
 test('teacher mutations reject demo-linked booking and package records', () => {
   const teacher = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/index.js'), 'utf8');
   const lessonFlow = fs.readFileSync(path.join(__dirname, '../cloudfunctions/teacher/lessonFlow.js'), 'utf8');
-  assert.match(teacher, /if\s*\(\s*isDemoRecord\(pkg\)\s*\)\s*throw Error\('示例课时包不可提交结单'\)/);
-  assert.match(teacher, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可由教师工作台操作'\)/);
+  assert.match(teacher, /!isRecordForMode\(pkg, 'real'\).*课时包不存在、未明确归属真实数据/);
+  assert.match(teacher, /!isRecordForMode\(b, 'real'\).*课程记录未明确归属真实数据/);
   assert.match(lessonFlow, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可提交回执'\)/);
   assert.match(lessonFlow, /if\(!student\|\|isDemoRecord\(student\)\)/);
 });
