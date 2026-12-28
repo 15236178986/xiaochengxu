@@ -16,7 +16,7 @@
 
 ## 上线前必须核验的存储权限
 
-CloudBase文档说明：公有读文件取得的下载URL不会过期；私有读文件取得的临时URL才受有效期控制。见官方文档：
+CloudBase云存储默认公有读。官方文档说明：公有读文件取得的下载URL不会过期；私有读文件取得的临时URL才受有效期控制。见官方文档：
 - https://docs.cloudbase.net/en/storage/sdk
 - https://github.com/TencentCloudBase/node-sdk/blob/master/docs/storage.md
 
