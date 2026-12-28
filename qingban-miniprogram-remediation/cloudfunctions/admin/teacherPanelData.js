@@ -4,7 +4,7 @@ const PENDING_STATUSES = new Set([
 ]);
 
 function sum(rows, field) {
-  return rows.reduce((total, row) => total + Math.max(0, Number(row && row[field] || 0)), 0);
+  return rows.reduce((total, row) => { const value=Number(row && row[field] || 0); return total + (Number.isFinite(value) && value > 0 ? value : 0); }, 0);
 }
 
 function buildTeacherPanelData({ teacher, internal = null, bookings = [], packages = [], students = [], limit = 20 } = {}) {
@@ -25,7 +25,7 @@ function buildTeacherPanelData({ teacher, internal = null, bookings = [], packag
       bookingCount: teacherBookings.filter(booking => booking.studentId === row._id).length,
       packageCount: teacherPackages.filter(pkg => pkg.studentId === row._id).length
     }))
-    .sort((a,b) => a.name.localeCompare(b.name, 'zh-CN'));
+    .sort((a,b) => String(a.name).localeCompare(String(b.name)));
   const recentLimit = Math.max(1, Math.min(50, Number(limit) || 20));
   const recentBookings = teacherBookings.slice().sort((a,b) =>
     new Date(b.scheduledAt || b.updatedAt || b.createdAt || 0).getTime() -
