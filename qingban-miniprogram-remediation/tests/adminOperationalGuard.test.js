@@ -90,3 +90,30 @@ test('admin lesson workflow reuses the shared explicit real-data marker guard', 
   assert.match(source, /isExplicitRealRecord\(booking\)/);
   assert.doesNotMatch(source, /function isDemoRecord\(/);
 });
+
+
+test('teacher internal records must be explicitly real and linked to the same teacher', () => {
+  const realInternal = { _id: 'ti-real', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+  assert.equal(guard.assertOperationalTeacherInternal(realInternal, 'teacher-real')._id, 'ti-real');
+  assert.throws(() => guard.assertOperationalTeacherInternal(
+    { ...realInternal, isDemo: true, dataOrigin: 'demo' }, 'teacher-real'
+  ), /未明确归属真实数据/);
+  assert.throws(() => guard.assertOperationalTeacherInternal(
+    { ...realInternal, dataOrigin: undefined }, 'teacher-real'
+  ), /未明确归属真实数据/);
+  assert.throws(() => guard.assertOperationalTeacherInternal(realInternal, 'another-teacher'), /教师关联不匹配/);
+});
+
+test('admin teacher audit and violation handlers guard linked teacher internal records before update', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/index.js'), 'utf8');
+  const auditStart = source.indexOf("if (action === 'auditTeacher')");
+  const violationStart = source.indexOf("if (action === 'recordViolation')", auditStart);
+  const inviteStart = source.indexOf("if (action === 'generateInviteCode')", violationStart);
+  assert.ok(auditStart >= 0 && violationStart > auditStart && inviteStart > violationStart);
+  const audit = source.slice(auditStart, violationStart);
+  const violation = source.slice(violationStart, inviteStart);
+  assert.match(audit, /assertOperationalTeacherInternal\(tiRes\.data\[0\], teacherId\)/);
+  assert.match(violation, /assertOperationalTeacherInternal\(ti, teacherId\)/);
+});
