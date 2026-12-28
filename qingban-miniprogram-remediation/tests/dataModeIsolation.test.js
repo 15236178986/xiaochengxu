@@ -76,8 +76,8 @@ test('mode filter rejects unknown modes instead of falling back to real or demo'
 test('student mode filter keeps only same-mode teacher, package and booking relationships',()=>{
  const f=fixtures();
  const demo=filterStudentDataForMode({student:f.users.find(x=>x._id==='demo-student'),packages:f.packages,bookings:f.bookings,teachers:f.teachers,teacherUsers:f.users.filter(x=>x.role==='teacher'),mode:'demo'});
- assert.deepEqual(demo.packages.map(x=>x._id).sort(),['demo-package','linked-demo-package']);
- assert.deepEqual(demo.bookings.map(x=>x._id).sort(),['demo-booking','linked-demo-booking']);
+ assert.deepEqual(demo.packages.map(x=>x._id),['demo-package']);
+ assert.deepEqual(demo.bookings.map(x=>x._id),['demo-booking']);
  const real=filterStudentDataForMode({student:f.users.find(x=>x._id==='real-student'),packages:f.packages,bookings:f.bookings,teachers:f.teachers,teacherUsers:f.users.filter(x=>x.role==='teacher'),mode:'real'});
  assert.deepEqual(real.packages.map(x=>x._id),['real-package']);
  assert.deepEqual(real.bookings.map(x=>x._id),['real-booking']);
