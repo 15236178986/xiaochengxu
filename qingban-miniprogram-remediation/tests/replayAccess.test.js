@@ -29,3 +29,29 @@ test('admin and student cloud functions use the same replay expiry rules',()=>{
   const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-25T11:00:00.000Z'};
   assert.deepEqual(adminReplay.getReplayWindow(booking,'2026-12-27T11:00:00.000Z'),getReplayWindow(booking,'2026-12-27T11:00:00.000Z'));
 });
+
+test('booking presentation starts the seven-day window at lesson completion and distinguishes unknown from expired',()=>{
+  const presentation=require('../miniprogram/utils/bookingPresentation');
+  const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-24T11:00:00.000Z'};
+  assert.equal(presentation.getReplayExpiryMs(booking),Date.parse('2026-12-27T11:00:00.000Z'));
+  assert.equal(presentation.isReplayExpired(booking,Date.parse('2026-12-27T11:00:00.000Z')),true);
+  const unknown=presentation.getBookingPresentation({hasReplay:true,confirmedAt:'2026-12-25T10:00:00.000Z'},Date.parse('2026-12-28T10:00:00.000Z'));
+  assert.equal(unknown.replayExpiryUnknown,true);
+  assert.equal(unknown.replayExpired,false);
+});
+
+test('student booking list never returns raw replay links and replay retrieval is server-gated',()=>{
+  const student=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/student/index.js'),'utf8');
+  const pageJs=fs.readFileSync(path.resolve(__dirname,'../miniprogram/pages/student/bookings/index.js'),'utf8');
+  const pageWxml=fs.readFileSync(path.resolve(__dirname,'../miniprogram/pages/student/bookings/index.wxml'),'utf8');
+  const lessonFlow=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/admin/lessonFlow.js'),'utf8');
+  assert.match(student,/action === 'getReplayAccess'/);
+  assert.match(student,/cloud\.getTempFileURL/);
+  assert.match(student,/lessonLog\.replayLink = ''/);
+  assert.match(student,/hasReplay,/);
+  assert.match(pageJs,/action:'getReplayAccess'/);
+  assert.match(pageWxml,/item\.hasReplay/);
+  assert.match(pageWxml,/onOpenReplay/);
+  assert.match(lessonFlow,/lessonCompletedAt/);
+  assert.match(lessonFlow,/completedAt:lessonCompletedAt/);
+});
