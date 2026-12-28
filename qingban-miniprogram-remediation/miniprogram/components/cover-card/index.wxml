@@ -35,7 +35,7 @@
   </view>
   <view class="cover-card-actions" wx:if="{{canWriteActions}}">
     <button wx:if="{{teacher.canBook !== false}}" class="cover-action primary" catchtap="onBookTrial">约试听课</button>
-    <button class="cover-action" catchtap="onToggleSelection">{{teacher.isSelected ? '取消选择' : '选择老师'}}</button>
+    <button wx:if="{{teacher.canBook !== false || teacher.isSelected}}" class="cover-action" catchtap="onToggleSelection">{{teacher.isSelected ? '取消选择' : '选择老师'}}</button>
     <button class="cover-action" catchtap="onToggleFavorite">{{teacher.isFavorite ? '取消收藏' : '收藏'}}</button>
   </view>
 </view>
