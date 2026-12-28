@@ -1,8 +1,9 @@
 const { getParentDeadlineMs, isParentConfirmAvailable } = require('../../../utils/parentDeadline');
 const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=require('../../../utils/api');
 const {getBookingPresentation}=require('../../../utils/bookingPresentation');
+const {filterBookings}=require('../../../utils/bookingFilters');
 Page({
-  data:{isRealAdmin:false,isDemoPreview:false,canWriteStudentActions:true,bookings:[],statusMap:STATUS_MAP,typeMap:TYPE_MAP},
+  data:{isRealAdmin:false,isDemoPreview:false,canWriteStudentActions:true,bookings:[],rawBookings:[],filteredBookings:[],searchKeyword:'',activeFilter:'all',statusMap:STATUS_MAP,typeMap:TYPE_MAP},
   onShow(){if(!ensureRole('student'))return;const adminPreview=isRealAdmin();const app=getApp();const isDemoPreview=adminPreview&&app.globalData.dataMode==='demo';this.setData({isRealAdmin:adminPreview,isDemoPreview,canWriteStudentActions:!adminPreview||isDemoPreview});this.loadData();this.startRefreshTimer();},
   onHide(){this.stopRefreshTimer();},
   onUnload(){this.stopRefreshTimer();},
@@ -10,16 +11,20 @@ Page({
   stopRefreshTimer(){if(this._refreshTimer){clearInterval(this._refreshTimer);this._refreshTimer=null;}},
   refreshPresentation(){
     const now=Date.now();
-    const rows=(this.data.bookings||[]).map(b=>{
+    const rows=(this.data.rawBookings||[]).map(b=>{
       const view=getBookingPresentation(b,now),due=getParentDeadlineMs(b),ms=due===null?NaN:due-now;
       return {...b,...view,canConfirm:isParentConfirmAvailable(b,now),displayTime:formatDateTime(b.scheduledAt),
         parentRemainingText:due===null?view.parentRemainingText:(ms<=0?'已超时，等待系统自动消课':`剩余${Math.floor(ms/3600000)}小时${Math.floor(ms%3600000/60000)}分`)};
     });
     const priority={confirmed:0,awaiting_receipt:1,pending_review:2,pending_parent_confirm:3,pending_confirm:3,pending_teacher:4};
     rows.sort((a,b)=>(priority[a.status]??8)-(priority[b.status]??8)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-    this.setData({bookings:rows});
+    this.setData({bookings:rows},()=>this.applyFilters());
   },
-  async loadData(){const res=await callCloud('student',{action:'listMyBookings'});if(res.ok)this.setData({bookings:res.bookings||[]},()=>this.refreshPresentation());},
+  applyFilters(){const filtered=filterBookings(this.data.bookings,this.data.activeFilter,this.data.searchKeyword,this.data.typeMap);this.setData({filteredBookings:filtered});},
+  onSearchInput(e){this.setData({searchKeyword:e.detail.value||''},()=>this.applyFilters());},
+  onSelectFilter(e){this.setData({activeFilter:e.currentTarget.dataset.filter||'all'},()=>this.applyFilters());},
+  onClearSearch(){this.setData({searchKeyword:''},()=>this.applyFilters());},
+  async loadData(){const res=await callCloud('student',{action:'listMyBookings'});if(res.ok)this.setData({rawBookings:res.bookings||[]},()=>this.refreshPresentation());},
   onConfirm(e){const id=e.currentTarget.dataset.id,booking=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(booking,Date.now())){wx.showToast({title:'确认期限已过或当前状态不可确认',icon:'none'});this.loadData();return;}wx.showModal({title:'确认消课',content:'确认本节课程已完成，且课堂记录和回放资料无误？',success:async m=>{if(!m.confirm)return;const latest=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(latest,Date.now())){wx.showToast({title:'确认期限已过，等待系统自动消课',icon:'none'});this.loadData();return;}const r=await callCloud('student',{action:'confirmLesson',bookingId:id});if(r.ok){wx.showToast({title:'已确认消课',icon:'success'});this.loadData();}}});},
   onCancel(e){const id=e.currentTarget.dataset.id;wx.showModal({title:'取消预约',content:'距开课2小时以上可退回正课课时；不足2小时将按爽约规则处理。',success:async m=>{if(!m.confirm)return;const r=await callCloud('student',{action:'cancelBooking',bookingId:id});if(r.ok){wx.showToast({title:r.noShow?'已按爽约规则处理':'已取消预约',icon:'none'});this.loadData();}}});},
   onCopyReplay(e){wx.setClipboardData({data:e.currentTarget.dataset.text||''});},
