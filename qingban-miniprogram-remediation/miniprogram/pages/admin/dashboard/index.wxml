@@ -5,7 +5,7 @@
       <view class="data-mode-name real-mode-text" wx:if="{{dataMode === 'real'}}">真实数据模式</view>
       <view class="data-mode-name demo-mode-text" wx:else>示例数据模式</view>
     </view>
-    <button class="btn btn-outline btn-sm data-mode-toggle" bindtap="onSwitchDataMode">{{nextDataModeLabel}}</button>
+    <button class="btn btn-outline btn-sm data-mode-toggle" data-mode="{{dataMode === 'real' ? 'demo' : 'real'}}" bindtap="onSwitchDataMode">{{nextDataModeLabel}}</button>
   </view>
   <view class="role-switch-bar" wx:if="{{isRealAdmin}}">
     <view class="role-switch-pill active" data-role="admin" bindtap="onSwitchRole">管理后台</view>
