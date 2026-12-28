@@ -114,7 +114,7 @@ const realStudentOwner = { _id: 'student-real', role: 'student', name: 'Real stu
 const realTeacherOwnerForLists = { _id: 'teacher-user-real', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
 const demoPackage = { _id: 'package-demo', studentId: 'student-demo', teacherId: 'teacher-demo', status: 'active', isDemo: true, dataOrigin: 'demo' };
 const realPackage = { _id: 'package-real', studentId: 'student-real', teacherId: 'teacher-real', status: 'active', isDemo: false, dataOrigin: 'real' };
-const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };\nconst demoBooking2 = { _id: 'booking-demo-2', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'confirmed', isDemo: true, dataOrigin: 'demo' };
 const realBooking = { _id: 'booking-real', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
 
 test('student demo preview lists only demo teachers', async () => {
@@ -139,7 +139,7 @@ test('teacher demo preview dashboard counts only demo packages and bookings', as
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
     teachers: [demoTeacherForLists, realTeacherForLists],
     packages: [demoPackage, realPackage],
-    bookings: [demoBooking, realBooking],
+    bookings: [demoBooking, demoBooking2, realBooking],
     app_config: { 'global_config': {} }
   });
   assert.equal(result.stats.activePackages, 1);
@@ -152,13 +152,13 @@ test('admin dashboard demo mode returns only demo operational records', async ()
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
     teachers: [demoTeacherForLists, realTeacherForLists],
     packages: [demoPackage, realPackage],
-    bookings: [demoBooking, realBooking]
+    bookings: [demoBooking, demoBooking2, realBooking]
   });
   assert.equal(result.ok, true);
   assert.deepEqual(result.students.map(row => row._id), ['student-demo']);
   assert.deepEqual(result.teachers.map(row => row._id), ['teacher-demo']);
   assert.deepEqual(result.packages.map(row => row._id), ['package-demo']);
-  assert.deepEqual(result.bookings.map(row => row._id), ['booking-demo']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['booking-demo', 'booking-demo-2']);
 });
 
 test('admin dashboard real mode excludes demo and unclassified records', async () => {
@@ -180,12 +180,12 @@ test('admin lesson booking list and CSV export respect demo mode', async () => {
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
     teachers: [demoTeacherForLists, realTeacherForLists],
     packages: [demoPackage, realPackage],
-    bookings: [demoBooking, realBooking]
+    bookings: [demoBooking, demoBooking2, realBooking]
   };
   const bookings = await invokeCloudFunction('admin', { action: 'listLessonBookings', dataMode: 'demo' }, documents);
-  assert.deepEqual(bookings.bookings.map(row => row._id), ['booking-demo']);
+  assert.deepEqual(bookings.bookings.map(row => row._id), ['booking-demo', 'booking-demo-2']);
   const csv = await invokeCloudFunction('admin', { action: 'exportCsv', dataMode: 'demo' }, documents);
-  assert.equal(csv.count, 1);
+  assert.equal(csv.count, 2);
   assert.match(csv.csv, /booking-demo/);
   assert.doesNotMatch(csv.csv, /booking-real/);
 });
@@ -195,9 +195,21 @@ test('admin XLSX export in demo mode includes demo rows only', async () => {
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
     teachers: [demoTeacherForLists, realTeacherForLists],
     packages: [demoPackage, realPackage],
-    bookings: [demoBooking, realBooking]
+    bookings: [demoBooking, demoBooking2, realBooking]
   });
   assert.equal(result.ok, true);
-  assert.equal(result.count, 1);
+  assert.equal(result.count, 2);
   assert.equal(result.fileID, 'cloud://test/export.xlsx');
+});
+
+
+test('admin dashboard rejects invalid data mode instead of falling back to real data', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'getDashboard', dataMode: 'unknown' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking]
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /invalid data mode/i);
 });
