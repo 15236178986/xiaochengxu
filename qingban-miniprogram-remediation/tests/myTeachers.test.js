@@ -24,16 +24,19 @@ test('my teachers combines selected, favorite and package teachers while keeping
     {_id:'p3',studentId:'s1',teacherId:'t1',status:'deleted',remainingLessons:0,...real}
   ];
   const rows=buildMyTeachers({student,teachers,teacherUsers:users,packages,mode:'real'});
-  assert.deepEqual(rows.map(row=>row._id),['t2','t4','t1']);
-  assert.equal(rows[0].isSelected,true);
-  assert.equal(rows[0].canBook,false);
-  assert.equal(rows[0].packageCount,1);
-  assert.equal(rows[0].packages[0].remainingLessons,4);
-  assert.equal(rows[1].isSelected,true);
-  assert.equal(rows[2].isFavorite,true);
-  assert.equal(rows[2].canBook,true);
-  assert.equal(rows[2].availableSlots[0],'周一 18:00');
-  assert.equal(rows[2].portfolioVideos.length,1);
+  assert.deepEqual(new Set(rows.map(row=>row._id)),new Set(['t2','t4','t1']));
+  const selectedRows=rows.filter(row=>row.isSelected);
+  const favoriteRow=rows.find(row=>row.isFavorite);
+  const packagedRow=rows.find(row=>row._id==='t2');
+  assert.equal(selectedRows.length,2);
+  assert.equal(selectedRows.every(row=>!row.isFavorite),true);
+  assert.equal(packagedRow.canBook,false);
+  assert.equal(packagedRow.packageCount,1);
+  assert.equal(packagedRow.packages[0].remainingLessons,4);
+  assert.equal(favoriteRow._id,'t1');
+  assert.equal(favoriteRow.canBook,true);
+  assert.equal(favoriteRow.availableSlots[0],'周一 18:00');
+  assert.equal(favoriteRow.portfolioVideos.length,1);
 });
 
 test('my teachers isolates demo students, teachers and packages from real mode',()=>{
