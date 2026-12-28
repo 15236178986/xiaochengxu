@@ -149,8 +149,8 @@ test('admin lesson receipt versions inherit the selected mode while teacher vers
   assert.match(admin, /function getModeMarker\(mode\)/);
   assert.match(admin, /isDemo:true,dataOrigin:'demo'/);
   assert.match(admin, /isDemo:false,dataOrigin:'real'/);
-  assert.match(admin, /\.\.\.getModeMarker\(mode\),bookingId:id,version:0/);
-  assert.match(admin, /\.\.\.getModeMarker\(mode\),bookingId:id,version:v/);
-  assert.match(admin, /\.\.\.getModeMarker\(mode\),bookingId:add\._id,version:1/);
+  assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:0/);
+  assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:v/);
+  assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:add\._id,version:1/);
   assert.match(teacher, /lesson_log_versions["']\)\.add\(\{data:\{isDemo:false,dataOrigin:'real',bookingId:id,version:v/);
 });
