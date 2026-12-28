@@ -364,3 +364,21 @@ test('teacher real preview remains read-only for booking responses', async () =>
   assert.match(result.message, /仅支持查看/);
   assert.equal(booking.status, 'pending_teacher');
 });
+
+
+test('teacher demo preview refuses to accept a demo booking linked to a real package', async () => {
+  const pkg = { ...realPackage };
+  const booking = { _id: 'booking-demo-cross-package-accept', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: pkg._id, type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+  const documents = {
+    teachers: [demoTeacher],
+    users: [demoTeacherOwner, demoStudentOwner],
+    packages: [pkg],
+    bookings: [booking]
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'accept'
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(booking.status, 'pending_teacher');
+});
