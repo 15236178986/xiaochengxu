@@ -49,10 +49,20 @@ Page({
     giftGrantRequestId: '',
     giftGrantDelta: null
   },
+  onLoad(options) {
+    if (options && options.teacherId) this.pendingPanel = { teacherId: options.teacherId, panel: options.panel || 'management' };
+  },
   onShow() {
     if (!ensureRole('admin')) return;
     this.setData({ isRealAdmin: isRealAdmin() });
-    this.loadData();
+    const target = this.pendingPanel;
+    this.loadData().then(() => {
+      if (!target) return;
+      const teacher = this.data.teachers.find(item => item._id === target.teacherId);
+      this.pendingPanel = null;
+      if (teacher) this.openTeacherPanel(teacher, target.panel);
+      else wx.showToast({ title: '教师记录不在当前数据模式', icon: 'none' });
+    });
   },
   async loadData() {
     const res = await callCloud('admin', { action: 'getDashboard' });
