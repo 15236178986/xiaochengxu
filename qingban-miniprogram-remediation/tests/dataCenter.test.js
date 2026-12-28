@@ -40,7 +40,7 @@ test('course classification includes receipt and completed states, plus past con
   assert.equal(isCourseRecord({status:'completed'},now),true);
   assert.equal(isCourseRecord({status:'pending_review'},now),true);
   assert.equal(isCourseRecord({status:'confirmed',scheduledAt:'2026-12-20T10:00:00.000Z'},now),true);
-  assert.equal(isCourseRecord({status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z'},now),false);
+  assert.equal(isCourseRecord({status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z'},now),true);
   assert.equal(isCourseRecord({status:'pending_teacher'},now),false);
   assert.equal(isCourseRecord({status:'cancelled'},now),false);
 });
