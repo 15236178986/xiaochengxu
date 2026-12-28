@@ -12,7 +12,7 @@ function fixtureFor(type) {
   function collection(name) {
     if(name==='users') return {
       where(criteria){return{limit(){return{async get(){return{data:criteria._openid===teacherUser._openid?[teacherUser]:[]};}};}};},
-      doc(id){return{async get(){return{data:id===student._id?student:null};},async update({data}){writes.student++;Object.assign(student,data);return{stats:{updated:1}};}};}
+      doc(id){return{async get(){return{data:id===student._id?student:id===teacherUser._id?teacherUser:null};},async update({data}){writes.student++;Object.assign(student,data);return{stats:{updated:1}};}};}
     };
     if(name==='teachers') return {doc(id){return{async get(){return{data:id===teacher._id?teacher:null};}};}};
     if(name==='bookings') return {doc(id){return{async get(){return{data:id===booking._id?booking:null};},async update({data}){writes.booking++;Object.assign(booking,data);return{stats:{updated:1}};}};}};
