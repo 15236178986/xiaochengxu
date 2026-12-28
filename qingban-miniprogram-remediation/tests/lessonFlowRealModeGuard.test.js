@@ -41,7 +41,7 @@ test('conflicting or partial real markers are not treated as explicit real recor
 test('admin, teacher and student lesson transactions validate every linked record as real', () => {
   const checks = [
     ['admin/lessonFlow.js', /isExplicitRealRecord\(booking\)/, /isExplicitRealRecord\(student\)/, /isExplicitRealRecord\(teacher\)/, /isExplicitRealRecord\(owner\)/, /isExplicitRealRecord\(pkg\)/],
-    ['teacher/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/],
+    ['teacher/lessonFlow.js', /isRecordForMode\(booking, mode = 'real'\)/, /isRecordForMode\(student, mode\)/, /isRecordForMode\(teacher, mode\)/, /isRecordForMode\(owner, mode\)/, /isRecordForMode\(pkg, mode\)/],
     ['student/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/]
   ];
   for (const [file, ...patterns] of checks) {
@@ -55,7 +55,11 @@ test('lesson-flow mode guard remains fail-closed for unclassified records until 
   const files = ['admin/lessonFlow.js', 'teacher/lessonFlow.js', 'student/lessonFlow.js'];
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.match(source, /未明确归属真实数据/, file + ' must fail closed on unclassified records');
+    if (file === 'teacher/lessonFlow.js') {
+      assert.match(source, /不属于当前数据模式/, file + ' must fail closed on unclassified and cross-mode records');
+    } else {
+      assert.match(source, /未明确归属真实数据/, file + ' must fail closed on unclassified records');
+    }
   }
 });
 
@@ -153,7 +157,7 @@ test('admin and teacher lesson receipt versions inherit the selected data mode',
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:v/);
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:add\._id,version:1/);
   assert.match(teacher, /function getModeMarker\(mode\)/);
-  assert.match(teacher, /isDemo:true,dataOrigin:'demo'/);
-  assert.match(teacher, /isDemo:false,dataOrigin:'real'/);
+  assert.match(teacher, /isDemo:\\s*true,\\s*dataOrigin:\\s*'demo'/);
+  assert.match(teacher, /isDemo:\\s*false,\\s*dataOrigin:\\s*'real'/);
   assert.match(teacher, /\.\.\.modeMarker, bookingId: id, version/);
 });
