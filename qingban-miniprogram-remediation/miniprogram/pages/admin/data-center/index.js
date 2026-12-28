@@ -40,5 +40,6 @@ Page({
    wx.cloud.downloadFile({fileID:result.fileID,success:r=>wx.openDocument({filePath:r.tempFilePath,fileType:'xlsx',showMenu:true,fail:()=>wx.showToast({title:'文件已生成但打开失败',icon:'none'})}),fail:()=>wx.showToast({title:'文件下载失败',icon:'none'}),complete:()=>this.setData({exporting:false})});
   }catch(error){this.setData({exporting:false});wx.showModal({title:'导出失败',content:error.message||'请稍后重试',showCancel:false});}
  },
+ noop(){},
  goBack(){wx.navigateBack({delta:1});}
 });
