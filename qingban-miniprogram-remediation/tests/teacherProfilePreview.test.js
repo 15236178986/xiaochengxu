@@ -25,6 +25,8 @@ test('teacher profile preview shows a separate editor only when the selected mod
   assert.match(wxml, /教师资料预览/);
   assert.match(wxml, /bindtap="onEditProfile"/);
   assert.match(wxml, /canEditProfile/);
+  assert.match(wxml, /isDemoPreview/);
+  assert.match(js, /dataMode==='demo'/);
   assert.doesNotMatch(wxml, /bindinput=/);
   assert.doesNotMatch(wxml, /bindtap="onSave"/);
   assert.doesNotMatch(wxml, /onChoosePortfolioImages/);
@@ -36,7 +38,7 @@ test('teacher updateProfile keeps real admin preview read-only while allowing on
   const start = source.indexOf("if (action === 'updateProfile')");
   const end = source.indexOf("if (action === 'listStudents')", start);
   const action = source.slice(start, end);
-  assert.match(action, /if \(isPreviewAdmin\)/);
+  assert.match(action, /previewMode !== 'demo'/);
   assert.match(action, /!canWritePreview/);
   assert.doesNotMatch(action, /previewProfileEdit/);
   assert.doesNotMatch(action, /admin_preview_update_public_profile/);
