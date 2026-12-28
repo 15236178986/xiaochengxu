@@ -263,7 +263,8 @@ exports.main = async (event) => {
         : rawActivePackages.filter(pkg => isRecordForMode(pkg, 'real'));
       return {
         ok: true,
-        teacher: {...sanitizeTeacher(t),isFavorite,canBook},
+        teacher: sanitizeTeacher(t),
+        isFavorite,
         activePackages,
         canBook,
         availabilityMessage:canBook?'':(t.status==='off'?'该老师已下架，暂不可新预约':(t.status==='voided'?'该老师已终止合作，历史资料仍可查看':'该老师暂不可新预约')),
