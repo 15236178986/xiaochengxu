@@ -739,3 +739,59 @@ test('student real preview remains read-only for booking cancellation', async ()
   assert.match(result.message, /Preview is read-only/);
   assert.equal(booking.status, 'pending_teacher');
 });
+
+
+test('student demo preview confirms a demo formal booking and updates only its demo package', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { _id: 'package-demo-confirm', studentId: student._id, teacherId: teacher._id, status: 'active', remainingLessons: 0, pendingLessons: 1, usedLessons: 0, isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const booking = { _id: 'booking-demo-confirm', studentId: student._id, teacherId: teacher._id, packageId: pkg._id, type: 'formal', status: 'pending_parent_confirm', releasedAt: new Date().toISOString(), parentDeadlineAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const realPkg = { _id: 'package-real-untouched', studentId: 'student-real', teacherId: 'teacher-real', status: 'active', remainingLessons: 0, pendingLessons: 1, usedLessons: 0, isDemo: false, dataOrigin: 'real', operationHistory: [] };
+  const realBooking = { _id: 'booking-real-untouched', studentId: 'student-real', teacherId: 'teacher-real', packageId: realPkg._id, type: 'formal', status: 'pending_parent_confirm', releasedAt: new Date().toISOString(), parentDeadlineAt: new Date(Date.now() + 86400000).toISOString(), isDemo: false, dataOrigin: 'real', operationHistory: [] };
+  const realStudent = { _id: 'student-real', role: 'student', isDemo: false, dataOrigin: 'real' };
+  const realTeacher = { _id: 'teacher-real', userId: 'teacher-user-real', isDemo: false, dataOrigin: 'real' };
+  const realOwner = { _id: 'teacher-user-real', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+  const documents = {
+    users: [student, demoTeacherOwner, realStudent, realOwner],
+    teachers: [teacher, realTeacher],
+    packages: [pkg, realPkg],
+    bookings: [booking, realBooking]
+  };
+  const result = await invokeCloudFunction('student', {
+    action: 'confirmLesson', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(booking.status, 'completed');
+  assert.equal(pkg.pendingLessons, 0);
+  assert.equal(pkg.usedLessons, 1);
+  assert.equal(realBooking.status, 'pending_parent_confirm');
+  assert.equal(realPkg.pendingLessons, 1);
+  assert.equal(realPkg.usedLessons, 0);
+});
+
+test('student demo preview refuses to confirm a demo booking linked to a real package', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { ...realPackage, studentId: student._id, teacherId: teacher._id, pendingLessons: 1, usedLessons: 0 };
+  const booking = { _id: 'booking-demo-confirm-cross-mode', studentId: student._id, teacherId: teacher._id, packageId: pkg._id, type: 'formal', status: 'pending_parent_confirm', releasedAt: new Date().toISOString(), parentDeadlineAt: new Date(Date.now() + 86400000).toISOString(), isDemo: true, dataOrigin: 'demo', operationHistory: [] };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], packages: [pkg], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'confirmLesson', previewStudentId: student._id, dataMode: 'demo', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(booking.status, 'pending_parent_confirm');
+  assert.equal(pkg.pendingLessons, 1);
+  assert.equal(pkg.usedLessons, 0);
+});
+
+test('student real preview remains read-only for lesson confirmation', async () => {
+  const student = { ...realStudentOwner };
+  const teacher = { ...realTeacherForLists };
+  const booking = { _id: 'booking-real-confirm-readonly', studentId: student._id, teacherId: teacher._id, packageId: '', type: 'trial', status: 'pending_parent_confirm', releasedAt: new Date().toISOString(), parentDeadlineAt: new Date(Date.now() + 86400000).toISOString(), isDemo: false, dataOrigin: 'real', operationHistory: [] };
+  const documents = { users: [student, realTeacherOwnerForLists], teachers: [teacher], bookings: [booking] };
+  const result = await invokeCloudFunction('student', {
+    action: 'confirmLesson', previewStudentId: student._id, dataMode: 'real', bookingId: booking._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(booking.status, 'pending_parent_confirm');
+});
