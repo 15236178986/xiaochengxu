@@ -252,10 +252,10 @@ exports.main = async (event) => {
       const { teacherId } = event;
       const tRes = await db.collection('teachers').doc(teacherId).get();
       const t = tRes.data;
-      const publicTeacher = isPreviewAdmin
-        ? filterPublicTeachersForMode([t], await getAllRows(db.collection('users')), previewMode).length > 0
-        : await isPublicTeacher(t);
-      if (!publicTeacher || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const allUsers = await getAllRows(db.collection('users'));
+      const publicTeacher = filterPublicTeachersForMode([t], allUsers, mode).length > 0;
+      if (!publicTeacher) {
         return { ok: false, message: '该老师暂不可预约' };
       }
       const rawActivePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
@@ -271,6 +271,8 @@ exports.main = async (event) => {
       return {
         ok: true,
         teacher: sanitizeTeacher(t),
+        isFavorite:(Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]).includes(teacherId),
+        isSelected:(student.selectedTeacherId||'')===teacherId,
         activePackages,
         quota: {
           trialUsedCount: Number(student.trialUsedCount || 0),
