@@ -81,6 +81,30 @@ async function assertRealTeacher(tx, teacherId) {
   }
   return currentTeacher;
 }
+
+async function assertStudentForMode(tx, studentId, mode) {
+  const result = await tx.collection('users').doc(studentId).get();
+  const student = result.data;
+  if (!student || student.role !== 'student' || !isRecordForMode(student, mode)) {
+    throw Error('关联学员不存在、数据模式不匹配或账号类型不正确，已停止操作');
+  }
+  return student;
+}
+
+async function assertTeacherForMode(tx, teacherId, mode, expectedOwnerId) {
+  const result = await tx.collection('teachers').doc(teacherId).get();
+  const currentTeacher = result.data;
+  if (!currentTeacher || !currentTeacher.userId || !isRecordForMode(currentTeacher, mode) ||
+      (expectedOwnerId && currentTeacher.userId !== expectedOwnerId)) {
+    throw Error('教师档案不存在、数据模式不匹配或归属不一致，已停止操作');
+  }
+  const ownerResult = await tx.collection('users').doc(currentTeacher.userId).get();
+  const owner = ownerResult.data;
+  if (!owner || owner.role !== 'teacher' || owner.teacherId !== currentTeacher._id || !isRecordForMode(owner, mode)) {
+    throw Error('教师账号关联不匹配或数据模式不匹配，已停止操作');
+  }
+  return currentTeacher;
+}
 exports.main = async (event) => {
   const { action } = event || {};
   const openid = cloud.getWXContext().OPENID;
@@ -318,17 +342,20 @@ exports.main = async (event) => {
     }
 
     if (action === 'respondBooking') {
-      if (isPreviewAdmin) return {ok:false,message:'当前为管理员预览模式，仅支持查看'};
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
+        return {ok:false,message:'当前为管理员预览模式，仅支持查看'};
+      }
       const {bookingId,decision,newScheduledAt,meetingNote,rejectionReason}=event;
       const result=await db.runTransaction(async tx=>{
         const ref=tx.collection('bookings').doc(bookingId),res=await ref.get(),b=res.data;
         if(!b||b.teacherId!==teacher._id) throw Error('订单不存在或无权操作');
-        if(!isRecordForMode(b, 'real')) throw Error('课程记录未明确归属真实数据，已停止教师操作');
-        const currentTeacher = await assertRealTeacher(tx, teacher._id);
-        const student = await assertRealStudent(tx, b.studentId);
+        if(!isRecordForMode(b, mode)) throw Error('课程记录不属于当前数据模式，已停止教师操作');
+        const currentTeacher = await assertTeacherForMode(tx, teacher._id, mode, teacherOwner && teacherOwner._id);
+        const student = await assertStudentForMode(tx, b.studentId, mode);
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
-          await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:teacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:teacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
+          await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:currentTeacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:currentTeacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
           return 'accepted';
         }
         if(decision==='reject'){
@@ -339,28 +366,28 @@ exports.main = async (event) => {
           if(b.type==='formal'){
             if(!b.packageId) throw Error('正课预约缺少关联课时包，不能安全退回课时');
             const pr=await tx.collection('packages').doc(b.packageId).get(),pkg=pr.data;
-            if(!pkg||!isRecordForMode(pkg, 'real')||pkg.studentId!==student._id||pkg.teacherId!==currentTeacher._id) throw Error('关联正课课时包不存在、未明确归属真实数据或归属不匹配，未执行拒绝');
+            if(!pkg||!isRecordForMode(pkg, mode)||pkg.studentId!==student._id||pkg.teacherId!==currentTeacher._id) throw Error('关联正课课时包不存在、数据模式不匹配或归属不一致，未执行拒绝');
             const pendingBefore=Number(pkg.pendingLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
             if(pendingBefore<1) throw Error('正课待确认课时账目异常，已停止拒绝操作');
-            await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:teacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1}],updatedAt:nowIso}});
+            await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:currentTeacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1}],updatedAt:nowIso}});
             restoredEntitlement='formal_credit';
           } else if(b.type==='trial'){
             const userRef=tx.collection('users').doc(b.studentId);
-            await userRef.update({data:{trialUsedCount:Math.max(0,Number(student.trialUsedCount||0)-1),trialQuota:Number(student.trialQuota||0)+1,trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{action:'teacher_reject_trial_refund',delta:1,bookingId,by:teacher._id,at:nowIso}],updatedAt:nowIso}});
+            await userRef.update({data:{trialUsedCount:Math.max(0,Number(student.trialUsedCount||0)-1),trialQuota:Number(student.trialQuota||0)+1,trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{action:'teacher_reject_trial_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso}],updatedAt:nowIso}});
             restoredEntitlement='trial_quota';
           } else if(b.type==='management_gift'){
             const userRef=tx.collection('users').doc(b.studentId);
-            await userRef.update({data:{managementGiftQuota:Number(student.managementGiftQuota||0)+1,managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{action:'teacher_reject_management_gift_refund',delta:1,bookingId,by:teacher._id,at:nowIso}],updatedAt:nowIso}});
+            await userRef.update({data:{managementGiftQuota:Number(student.managementGiftQuota||0)+1,managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{action:'teacher_reject_management_gift_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso}],updatedAt:nowIso}});
             restoredEntitlement='management_gift_quota';
           } else {
             throw Error('该预约类型暂无安全的权益退回规则，未执行拒绝操作');
           }
-          await ref.update({data:{status:'teacher_rejected',rejectionReason:reason,rejectedAt:nowIso,rejectedBy:teacher._id,rejectionEntitlementRestored:restoredEntitlement,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reject',by:teacher._id,at:nowIso,fromStatus:b.status,reason,restoredEntitlement}],updatedAt:nowIso}});
+          await ref.update({data:{status:'teacher_rejected',rejectionReason:reason,rejectedAt:nowIso,rejectedBy:currentTeacher._id,rejectionEntitlementRestored:restoredEntitlement,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reject',by:currentTeacher._id,at:nowIso,fromStatus:b.status,reason,restoredEntitlement}],updatedAt:nowIso}});
           return 'rejected';
         }
         if(decision==='reschedule'&&newScheduledAt){
           if(!['pending_teacher','confirmed'].includes(b.status)) throw Error('当前订单状态不支持改期');
-          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reschedule',by:teacher._id,at:nowIso,fromStatus:b.status,scheduledAt:newScheduledAt}],updatedAt:nowIso}});
+          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reschedule',by:currentTeacher._id,at:nowIso,fromStatus:b.status,scheduledAt:newScheduledAt}],updatedAt:nowIso}});
           return 'rescheduled';
         }
         return '';
