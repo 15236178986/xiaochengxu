@@ -23,7 +23,8 @@ function getLessonCompletedAt(record){
   }
   const scheduled=parseMs(booking.scheduledAt);
   if(scheduled!==null){
-    const duration=Math.max(0.25,Number(booking.durationHours||1));
+    const rawDuration=Number(booking.durationHours||1);
+    const duration=Number.isFinite(rawDuration)&&rawDuration>0?Math.max(0.25,rawDuration):1;
     return new Date(scheduled+duration*HOUR_MS).toISOString();
   }
   const consumed=parseMs(booking.consumedAt);
