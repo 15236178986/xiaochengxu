@@ -1,0 +1,55 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+
+test('teacher plaza cards expose trial booking, selection/cancel-selection and favorite actions',()=>{
+  const card=read('miniprogram/components/cover-card/index.wxml');
+  const component=read('miniprogram/components/cover-card/index.js');
+  const plaza=read('miniprogram/pages/student/index/index.js');
+  const plazaWxml=read('miniprogram/pages/student/index/index.wxml');
+  assert.match(card,/约试听课/);
+  assert.match(card,/选择老师/);
+  assert.match(card,/取消选择/);
+  assert.match(card,/收藏/);
+  assert.match(component,/triggerEvent\('booktrial'/);
+  assert.match(component,/clearselection/);
+  assert.match(plaza,/action:'selectTeacher'/);
+  assert.match(plaza,/action:'clearSelectedTeacher'/);
+  assert.match(plaza,/action:'toggleFavoriteTeacher'/);
+  assert.match(plazaWxml,/bind:booktrial/);
+  assert.match(plazaWxml,/bind:clearselection/);
+});
+
+test('My Teachers page is registered and displays selected/favorite teachers, videos, slots and package summaries',()=>{
+  const app=JSON.parse(read('miniprogram/app.json'));
+  const page=read('miniprogram/pages/student/my-teachers/index.js');
+  const wxml=read('miniprogram/pages/student/my-teachers/index.wxml');
+  const plaza=read('miniprogram/pages/student/index/index.wxml');
+  assert.ok(app.pages.includes('pages/student/my-teachers/index'));
+  assert.match(page,/action:'listMyTeachers'/);
+  assert.match(page,/action:'clearSelectedTeacher'/);
+  assert.match(wxml,/item\.availableSlots/);
+  assert.match(wxml,/item\.portfolioVideos/);
+  assert.match(wxml,/item\.packages/);
+  assert.match(wxml,/当前选择/);
+  assert.match(wxml,/已收藏/);
+  assert.match(plaza,/pages\/student\/my-teachers\/index/);
+});
+
+test('backend persists teacher selection and favorites in the mode-scoped student record with audit history',()=>{
+  const student=read('cloudfunctions/student/index.js');
+  const auth=read('cloudfunctions/auth/index.js');
+  const operation=read('cloudfunctions/admin/operationLog.js');
+  assert.match(student,/action === 'listMyTeachers'/);
+  assert.match(student,/action === 'toggleFavoriteTeacher'/);
+  assert.match(student,/action === 'selectTeacher'/);
+  assert.match(student,/action === 'clearSelectedTeacher'/);
+  assert.match(student,/favoriteTeacherIdsBefore/);
+  assert.match(student,/selectedTeacherIdBefore/);
+  assert.match(auth,/newUser\.favoriteTeacherIds = \[\]/);
+  assert.match(operation,/student_favorite_teacher:'收藏教师'/);
+  assert.match(operation,/student_select_teacher:'选择教师'/);
+});
