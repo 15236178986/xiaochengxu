@@ -22,7 +22,8 @@ exports.main = async (event) => {
       }
       if (user.status === 'deleted') {
         return { ok: false, bound: false, message: '该账号已被管理员从业务列表移除，无法登录。' };
-      }\n      if (!isLoginAllowed(user)) {
+      }
+      if (!isLoginAllowed(user)) {
         return { ok: false, bound: false, message: '示例账号不可登录真实业务，请使用真实账号或管理员预览功能。' };
       }
       let teacherInfo = null;
