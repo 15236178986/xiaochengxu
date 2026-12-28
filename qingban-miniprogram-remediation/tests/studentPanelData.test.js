@@ -4,8 +4,8 @@ const {buildStudentPanelData}=require('../cloudfunctions/admin/studentPanelData'
 
 test('student detail panel includes profile, packages, bookings, trial, gifts and compensation',()=>{
   const result=buildStudentPanelData({
-    student:{_id:'s1',name:'学员甲',grade:'五年级',phone:'123',school:'学校'},
-    packages:[{_id:'p1',studentId:'s1',teacherId:'t1',teacherName:'教师甲',status:'active',totalLessons:10,remainingLessons:4,pendingLessons:1,usedLessons:3,noShowLessons:1,voidedLessons:1}],
+    student:{_id:'s1',name:'学员甲',grade:'五年级',phone:'123',school:'学校',trialQuotaHistory:[{action:'admin_adjust_trial_quota',before:1,after:2,by:'admin1',at:'2026-12-28T10:00:00.000Z'}]},
+    packages:[{_id:'p1',studentId:'s1',teacherId:'t1',teacherName:'教师甲',status:'active',totalLessons:10,remainingLessons:4,pendingLessons:1,usedLessons:3,noShowLessons:1,voidedLessons:1,operationHistory:[{action:'admin_adjust_remaining_lessons',remainingBefore:5,remainingAfter:4}]}],
     bookings:[
       {_id:'b1',studentId:'s1',teacherId:'t1',type:'trial',lessonTag:'trial',status:'completed',lessonLog:{knowledgePoints:'分数'},operationHistory:[{action:'teacher_submit'}]},
       {_id:'b2',studentId:'s1',teacherId:'t1',type:'formal',lessonTag:'teacher_gift',status:'completed'},
@@ -27,6 +27,8 @@ test('student detail panel includes profile, packages, bookings, trial, gifts an
   assert.equal(result.giftRecords.length,1);
   assert.equal(result.compensationRecords.length,1);
   assert.equal(result.packages.length,1);
+  assert.equal(result.packages[0].operationHistory.length,1);
+  assert.equal(result.accountOperationHistory.length,1);
 });
 
 test('student detail panel reads optional complaint history without inventing records',()=>{
