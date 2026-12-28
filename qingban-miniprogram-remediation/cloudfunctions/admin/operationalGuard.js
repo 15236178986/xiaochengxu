@@ -50,8 +50,56 @@ function assertOperationalPackageOwnership(pkg, student, teacher, owner) {
   return pkg;
 }
 
+
+function assertOperationalBookingMode(records, mode) {
+  if (mode !== 'real' && mode !== 'demo') {
+    throw new Error('invalid data mode: expected real or demo');
+  }
+  const { booking, student, teacher, teacherOwner, pkg } = records || {};
+  const assertMode = (record, label) => {
+    const hasRealMarker = Boolean(record && (record.isDemo === false || record.dataOrigin === 'real'));
+    const matches = mode === 'real'
+      ? isExplicitRealRecord(record)
+      : !hasRealMarker && (isDemoRecord(record) || Boolean(record));
+    if (!matches) throw new Error(label + ' does not belong to selected data mode');
+  };
+
+  if (!booking) throw new Error('booking does not belong to selected data mode');
+  assertMode(booking, 'booking');
+  if (!booking.studentId || !booking.teacherId) throw new Error('booking is missing student or teacher relationship');
+
+  if (!student || student._id !== booking.studentId || student.role !== 'student') {
+    throw new Error('student relationship is invalid');
+  }
+  assertMode(student, 'student');
+
+  if (!teacher || teacher._id !== booking.teacherId || !teacher.userId) {
+    throw new Error('teacher relationship is invalid');
+  }
+  assertMode(teacher, 'teacher');
+
+  if (!teacherOwner || teacherOwner._id !== teacher.userId ||
+      teacherOwner.role !== 'teacher' || teacherOwner.teacherId !== teacher._id) {
+    throw new Error('teacher owner relationship is invalid');
+  }
+  assertMode(teacherOwner, 'teacher owner');
+
+  if (booking.packageId) {
+    if (!pkg || pkg._id !== booking.packageId ||
+        pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
+      throw new Error('package ownership does not match booking');
+    }
+    assertMode(pkg, 'package');
+  } else if (booking.type === 'formal') {
+    throw new Error('formal booking requires a package');
+  }
+
+  return booking;
+}
+
 module.exports = {
   isDemoRecord,
+  assertOperationalBookingMode,
   isExplicitRealRecord,
   assertOperationalStudent,
   assertOperationalTeacher,
