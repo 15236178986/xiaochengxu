@@ -59,16 +59,20 @@ test('auto-confirm partitions explicit real/demo bookings and passes mode to tra
 });
 
 
-test('admin quota and package mutations are guarded against demo-linked records', () => {
+test('admin quota mutations retain real-only guards while package mutations use selected data mode', () => {
   const admin = read('cloudfunctions/admin/index.js');
   const guard = read('cloudfunctions/admin/operationalGuard.js');
-  has(admin, /assertOperationalStudent\(s\)/, 'trial quota adjustment must reject demo students');
-  has(admin, /assertOperationalTeacher\(u, ownerRes\.data\)/, 'teacher gift grants must validate the real teacher account');
-  has(admin, /assertOperationalPackage\(pkg\)/, 'package renewal must reject demo packages');
-  has(admin, /assertOperationalStudent\(studentRes\.data\)/, 'package renewal must validate the real student');
-  has(admin, /assertOperationalTeacher\(teacher, ownerRes\.data\)/, 'package renewal must validate the real teacher account');
-  has(admin, /assertOperationalStudent\(sRes\.data\)/, 'new package assignment must validate the real student');
-  assert.ok(admin.includes('assertOperationalTeacher(tRes.data, ownerRes.data)'), 'new package assignment must validate the real teacher account');
+  const packageGuard = read('cloudfunctions/admin/packageModeGuard.js');
+  has(admin, /assertOperationalStudent\\(s\\)/, 'trial quota adjustment must reject demo students');
+  has(admin, /assertOperationalTeacher\\(u, ownerRes\\.data\\)/, 'teacher gift grants must validate the real teacher account');
+  has(admin, /assertPackageModeOwnership/, 'package mutations must validate package and linked identities in the selected mode');
+  has(packageGuard, /demoData\\.belongsToMode/, 'package ownership guard must validate the selected data mode');
+  has(admin, /dataMode==='demo'\\?\\{isDemo:true,dataOrigin:'demo'\\}/, 'new demo packages must carry demo markers');
+  const start = admin.indexOf('const demoModeWriteActions = new Set([');
+  const end = admin.indexOf(']);', start);
+  const blocked = admin.slice(start, end);
+  assert.doesNotMatch(blocked, /assignOrRenewPackage|confirmClosePackage|voidPackageRemainingLessons|adjustPackageRemainingLessons|deletePackage/,
+    'package operations must be available in demo mode through mode-aware validation');
   has(guard, /dataOrigin === 'demo'/, 'admin guard must recognize demo-origin records');
 });
 
