@@ -102,7 +102,7 @@ test('student demo preview can submit a booking through the normal detail-page a
   global.setTimeout = callback => { callback(); return 1; };
   try {
     const page = instance(loaded.definition);
-    page.data = { ...page.data, teacherId: 'teacher-demo', selectedSubject: '数学', bookingType: 'trial', scheduledAt: '2026-12-30T10:00:00.000Z' };
+    page.data = { ...page.data, teacherId: 'teacher-demo', canBook:true, selectedSubject: '数学', bookingType: 'trial', scheduledAt: '2026-12-30T10:00:00.000Z' };
     await page.onSubmitBooking();
     assert.equal(loaded.calls.some(item => item.payload.action === 'createBooking' && item.payload.teacherId === 'teacher-demo'), true);
   } finally { global.setTimeout = oldTimeout; loaded.restore(); }
