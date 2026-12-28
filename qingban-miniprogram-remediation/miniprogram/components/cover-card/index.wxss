@@ -191,3 +191,27 @@
   backdrop-filter: blur(6px);
   line-height: 1.25;
 }
+
+.cover-card-actions {
+  display: flex;
+  gap: 10rpx;
+  margin-top: 18rpx;
+}
+.cover-action {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8rpx;
+  height: 62rpx;
+  line-height: 62rpx;
+  border-radius: 12rpx;
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.cover-action::after { border: 0; }
+.cover-action.primary {
+  background: #0F766E;
+  color: #FFFFFF;
+}
