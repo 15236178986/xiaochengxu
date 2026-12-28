@@ -32,18 +32,21 @@
 
 **Files:**
 - Modify: `qingban-miniprogram-remediation/tests/demoData.test.js`
+- Modify: `qingban-miniprogram-remediation/tests/adminDemoManagerUI.test.js`
 - Modify: `.github/workflows/ci-qb-wave6.yml`（将 PR #11 分支加入该工作流的 PR 目标白名单，确保后续提交有自动化验证）
 
 **Interfaces:**
 - 测试使用现有 `demoData.deleteAll(db, openid)`。
 - Fake DB 增加按 `collection:id` 注入删除失败的能力，并在成功删除时同步更新内存集合，便于验证失败后的真实剩余摘要。
 
-- [ ] **Step 1: 为 fakeDb 增加 failRemoves 注入和实际移除语义**
-- [ ] **Step 2: 新增测试 `demo cleanup reports partial deletion and stops after first remove failure`**
+- [x] **Step 1: 为 fakeDb 增加 failRemoves 注入和实际移除语义**
+- [x] **Step 2: 新增测试 `demo cleanup reports partial deletion and stops after first remove failure`**
   - 创建一组相互关联且全部明确标记 demo 的学生/教师/课时包/课程/内部档案/邀请码数据。
   - 在教师记录删除时注入错误。
   - 断言 `ok === false`、`partial === true`，已删除计数准确，`failed.collection/id` 准确，`remaining` 来自失败后扫描，且教师之后的用户记录未删除。
-- [ ] **Step 3: 新增测试 `demo cleanup reports unknown remaining counts when post-failure rescan fails`**
+- [x] **Step 3: 新增测试 `demo cleanup reports unknown remaining counts when post-failure rescan fails`**
+- [x] **Step 3a: 新增测试 `demo cleanup does not claim complete when new demo data appears during deletion`**
+- [x] **Step 3b: 新增 UI 测试 `demo manager explains partial cleanup counts and refreshes remaining records`**
   - 在删除失败后再注入某集合读取失败。
   - 断言 `remaining === null`、`remainingError` 非空，不伪造剩余数量。
 - [ ] **Step 4: 运行定向测试确认 RED**
@@ -56,6 +59,7 @@
 
 **Files:**
 - Modify: `qingban-miniprogram-remediation/cloudfunctions/admin/demoData.js`
+- Modify: `qingban-miniprogram-remediation/miniprogram/pages/admin/examples/index.js`
 - Test: `qingban-miniprogram-remediation/tests/demoData.test.js`
 
 **Interfaces:**
@@ -68,7 +72,7 @@
 - [x] **Step 4: 失败后重新执行全量 `inspectForDeletion` 生成剩余摘要**
 - [x] **Step 5: 重新扫描失败时返回 `remaining: null` 与 `remainingError`**
 - [x] **Step 5a: 删除计划完成后执行最终全量复查，残留数据或复查失败不得返回成功**
-- [ ] **Step 6: 运行定向测试确认 GREEN（最新提交待 CI 复验）**
+- [x] **Step 6: 运行全量测试确认 GREEN**
   - Run: `node --test qingban-miniprogram-remediation/tests/demoData.test.js`
   - Expected: 所有定向测试通过。
 
@@ -77,12 +81,12 @@
 **Files:**
 - No further production files unless a failing regression test proves necessary.
 
-- [ ] **Step 1: 运行全量测试**
+- [x] **Step 1: 运行全量测试**
   - Run: `node --test qingban-miniprogram-remediation/tests/*.test.js`
   - Expected: 0 failures。
-- [ ] **Step 2: 运行 CI 中同等 JS 语法、JSON、WXML 检查**
+- [x] **Step 2: 运行 CI 中同等 JS 语法、JSON、WXML 检查**
   - Expected: 所有检查通过。
-- [ ] **Step 3: 核验 PR diff 只包含本计划相关文件和设计/计划文档**
-- [ ] **Step 4: 记录未解决边界**
+- [x] **Step 3: 核验 PR diff 只包含本计划相关文件和设计/计划文档**
+- [x] **Step 4: 记录未解决边界**
   - CLEAN-02 并发写入竞态、CLEAN-03 标记部分完成、CLEAN-04 独立审计日志仍未完成。
-- [ ] **Step 5: 创建 Draft PR，保持不合并、不部署**
+- [x] **Step 5: 创建 Draft PR，保持不合并、不部署**
