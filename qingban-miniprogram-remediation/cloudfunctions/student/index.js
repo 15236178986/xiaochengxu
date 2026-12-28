@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
-const { filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess } = require('./dataIsolation');
+const { filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -69,20 +69,22 @@ exports.main = async (event) => {
       const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
       const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
       const usersById = new Map(allUsers.map(user => [user._id, user]));
-      let list = teachers.filter(t => {
-        const owner = usersById.get(t.userId);
-        return Boolean(
-          !isDemoRecord(t) &&
-          !t.isAdmin &&
-          !demoUserIds.has(t.userId) &&
-          owner &&
-          !isDemoRecord(owner) &&
-          owner.role === 'teacher' &&
-          owner.teacherId === t._id &&
-          !adminIds.has(t.userId) &&
-          !adminTeacherIds.has(t._id)
-        );
-      }).map(sanitizeTeacher);
+      const list = (isPreviewAdmin
+        ? filterPublicTeachersForMode(teachers, allUsers, previewMode)
+        : teachers.filter(t => {
+          const owner = usersById.get(t.userId);
+          return Boolean(
+            !isDemoRecord(t) &&
+            !t.isAdmin &&
+            !demoUserIds.has(t.userId) &&
+            owner &&
+            !isDemoRecord(owner) &&
+            owner.role === 'teacher' &&
+            owner.teacherId === t._id &&
+            !adminIds.has(t.userId) &&
+            !adminTeacherIds.has(t._id)
+          );
+        })).map(sanitizeTeacher);
       if (subject && subject !== '全部') {
         list = list.filter((t) => (t.subjects || []).includes(subject));
       }
@@ -116,10 +118,22 @@ exports.main = async (event) => {
       const { teacherId } = event;
       const tRes = await db.collection('teachers').doc(teacherId).get();
       const t = tRes.data;
-      if (!(await isPublicTeacher(t)) || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
+      const publicTeacher = isPreviewAdmin
+        ? filterPublicTeachersForMode([t], await getAllRows(db.collection('users')), previewMode).length > 0
+        : await isPublicTeacher(t);
+      if (!publicTeacher || t.auditStatus !== 'approved' || t.isBlacklisted || t.dispatchPaused) {
         return { ok: false, message: '该老师暂不可预约' };
       }
-      const activePackages = (await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }))).filter(pkg => !isDemoRecord(pkg));
+      const rawActivePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
+      const activePackages = isPreviewAdmin
+        ? filterStudentDataForMode({
+          student,
+          packages: rawActivePackages,
+          teachers: [t],
+          teacherUsers: await getAllRows(db.collection('users').where({ role: 'teacher' })),
+          mode: previewMode
+        }).packages.filter(pkg => pkg.status === 'active')
+        : rawActivePackages.filter(pkg => !isDemoRecord(pkg));
       return {
         ok: true,
         teacher: sanitizeTeacher(t),
@@ -140,10 +154,10 @@ exports.main = async (event) => {
         getAllRows(db.collection('teachers')),
         getAllRows(db.collection('users').where({ role: 'teacher' }))
       ]);
-      return {
-        ok: true,
-        packages: filterStudentOperationalPackages(packages, student._id, teachers, teacherUsers)
-      };
+      const visiblePackages = isPreviewAdmin
+        ? filterStudentDataForMode({ student, packages, teachers, teacherUsers, mode: previewMode }).packages
+        : filterStudentOperationalPackages(packages, student._id, teachers, teacherUsers);
+      return { ok: true, packages: visiblePackages };
     }
 
     if (action === 'listMyBookings') {
@@ -153,9 +167,12 @@ exports.main = async (event) => {
         getAllRows(db.collection('users').where({ role: 'teacher' })),
         getAllRows(db.collection('packages').where({ studentId: student._id }))
       ]);
-      const operationalBookings = filterStudentOperationalBookings(
-        bookings, student._id, teachers, teacherUsers, packages
-      );
+      const isolated = isPreviewAdmin
+        ? filterStudentDataForMode({ student, packages, bookings, teachers, teacherUsers, mode: previewMode })
+        : {
+          bookings: filterStudentOperationalBookings(bookings, student._id, teachers, teacherUsers, packages)
+        };
+      const operationalBookings = isolated.bookings;
       return {
         ok: true,
         bookings: operationalBookings.map(b => {

@@ -2,7 +2,7 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const { normalizeExternalLink, detectProvider, extractShareCode, isCloudFileId } = require('./linkProviders');
 const lessonFlow = require("./lessonFlow");
-const { isDemoRecord, filterTeacherOperationalData, resolveTeacherPreviewAccess } = require("./dataIsolation");
+const { isDemoRecord, filterTeacherOperationalData, filterTeacherDataForMode, resolveTeacherPreviewAccess } = require("./dataIsolation");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
@@ -74,7 +74,9 @@ exports.main = async (event) => {
         getAllRows(db.collection('users').where({ role: 'student' })),
         db.collection('app_config').doc('global_config').get().catch(() => ({ data: {} }))
       ]);
-      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
+      const operational = isPreviewAdmin
+        ? filterTeacherDataForMode({ teacher, teacherOwner, students, packages: rawPackages, bookings: rawBookings, mode: previewMode })
+        : filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
       const packages = operational.packages;
       const bookings = operational.bookings;
       const cfg = cfgRes.data || {};
@@ -225,7 +227,9 @@ exports.main = async (event) => {
         getAllRows(db.collection('bookings').where({ teacherId: teacher._id })),
         getAllRows(db.collection('users').where({ role: 'student' }))
       ]);
-      const operational = filterTeacherOperationalData({ students: allStudents, packages: rawPackages, bookings: rawBookings });
+      const operational = isPreviewAdmin
+        ? filterTeacherDataForMode({ teacher, teacherOwner, students: allStudents, packages: rawPackages, bookings: rawBookings, mode: previewMode })
+        : filterTeacherOperationalData({ students: allStudents, packages: rawPackages, bookings: rawBookings });
       const linkedIds = new Set([...operational.packages, ...operational.bookings].map(row => row.studentId).filter(Boolean));
       const students = operational.students.filter(student => linkedIds.has(student._id));
       return { ok: true, students: students.map(student => ({ _id: student._id, name: student.name || '未命名学员', grade: student.grade || '' })) };
@@ -235,7 +239,9 @@ exports.main = async (event) => {
         getAllRows(db.collection('packages').where({ teacherId: teacher._id }).orderBy('updatedAt', 'desc')),
         getAllRows(db.collection('users').where({ role: 'student' }))
       ]);
-      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: [] });
+      const operational = isPreviewAdmin
+        ? filterTeacherDataForMode({ teacher, teacherOwner, students, packages: rawPackages, bookings: [], mode: previewMode })
+        : filterTeacherOperationalData({ students, packages: rawPackages, bookings: [] });
       return { ok: true, packages: operational.packages };
     }
 
@@ -261,7 +267,9 @@ exports.main = async (event) => {
         getAllRows(db.collection('packages').where({ teacherId: teacher._id })),
         getAllRows(db.collection('users').where({ role: 'student' }))
       ]);
-      const operational = filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
+      const operational = isPreviewAdmin
+        ? filterTeacherDataForMode({ teacher, teacherOwner, students, packages: rawPackages, bookings: rawBookings, mode: previewMode })
+        : filterTeacherOperationalData({ students, packages: rawPackages, bookings: rawBookings });
       return { ok: true, bookings: operational.bookings.map(booking => {
         const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = booking;
         return safe;

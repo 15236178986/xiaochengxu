@@ -54,6 +54,22 @@ function filterStudentDataForMode({ student, packages = [], bookings = [], teach
   return { packages: modePackages, bookings: modeBookings };
 }
 
+function filterPublicTeachersForMode(teachers, users, mode) {
+  if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
+  const usersById = indexById(users);
+  return (Array.isArray(teachers) ? teachers : []).filter(teacher => {
+    if (!teacher || teacher.isAdmin || !teacher.userId) return false;
+    const owner = usersById.get(teacher.userId);
+    return Boolean(
+      owner &&
+      owner.role === 'teacher' &&
+      owner.teacherId === teacher._id &&
+      isRecordForMode(teacher, mode) &&
+      isRecordForMode(owner, mode)
+    );
+  });
+}
+
 function indexById(rows) {
   return new Map((Array.isArray(rows) ? rows : []).filter(Boolean).map(row => [row._id, row]));
 }
@@ -107,6 +123,7 @@ module.exports = {
   isExplicitRealRecord,
   isRecordForMode,
   filterStudentDataForMode,
+  filterPublicTeachersForMode,
   normalizePreviewMode,
   resolveStudentPreviewAccess
 };
