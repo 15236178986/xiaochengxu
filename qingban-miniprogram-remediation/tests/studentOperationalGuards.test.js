@@ -27,11 +27,14 @@ test('formal booking cannot reserve a demo or mismatched package', () => {
   assert.match(create, /pkg\.teacherId\s*!==\s*currentTeacher\._id/, 'package must belong to the selected teacher');
 });
 
-test('student cancellation rejects demo bookings and invalid linked packages', () => {
+test('student cancellation accepts only the selected mode and validates linked packages', () => {
   const source = read('cloudfunctions/student/index.js');
   const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
-  assert.match(cancel, /isRecordForMode\(b, 'real'\)/, 'student cancellation must reject demo and unclassified bookings');
-  assert.match(cancel, /isRecordForMode\(p, 'real'\)/, 'student cancellation must reject demo and unclassified packages');
+  assert.match(cancel, /const mode = isPreviewAdmin \? previewMode : 'real'/);
+  assert.match(cancel, /canWritePreview/);
+  assert.match(cancel, /mode !== 'demo'/);
+  assert.match(cancel, /isRecordForMode\(b, mode\)/, 'booking must match the resolved mode');
+  assert.match(cancel, /isRecordForMode\(p, mode\)/, 'linked package must match the resolved mode');
   assert.match(cancel, /p\.studentId\s*!==\s*currentStudent\._id/, 'linked package student must match');
   assert.match(cancel, /p\.teacherId\s*!==\s*b\.teacherId/, 'linked package teacher must match');
 });
@@ -40,10 +43,13 @@ test('parent confirmation validates operational booking relationships transactio
   const source = read('cloudfunctions/student/lessonFlow.js');
   assert.match(source, /async function assertOperationalBooking/, 'student lesson flow needs its own deployable operational guard');
   const complete = block(source, 'async function complete', 'async function voidLesson');
-  assert.match(complete, /assertOperationalBooking\(tx,\s*booking\)/, 'parent confirmation must validate the booking and all linked records');
+  assert.match(complete, /assertOperationalBooking\(tx,\s*booking,\s*mode\)/, 'parent confirmation must validate the booking and all linked records in the resolved mode');
   const guard = block(source, 'async function assertOperationalBooking', 'async function submit');
-  assert.match(guard, /isRecordForMode\(booking, 'real'\)/, 'guard must reject demo and unclassified bookings');
-  assert.match(guard, /isRecordForMode\(pkg, 'real'\)/, 'guard must reject demo and unclassified packages');
+  assert.match(guard, /isRecordForMode\(booking, mode\)/, 'guard must match the resolved booking mode');
+  assert.match(guard, /isRecordForMode\(student, mode\)/, 'guard must match the linked student mode');
+  assert.match(guard, /isRecordForMode\(teacher, mode/ , 'guard must match the linked teacher mode');
+  assert.match(guard, /isRecordForMode\(owner, mode\)/, 'guard must match the linked teacher account mode');
+  assert.match(guard, /isRecordForMode\(pkg, mode/ , 'guard must match the linked package mode');
   assert.match(guard, /student\.role !== 'student'/, 'guard must verify the student role');
   assert.match(guard, /owner\.teacherId !== teacher\._id/, 'guard must verify teacher account ownership');
   assert.match(guard, /pkg\.studentId !== booking\.studentId/, 'guard must verify package student ownership');
