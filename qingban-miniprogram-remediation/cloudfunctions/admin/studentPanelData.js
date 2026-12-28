@@ -1,0 +1,77 @@
+const { isCourseRecord } = require('./dataCenter');
+const TRIAL_TAGS=new Set(['trial','comp_trial']);
+const GIFT_TAGS=new Set(['teacher_gift','management_gift','gift']);
+const COMPENSATION_TAGS=new Set(['courtesy','comp_trial','compensation']);
+function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersions=[],now}={}) {
+  if(!student||!student._id)throw new Error('学员不存在');
+  const studentBookings=bookings.filter(row=>row&&row.studentId===student._id);
+  const studentPackages=packages.filter(row=>row&&row.studentId===student._id&&row.status!=='deleted');
+  const versionsByBooking=new Map();
+  for(const version of lessonLogVersions){
+    if(!version||!version.bookingId)continue;
+    const list=versionsByBooking.get(version.bookingId)||[];
+    list.push(version);
+    versionsByBooking.set(version.bookingId,list);
+  }
+  const decorate=booking=>{
+    const versions=(versionsByBooking.get(booking._id)||[]).slice().sort((a,b)=>Number(a.version||0)-Number(b.version||0));
+    return {
+      bookingId:booking._id,
+      studentId:booking.studentId,
+      teacherId:booking.teacherId,
+      teacherName:booking.teacherName||'',
+      subject:booking.subject||'',
+      type:booking.type||'',
+      lessonTag:booking.lessonTag||booking.type||'',
+      status:booking.status||'',
+      scheduledAt:booking.scheduledAt||'',
+      createdAt:booking.createdAt||'',
+      completedAt:booking.completedAt||booking.consumedAt||booking.confirmedAt||'',
+      packageId:booking.packageId||'',
+      lessonLog:booking.lessonLog||null,
+      operationHistory:Array.isArray(booking.operationHistory)?booking.operationHistory:[],
+      lessonLogVersions:versions,
+      isCourse:isCourseRecord(booking,now)
+    };
+  };
+  const bookingRecords=studentBookings.map(decorate);
+  const tags=bookingRecords.map(row=>row.lessonTag);
+  const complaintRecords=Array.isArray(student.complaintRecords)?student.complaintRecords:
+    (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
+  const sum=field=>studentPackages.reduce((n,p)=>n+Math.max(0,Number(p[field]||0)),0);
+  return {
+    student:{
+      _id:student._id,name:student.name||'',grade:student.grade||'',
+      phone:student.phone||'',school:student.school||'',avatarUrl:student.avatarUrl||'',
+      status:student.status||'active'
+    },
+    stats:{
+      bookingCount:bookingRecords.length,
+      courseCount:bookingRecords.filter(row=>row.isCourse).length,
+      trialCount:tags.filter(tag=>TRIAL_TAGS.has(tag)).length,
+      giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
+      compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
+      complaintCount:complaintRecords.length,
+      packageCount:studentPackages.length,
+      remainingLessons:sum('remainingLessons'),
+      pendingLessons:sum('pendingLessons'),
+      usedLessons:sum('usedLessons'),
+      noShowLessons:sum('noShowLessons'),
+      voidedLessons:sum('voidedLessons')
+    },
+    packages:studentPackages.map(row=>({
+      _id:row._id,teacherId:row.teacherId,teacherName:row.teacherName||'',
+      subject:row.subject||'',status:row.status||'',
+      totalLessons:Number(row.totalLessons||0),remainingLessons:Number(row.remainingLessons||0),
+      pendingLessons:Number(row.pendingLessons||0),usedLessons:Number(row.usedLessons||0),
+      noShowLessons:Number(row.noShowLessons||0),voidedLessons:Number(row.voidedLessons||0)
+    })),
+    bookingRecords,
+    courseRecords:bookingRecords.filter(row=>row.isCourse),
+    trialRecords:bookingRecords.filter(row=>TRIAL_TAGS.has(row.lessonTag)),
+    giftRecords:bookingRecords.filter(row=>GIFT_TAGS.has(row.lessonTag)),
+    compensationRecords:bookingRecords.filter(row=>COMPENSATION_TAGS.has(row.lessonTag)),
+    complaintRecords
+  };
+}
+module.exports={buildStudentPanelData};
