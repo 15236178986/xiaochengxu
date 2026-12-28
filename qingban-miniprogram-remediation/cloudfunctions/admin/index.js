@@ -209,7 +209,7 @@ exports.main = async (event) => {
       if(!student) return {ok:false,message:'学员不存在或不属于当前数据模式'};
       const bookingIds=new Set(scoped.bookings.map(row=>row._id));
       const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
-      return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),lessonLogVersions:versions,now:nowIso})};
+      return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),teachers:scoped.teachers,teacherUsers:scoped.users,lessonLogVersions:versions,now:nowIso})};
     }
     if (action === 'exportDataCenterXlsx') {
       const [uRes,tRes,tiRes,pRes,bRes,vRes] = await Promise.all([
