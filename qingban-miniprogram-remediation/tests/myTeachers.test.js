@@ -71,6 +71,8 @@ test('teacher selection supports multiple teachers and cancelling one preserves 
   assert.equal(removed.primary,'t2');
   const legacy=addSelectedTeacherId({selectedTeacherId:'legacy'},'t2');
   assert.deepEqual(legacy.after,['legacy','t2']);
+  const duplicateLegacy=addSelectedTeacherId({selectedTeacherIds:['t1','t1'],selectedTeacherId:'t1'},'t2');
+  assert.deepEqual(duplicateLegacy.after,['t1','t2']);
 });
 
 test('favorite state toggles independently from selected teacher state',()=>{
@@ -80,4 +82,6 @@ test('favorite state toggles independently from selected teacher state',()=>{
   const removed=toggleFavoriteTeacherId({favoriteTeacherIds:added.after,selectedTeacherIds:['t2']},'t2');
   assert.equal(removed.isFavorite,false);
   assert.deepEqual(removed.after,['t1']);
+  const duplicateFavorite=toggleFavoriteTeacherId({favoriteTeacherIds:['t1','t1']},'t1');
+  assert.deepEqual(duplicateFavorite.after,[]);
 });
