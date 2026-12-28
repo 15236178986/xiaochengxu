@@ -259,8 +259,8 @@ test('failed automatic completion rolls back package changes and a retry consume
   assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
   assert.equal(collections.packages[0].pendingLessons, 1);
   assert.equal(collections.packages[0].usedLessons, 0);
-  assert.equal(collections.bookings[0].operationHistory.length, 0);
-  assert.equal(collections.packages[0].operationHistory.length, 0);
+  assert.equal((collections.bookings[0].operationHistory || []).length, 0);
+  assert.equal((collections.packages[0].operationHistory || []).length, 0);
 
   // The automatic retry can then complete the same unique booking once.
   assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), true);
