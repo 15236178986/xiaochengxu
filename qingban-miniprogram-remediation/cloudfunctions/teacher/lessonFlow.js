@@ -1,30 +1,29 @@
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database();
-const { isDemoRecord } = require('./dataIsolation');
+const { isDemoRecord, isRecordForMode } = require('./dataIsolation');
 
 async function assertOperationalBooking(tx, booking) {
-  if (!booking || isDemoRecord(booking)) throw Error('示例课程不可执行业务审核或消课操作');
-  if (!booking.studentId) throw Error('课程缺少学员关联，已停止操作');
+  if (!isRecordForMode(booking, 'real')) throw Error('课程记录未明确归属真实数据，已停止教师业务操作');
+  if (!booking.studentId || !booking.teacherId) throw Error('课程缺少学员或教师关联，已停止操作');
   const studentRes = await tx.collection('users').doc(booking.studentId).get();
   const student = studentRes.data;
-  if (!student || isDemoRecord(student) || student.role !== 'student') throw Error('关联学员不存在或属于示例数据，已停止操作');
-
-  if (booking.teacherId) {
-    const teacherRes = await tx.collection('teachers').doc(booking.teacherId).get();
-    const teacher = teacherRes.data;
-    if (!teacher || isDemoRecord(teacher) || !teacher.userId) throw Error('关联教师不存在或属于示例数据，已停止操作');
-    const ownerRes = await tx.collection('users').doc(teacher.userId).get();
-    const owner = ownerRes.data;
-    if (!owner || isDemoRecord(owner) || owner.role !== 'teacher' || owner.teacherId !== teacher._id) {
-      throw Error('关联教师账号不匹配或属于示例数据，已停止操作');
-    }
+  if (!student || student.role !== 'student' || !isRecordForMode(student, 'real')) {
+    throw Error('关联学员不存在、未明确归属真实数据或账号类型不正确');
   }
-
+  const teacherRes = await tx.collection('teachers').doc(booking.teacherId).get();
+  const teacher = teacherRes.data;
+  if (!teacher || !teacher.userId || !isRecordForMode(teacher, 'real')) {
+    throw Error('关联教师不存在或未明确归属真实数据');
+  }
+  const ownerRes = await tx.collection('users').doc(teacher.userId).get();
+  const owner = ownerRes.data;
+  if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || !isRecordForMode(owner, 'real')) {
+    throw Error('关联教师账号不匹配或未明确归属真实数据');
+  }
   if (booking.packageId) {
     const packageRes = await tx.collection('packages').doc(booking.packageId).get();
     const pkg = packageRes.data;
-    if (!pkg || isDemoRecord(pkg) || pkg.studentId !== booking.studentId ||
-        (booking.teacherId && pkg.teacherId !== booking.teacherId)) {
-      throw Error('关联课时包不存在、属于示例数据或归属不匹配，已停止操作');
+    if (!pkg || !isRecordForMode(pkg, 'real') || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
+      throw Error('关联课时包不存在、未明确归属真实数据或归属不匹配');
     }
   } else if (booking.type === 'formal') {
     throw Error('正课记录缺少关联课时包，已停止操作');
