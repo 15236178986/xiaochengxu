@@ -119,8 +119,9 @@ test('student booking creation and cancellation validate real student, teacher, 
   const source = fs.readFileSync(path.join(root, 'student/index.js'), 'utf8');
   const create = source.slice(source.indexOf("if (action === 'createBooking')"), source.indexOf("if (action === 'cancelBooking')"));
   const cancel = source.slice(source.indexOf("if (action === 'cancelBooking')"), source.indexOf("if (action === 'confirmLesson')"));
-  assert.match(create, /assertRealStudent\(tx, student\._id\)/);
-  assert.match(create, /assertRealTeacher\(tx, teacher\._id\)/);
+  assert.match(create, /const mode = isPreviewAdmin \? previewMode : 'real'/);
+  assert.match(create, /assertStudentForMode\(tx, student\._id, mode\)/);
+  assert.match(create, /assertPublicTeacherForMode\(tx, selectedTeacher\._id, mode\)/);
   assert.match(create, /isRecordForMode\(pkg, 'real'\)/);
   assert.match(cancel, /isRecordForMode\(b, 'real'\)/);
   assert.match(cancel, /assertRealStudent\(tx, student\._id\)/);
