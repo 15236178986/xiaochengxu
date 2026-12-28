@@ -38,12 +38,12 @@ test('filterBookings searches teacher, subject and lesson type fields case-insen
 
 test('replay expiry is based on actual completion time, not scheduled appointment time', () => {
   const completedAt = '2026-12-20T12:00:00.000Z';
-  const booking = { scheduledAt:'2026-12-18T12:00:00.000Z', confirmedAt:completedAt };
+  const booking = { scheduledAt:'2026-12-18T12:00:00.000Z', lessonCompletedAt:completedAt, confirmedAt:'2026-12-23T12:00:00.000Z' };
   assert.equal(getReplayExpiryMs(booking), Date.parse(completedAt) + 7 * 86400000);
 });
 
 test('replay expires at seven days after completion and not before', () => {
-  const booking = { confirmedAt:'2026-12-20T12:00:00.000Z' };
+  const booking = { lessonCompletedAt:'2026-12-20T12:00:00.000Z', confirmedAt:'2026-12-24T12:00:00.000Z' };
   const expiry = Date.parse('2026-12-27T12:00:00.000Z');
   assert.equal(isReplayExpired(booking, expiry - 1), false);
   assert.equal(isReplayExpired(booking, expiry), true);
@@ -56,9 +56,10 @@ test('replay with missing completion timestamp is treated as unavailable, not gi
 
 test('student booking feed withholds replay links after the seven-day completion window', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/index.js'), 'utf8');
-  assert.match(source, /const completedAt = b\.confirmedAt \|\| b\.completedAt \|\| b\.consumedAt/);
-  assert.match(source, /Date\.parse\(nowIso\) >= expiryMs/);
-  assert.match(source, /if \(lessonLog && replayExpired\) lessonLog\.replayLink = ''/);
+  assert.match(source, /const replayWindow = getReplayWindow\(b,nowIso\)/);
+  assert.match(source, /lessonLog\.replayLink = ''/);
+  assert.match(source, /action === 'getReplayAccess'/);
+  assert.match(source, /replayWindow\.expired/);
 });
 
 test('minute refresh recalculates presentation without discarding search or category state', () => {
