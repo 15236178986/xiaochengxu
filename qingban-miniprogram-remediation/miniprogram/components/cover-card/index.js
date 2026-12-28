@@ -13,8 +13,8 @@ Component({
     onBookTrial() {
       this.triggerEvent('booktrial', { teacherId: this.data.teacher._id });
     },
-    onSelectTeacher() {
-      this.triggerEvent('selectteacher', { teacherId: this.data.teacher._id });
+    onToggleSelection() {
+      this.triggerEvent(this.data.teacher.isSelected ? 'clearselection' : 'selectteacher', { teacherId: this.data.teacher._id });
     },
     onToggleFavorite() {
       this.triggerEvent('togglefavorite', {
