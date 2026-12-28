@@ -183,3 +183,94 @@ test('auto-confirm demo review timeout releases only demo booking and stamps its
   assert.equal(collections.packages[0].pendingLessons, 1);
   assert.equal(collections.packages[0].usedLessons, 0);
 });
+
+
+test('demo auto-completion leaves matching real booking and package records byte-for-byte unchanged', async () => {
+  const seed = demoFormalSeed();
+  const realStudent = { _id: 'rs-tx', role: 'student', isDemo: false, dataOrigin: 'real' };
+  const realOwner = { _id: 'rtu-tx', role: 'teacher', teacherId: 'rt-tx', isDemo: false, dataOrigin: 'real' };
+  const realTeacher = { _id: 'rt-tx', userId: realOwner._id, isDemo: false, dataOrigin: 'real' };
+  const realPackage = {
+    _id: 'rp-tx', studentId: realStudent._id, teacherId: realTeacher._id,
+    isDemo: false, dataOrigin: 'real', pendingLessons: 2, usedLessons: 4, operationHistory: []
+  };
+  const realBooking = {
+    _id: 'rb-tx', studentId: realStudent._id, teacherId: realTeacher._id, packageId: realPackage._id,
+    type: 'formal', status: 'pending_parent_confirm', isDemo: false, dataOrigin: 'real', operationHistory: []
+  };
+  seed.users.push(realStudent, realOwner);
+  seed.teachers.push(realTeacher);
+  seed.packages.push(realPackage);
+  seed.bookings.push(realBooking);
+  const realBookingBefore = JSON.parse(JSON.stringify(realBooking));
+  const realPackageBefore = JSON.parse(JSON.stringify(realPackage));
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+
+  const result = await flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo');
+
+  assert.equal(result, true);
+  assert.equal(collections.bookings.find(row => row._id === 'db-tx').status, 'completed');
+  assert.equal(collections.packages.find(row => row._id === 'dp-tx').usedLessons, 1);
+  assert.deepEqual(collections.bookings.find(row => row._id === 'rb-tx'), realBookingBefore);
+  assert.deepEqual(collections.packages.find(row => row._id === 'rp-tx'), realPackageBefore);
+});
+
+test('repeated automatic formal completion is idempotent and does not consume a second credit', async () => {
+  const seed = demoFormalSeed();
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  const now = new Date().toISOString();
+
+  assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), true);
+  assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), false);
+
+  assert.equal(collections.bookings[0].status, 'completed');
+  assert.equal(collections.packages[0].pendingLessons, 0);
+  assert.equal(collections.packages[0].usedLessons, 1);
+  assert.equal(collections.bookings[0].operationHistory.filter(item => item.action === 'auto_complete').length, 1);
+  assert.equal(collections.packages[0].operationHistory.filter(item => item.action === 'auto_complete_formal').length, 1);
+});
+
+test('repeated automatic review release is idempotent and appends only one audit entry', async () => {
+  const seed = demoFormalSeed();
+  seed.bookings[0].status = 'pending_review';
+  seed.bookings[0].reviewDeadlineAt = new Date(Date.now() - 60000).toISOString();
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  const now = new Date().toISOString();
+
+  assert.equal(await flow.releaseExpired('db-tx', now, 'demo'), true);
+  assert.equal(await flow.releaseExpired('db-tx', now, 'demo'), false);
+
+  assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
+  assert.equal(collections.bookings[0].operationHistory.filter(item => item.action === 'auto_release').length, 1);
+  assert.equal(collections.packages[0].pendingLessons, 1);
+  assert.equal(collections.packages[0].usedLessons, 0);
+});
+
+for (const item of [
+  { type: 'trial', studentFields: { trialQuota: 2, trialUsedCount: 1, trialQuotaHistory: [{ action: 'consume' }] } },
+  { type: 'comp_trial', studentFields: { compTrialQuota: 2 } },
+  { type: 'management_gift', studentFields: { managementGiftQuota: 2 } },
+  { type: 'teacher_gift', teacherFields: { teacherGiftQuota: 2, teacherGiftUsed: 1, teacherGiftHistory: [{ action: 'consume' }] } }
+]) {
+  test('automatic completion of ' + item.type + ' changes only booking status and does not alter quota accounting', async () => {
+    const seed = demoFormalSeed();
+    const booking = seed.bookings[0];
+    booking.type = item.type;
+    delete booking.packageId;
+    if (item.studentFields) Object.assign(seed.users[0], item.studentFields);
+    if (item.teacherFields) Object.assign(seed.teachers[0], item.teacherFields);
+    const studentBefore = JSON.parse(JSON.stringify(seed.users[0]));
+    const teacherBefore = JSON.parse(JSON.stringify(seed.teachers[0]));
+    const { flow, collections } = loadAutoConfirmFlow(seed);
+
+    const result = await flow.complete('db-tx', 'auto', new Date().toISOString(), undefined, 'demo');
+
+    assert.equal(result, true);
+    assert.equal(collections.bookings[0].status, 'completed');
+    assert.equal(collections.bookings[0].operationHistory.at(-1).dataMode, 'demo');
+    assert.deepEqual(collections.users[0], studentBefore);
+    assert.deepEqual(collections.teachers[0], teacherBefore);
+    assert.equal(collections.packages[0].pendingLessons, 1);
+    assert.equal(collections.packages[0].usedLessons, 0);
+  });
+}
