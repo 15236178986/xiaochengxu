@@ -242,3 +242,49 @@ test('teacher courtesy idempotency refuses to reuse an existing demo or unclassi
   assert.equal(state.teachers[0].teacherGiftQuota, 3);
   assert.equal(state.versions.length, 0);
 });
+
+
+test('voiding a demo teacher-gift receipt restores only the demo teacher quota and stamps mode history', async () => {
+  const originalLoad = Module._load;
+  const state = {
+    users: [
+      { _id: 'student-demo', role: 'student', isDemo: true, dataOrigin: 'demo' },
+      { _id: 'teacher-user-demo', role: 'teacher', teacherId: 'teacher-demo', isDemo: true, dataOrigin: 'demo' }
+    ],
+    teachers: [{ _id: 'teacher-demo', userId: 'teacher-user-demo', teacherGiftQuota: 1, teacherGiftUsed: 1, teacherGiftHistory: [], isDemo: true, dataOrigin: 'demo' }],
+    bookings: [{ _id: 'gift-booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', type: 'teacher_gift', status: 'pending_review', operationHistory: [], isDemo: true, dataOrigin: 'demo' }]
+  };
+  const collection = name => ({
+    doc(id) {
+      return {
+        async get() { return { data: state[name].find(row => row._id === id) || null }; },
+        async update({ data }) {
+          const row = state[name].find(item => item._id === id);
+          if (!row) throw new Error('missing ' + name + '/' + id);
+          Object.assign(row, data);
+        }
+      };
+    }
+  });
+  const db = { collection, async runTransaction(callback) { return callback({ collection }); } };
+  const cloud = { DYNAMIC_CURRENT_ENV: 'test', init() {}, database() { return db; } };
+  let lessonFlow;
+  Module._load = function(request, parent, isMain) {
+    if (request === 'wx-server-sdk') return cloud;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const file = require.resolve('../cloudfunctions/admin/lessonFlow');
+    delete require.cache[file];
+    lessonFlow = require(file);
+  } finally {
+    Module._load = originalLoad;
+  }
+  const result = await lessonFlow.voidLesson('gift-booking-demo', '示例教师赠课误操作', 'admin-openid', '2026-12-28T12:00:00.000Z', false, 'demo');
+  assert.deepEqual(result, { formalCreditRestored: false });
+  assert.equal(state.teachers[0].teacherGiftQuota, 2);
+  assert.equal(state.teachers[0].teacherGiftUsed, 0);
+  assert.equal(state.teachers[0].teacherGiftHistory[0].dataMode, 'demo');
+  assert.equal(state.bookings[0].status, 'voided');
+  assert.equal(state.bookings[0].operationHistory[0].dataMode, 'demo');
+});
