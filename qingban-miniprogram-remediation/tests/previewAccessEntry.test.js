@@ -194,6 +194,39 @@ test('teacher demo preview dashboard counts only demo packages and bookings', as
 });
 
 
+test('admin demo correction records the authenticated admin user id rather than the raw openid', async () => {
+  const student = { ...demoStudent, name: '示例学员' };
+  const owner = { ...demoTeacherOwner };
+  const teacher = { ...demoTeacher };
+  const pkg = { _id: 'package-demo-correction-actor', studentId: student._id, teacherId: teacher._id, isDemo: true, dataOrigin: 'demo' };
+  const booking = {
+    _id: 'booking-demo-correction-actor', studentId: student._id, teacherId: teacher._id,
+    packageId: pkg._id, type: 'formal', status: 'completed',
+    lessonLog: { knowledgePoints: '原知识点', replayLink: 'https://example.com/replay' },
+    operationHistory: [], isDemo: true, dataOrigin: 'demo'
+  };
+  const documents = {
+    users: [student, owner],
+    teachers: [teacher],
+    packages: [pkg],
+    bookings: [booking],
+    lesson_log_versions: []
+  };
+
+  const result = await invokeCloudFunction('admin', {
+    action: 'correctCompletedLesson',
+    bookingId: booking._id,
+    correctedLessonLog: { knowledgePoints: '更正知识点', replayLink: 'https://example.com/corrected' },
+    reason: '更正课堂记录',
+    dataMode: 'demo'
+  }, documents);
+
+  assert.equal(result.ok, true, result.message);
+  assert.equal(booking.status, 'reversed');
+  assert.equal(booking.operationHistory.at(-1).by, 'admin-1');
+  assert.notEqual(booking.operationHistory.at(-1).by, 'admin-openid');
+});
+
 test('admin dashboard demo mode returns only demo operational records', async () => {
   const result = await invokeCloudFunction('admin', { action: 'getDashboard', dataMode: 'demo' }, {
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
