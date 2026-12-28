@@ -33,6 +33,7 @@ test('cancelled booking can be hidden without a second entitlement refund',()=>{
   const booking={_id:'b1',studentId:'s1',teacherId:'t1',packageId:'p1',type:'formal',status:'cancelled',...real,operationHistory:[{action:'student_book_formal'},{action:'student_cancel'}]};
   const result=assertMiscreatedBookingDeletable({booking,student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'});
   assert.equal(result.restoreEntitlement,'none');
+  assert.throws(()=>assertMiscreatedBookingDeletable({booking:{...booking,operationHistory:[...booking.operationHistory,{action:'admin_audit'}]},student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'}),/其他操作记录/);
 });
 
 test('accepted, submitted, completed, receipt-versioned, multi-operated or cross-mode bookings fail closed',()=>{
