@@ -24,6 +24,7 @@ Page({
     isDemoPreview: false,
     canWriteStudentActions: true,
     canBook: true,
+    availabilityMessage:'',
     teacherId: '',
     teacher: null,
     activePackages: [],
@@ -84,6 +85,7 @@ Page({
       this.setData({
         teacher,
         canBook:res.canBook!==false,
+        availabilityMessage:res.availabilityMessage||'',
         activePackages: res.activePackages || [],
         quota: res.quota || this.data.quota,
         selectedSubject: firstSub,
