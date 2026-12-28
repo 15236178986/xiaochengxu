@@ -353,6 +353,17 @@ exports.main = async (event) => {
         if(!isRecordForMode(b, mode)) throw Error('课程记录不属于当前数据模式，已停止教师操作');
         const currentTeacher = await assertTeacherForMode(tx, teacher._id, mode, teacherOwner && teacherOwner._id);
         const student = await assertStudentForMode(tx, b.studentId, mode);
+        let bookingPackage = null;
+        if (b.packageId) {
+          const packageResult = await tx.collection('packages').doc(b.packageId).get();
+          bookingPackage = packageResult.data;
+          if (!bookingPackage || !isRecordForMode(bookingPackage, mode) ||
+              bookingPackage.studentId !== student._id || bookingPackage.teacherId !== currentTeacher._id) {
+            throw Error('关联课时包不存在、数据模式不匹配或归属不一致，已停止教师操作');
+          }
+        } else if (b.type === 'formal') {
+          throw Error('正课预约缺少关联课时包，已停止教师操作');
+        }
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
           await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:currentTeacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:currentTeacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
@@ -364,9 +375,8 @@ exports.main = async (event) => {
           if(!reason) throw Error('请填写拒绝原因');
           let restoredEntitlement='';
           if(b.type==='formal'){
-            if(!b.packageId) throw Error('正课预约缺少关联课时包，不能安全退回课时');
-            const pr=await tx.collection('packages').doc(b.packageId).get(),pkg=pr.data;
-            if(!pkg||!isRecordForMode(pkg, mode)||pkg.studentId!==student._id||pkg.teacherId!==currentTeacher._id) throw Error('关联正课课时包不存在、数据模式不匹配或归属不一致，未执行拒绝');
+            const pkg = bookingPackage;
+            if(!pkg) throw Error('关联正课课时包不存在，未执行拒绝');
             const pendingBefore=Number(pkg.pendingLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
             if(pendingBefore<1) throw Error('正课待确认课时账目异常，已停止拒绝操作');
             await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:currentTeacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1}],updatedAt:nowIso}});
