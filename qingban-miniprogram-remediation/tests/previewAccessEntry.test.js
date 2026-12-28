@@ -9,15 +9,29 @@ async function invokeCloudFunction(kind, event, documents) {
   delete require.cache[flowPath];
 
   const admin = { _id: 'admin-1', _openid: 'admin-openid', role: 'admin', isDemo: false, dataOrigin: 'real' };
+  const rowsFor = name => {
+    const source = documents[name] || {};
+    const rows = Array.isArray(source) ? source : Object.values(source);
+    return name === 'users' ? [admin, ...rows.filter(row => row._id !== admin._id)] : rows;
+  };
+  const matches = (row, filters) => Object.entries(filters || {}).every(([key, value]) => row && row[key] === value);
+  const makeQuery = (name, filters = {}, offset = 0, pageSize = 100) => ({
+    skip(nextOffset) { return makeQuery(name, filters, nextOffset, pageSize); },
+    limit(nextSize) { return makeQuery(name, filters, offset, nextSize); },
+    orderBy() { return this; },
+    async get() { return { data: rowsFor(name).filter(row => matches(row, filters)).slice(offset, offset + pageSize) }; }
+  });
   const db = {
     command: { inc: value => ({ $inc: value }) },
     collection(name) {
       return {
-        where() {
-          return { limit() { return { get: async () => ({ data: [admin] }) }; } };
-        },
+        where(filters) { return makeQuery(name, filters); },
+        skip(offset) { return makeQuery(name, {}, offset); },
+        limit(size) { return makeQuery(name, {}, 0, size); },
+        orderBy() { return makeQuery(name); },
+        get() { return makeQuery(name).get(); },
         doc(id) {
-          return { get: async () => ({ data: (documents[name] || {})[id] || null }) };
+          return { get: async () => ({ data: rowsFor(name).find(row => row && row._id === id) || null }) };
         }
       };
     }
@@ -89,4 +103,44 @@ test('teacher demo preview writes remain disabled until all write paths are mode
   });
   assert.equal(result.ok, false);
   assert.match(result.message, /仅支持查看/);
+});
+
+
+const demoTeacherForLists = { ...demoTeacher, name: 'Demo teacher', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+const realTeacherForLists = { _id: 'teacher-real', userId: 'teacher-user-real', name: 'Real teacher', isDemo: false, dataOrigin: 'real', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+const demoStudentOwner = { _id: 'student-demo', role: 'student', name: 'Demo student', isDemo: true, dataOrigin: 'demo' };
+const realStudentOwner = { _id: 'student-real', role: 'student', name: 'Real student', isDemo: false, dataOrigin: 'real' };
+const realTeacherOwnerForLists = { _id: 'teacher-user-real', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+const demoPackage = { _id: 'package-demo', studentId: 'student-demo', teacherId: 'teacher-demo', status: 'active', isDemo: true, dataOrigin: 'demo' };
+const realPackage = { _id: 'package-real', studentId: 'student-real', teacherId: 'teacher-real', status: 'active', isDemo: false, dataOrigin: 'real' };
+const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+const realBooking = { _id: 'booking-real', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
+
+test('student demo preview lists only demo teachers', async () => {
+  const result = await invokeCloudFunction('student', { action: 'listTeachers', previewStudentId: demoStudentOwner._id, dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists]
+  });
+  assert.deepEqual(result.teachers.map(row => row._id), ['teacher-demo']);
+});
+
+test('student demo preview lists only demo packages', async () => {
+  const result = await invokeCloudFunction('student', { action: 'listMyPackages', previewStudentId: demoStudentOwner._id, dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage]
+  });
+  assert.deepEqual(result.packages.map(row => row._id), ['package-demo']);
+});
+
+test('teacher demo preview dashboard counts only demo packages and bookings', async () => {
+  const result = await invokeCloudFunction('teacher', { action: 'getDashboard', previewTeacherId: demoTeacherForLists._id, dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking],
+    app_config: { 'global_config': {} }
+  });
+  assert.equal(result.stats.activePackages, 1);
+  assert.equal(result.stats.pendingTeacher, 1);
 });

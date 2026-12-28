@@ -99,3 +99,11 @@ test('student and teacher mode filters reject a target identity from another mod
  assert.throws(()=>filterStudentDataForMode({student:f.users.find(x=>x._id==='demo-teacher-user'),packages:f.packages,bookings:f.bookings,teachers:f.teachers,teacherUsers:f.users.filter(x=>x.role==='teacher'),mode:'demo'}),/identity does not match data mode/i);
  assert.throws(()=>filterTeacherDataForMode({teacher:f.teachers.find(x=>x._id==='demo-teacher'),teacherOwner:f.users.find(x=>x._id==='demo-teacher-user'),students:f.users.filter(x=>x.role==='student'),packages:f.packages,bookings:f.bookings,mode:'real'}),/identity does not match data mode/i);
 });
+
+
+test('public teacher discovery selects only teachers and owners in the requested mode', () => {
+ const { filterPublicTeachersForMode } = require('../cloudfunctions/student/dataIsolation');
+ const f = fixtures();
+ assert.deepEqual(filterPublicTeachersForMode(f.teachers, f.users, 'real').map(row => row._id), ['real-teacher']);
+ assert.deepEqual(filterPublicTeachersForMode(f.teachers, f.users, 'demo').map(row => row._id), ['demo-teacher']);
+});
