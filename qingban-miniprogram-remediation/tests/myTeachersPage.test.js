@@ -11,6 +11,7 @@ test('teacher plaza cards expose trial booking, selection/cancel-selection and f
   const plaza=read('miniprogram/pages/student/index/index.js');
   const plazaWxml=read('miniprogram/pages/student/index/index.wxml');
   const detail=read('miniprogram/pages/student/detail/index.js');
+  const detailWxml=read('miniprogram/pages/student/detail/index.wxml');
   assert.match(card,/约试听课/);
   assert.match(card,/选择老师/);
   assert.match(card,/取消选择/);
@@ -23,7 +24,8 @@ test('teacher plaza cards expose trial booking, selection/cancel-selection and f
   assert.match(plazaWxml,/bind:booktrial/);
   assert.match(plazaWxml,/bind:clearselection/);
   assert.match(plazaWxml,/canWriteActions/);
-  assert.match(card,/teacher.canBook !== false/);
+  assert.match(card,/teacher.canBook !== false \|\| teacher.isSelected/);
+  assert.match(detailWxml,/canBook && !isSelected/);
   assert.match(detail,/requestedBookingType/);
 });
 
@@ -36,6 +38,7 @@ test('My Teachers page is registered and displays selected/favorite teachers, vi
   assert.match(page,/action:'listMyTeachers'/);
   assert.match(page,/action:'clearSelectedTeacher'/);
   assert.match(wxml,/item\.availableSlots/);
+  assert.match(wxml,/item\.availabilityLabel/);
   assert.match(wxml,/item\.portfolioVideos/);
   assert.match(wxml,/item\.packages/);
   assert.match(wxml,/当前选择/);
