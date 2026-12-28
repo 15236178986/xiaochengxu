@@ -214,3 +214,44 @@ test('admin dashboard rejects invalid data mode instead of falling back to real 
   assert.equal(result.ok, false);
   assert.match(result.message, /invalid data mode/i);
 });
+
+
+test('admin demo mode fails closed for writes not yet mode-safe', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'auditTeacher', teacherId: 'teacher-demo', auditStatus: 'approved', dataMode: 'demo' }, {});
+  assert.equal(result.ok, false);
+  assert.match(result.message, /尚未完成示例数据全链路隔离/);
+});
+
+test('admin demo mode blocks global configuration writes', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'updateConfig', wecomInviteText: 'unsafe', dataMode: 'demo' }, {});
+  assert.equal(result.ok, false);
+  assert.match(result.message, /尚未完成示例数据全链路隔离/);
+});
+
+test('admin lesson log versions are scoped to a booking in the selected mode', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'listLessonLogVersions', bookingId: 'booking-demo', dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking],
+    lesson_log_versions: [
+      { _id: 'version-demo', bookingId: 'booking-demo', version: 1, isDemo: true, dataOrigin: 'demo' },
+      { _id: 'version-real', bookingId: 'booking-demo', version: 2, isDemo: false, dataOrigin: 'real' },
+      { _id: 'version-unmarked', bookingId: 'booking-demo', version: 3 }
+    ]
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.versions.map(row => row._id), ['version-demo', 'version-unmarked']);
+});
+
+test('admin lesson log versions reject a booking from another mode', async () => {
+  const result = await invokeCloudFunction('admin', { action: 'listLessonLogVersions', bookingId: 'booking-real', dataMode: 'demo' }, {
+    users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
+    teachers: [demoTeacherForLists, realTeacherForLists],
+    packages: [demoPackage, realPackage],
+    bookings: [demoBooking, realBooking],
+    lesson_log_versions: [{ _id: 'version-real', bookingId: 'booking-real', version: 1, isDemo: false, dataOrigin: 'real' }]
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /不属于当前数据模式/);
+});

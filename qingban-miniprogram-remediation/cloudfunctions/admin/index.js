@@ -50,7 +50,39 @@ exports.main = async (event) => {
   const nowIso = now.toISOString();
 
   try {
+    const dataMode = event && event.dataMode !== undefined ? event.dataMode : 'real';
+    if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('invalid data mode: expected real or demo');
     const adminUser = await requireAdmin(openid);
+    const demoModeWriteActions = new Set([
+      'auditTeacher', 'recordViolation', 'generateInviteCode',
+      'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota',
+      'correctCompletedLesson', 'resetUserBinding', 'assignOrRenewPackage',
+      'confirmClosePackage', 'reviewLessonLog', 'recallLessonLog',
+      'voidLessonLog', 'updateConfig'
+    ]);
+    if (dataMode === 'demo' && demoModeWriteActions.has(action)) {
+      return { ok: false, message: '该管理操作尚未完成示例数据全链路隔离，已拒绝执行；未修改任何数据。' };
+    }
+    const assertBookingInMode = async bookingId => {
+      if (!bookingId) throw new Error('缺少课程记录ID');
+      const [bookingRes, usersRes, teachersRes, packagesRes] = await Promise.all([
+        db.collection('bookings').doc(bookingId).get(),
+        getAllRows(db, 'users'),
+        getAllRows(db, 'teachers'),
+        getAllRows(db, 'packages')
+      ]);
+      const booking = bookingRes && bookingRes.data;
+      const scoped = demoData.filterDataForMode({
+        users: usersRes.data || [],
+        teachers: teachersRes.data || [],
+        packages: packagesRes.data || [],
+        bookings: booking ? [booking] : []
+      }, dataMode);
+      if (!scoped.bookings.some(row => row._id === bookingId)) {
+        throw new Error('课程记录不属于当前数据模式，或关联身份不完整；已拒绝操作');
+      }
+      return booking;
+    };
     if (action === 'listDemoData') return await demoData.list(db);
     if (action === 'previewDeleteDemoData') return await demoData.previewDelete(db, openid);
     if (action === 'tagKnownDemoRecords') { if (event.confirm !== true) return {ok:false,message:'需要确认后才能标记示例数据'}; return await demoData.tagKnownDemoRecords(db, openid); }
@@ -361,6 +393,7 @@ exports.main = async (event) => {
       return { ok:true, ...result, message:result.alreadyApplied?'该次赠课额度已发放，无需重复操作':'赠课额度已发放' };
     }
     if (action === 'correctCompletedLesson') {
+      await assertBookingInMode(event.bookingId);
       const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso);
       return {ok:true,...result,message:'原记录已冲正并创建更正记录'};
     }
@@ -472,19 +505,24 @@ exports.main = async (event) => {
       return { ok: true, bookings };
     }
     if (action === 'listLessonLogVersions') {
+      await assertBookingInMode(event.bookingId);
       const res = await getAllRows(db, 'lesson_log_versions', { bookingId: event.bookingId });
-      return { ok: true, versions: (res.data || []).sort((a, b) => Number(b.version) - Number(a.version)) };
+      const versions = (res.data || []).filter(row => demoData.belongsToMode(row, dataMode, dataMode === 'demo'));
+      return { ok: true, versions: versions.sort((a, b) => Number(b.version) - Number(a.version)) };
     }
     if (action === 'reviewLessonLog') {
       const { bookingId, decision, reason } = event;
+      await assertBookingInMode(bookingId);
       const result = await lessonFlow.review(bookingId, decision, reason, (await requireAdmin(openid))._id, nowIso);
       return { ok: true, ...result, message: result.autoReleased ? '审核已超过24小时，系统自动放行，家长有48小时确认' : (decision === 'approve' ? '已放行，家长有48小时确认' : '已驳回，等待教师修改') };
     }
     if (action === 'recallLessonLog') {
+      await assertBookingInMode(event.bookingId);
       await lessonFlow.recall(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso);
       return { ok: true, message: '已追回，重新进入审核流程' };
     }
     if (action === 'voidLessonLog') {
+      await assertBookingInMode(event.bookingId);
       await lessonFlow.voidLesson(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso, event.restoreFormalCredit);
       return { ok: true, message: '回执已作废' };
     }
