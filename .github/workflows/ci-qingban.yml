@@ -12,6 +12,7 @@ on:
   pull_request:
     branches:
       - main
+      - qb-pr4-wave9-global-mode-ui-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
