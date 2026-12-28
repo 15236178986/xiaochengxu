@@ -1,5 +1,6 @@
 <view class="page-wrap">
-  <view class="admin-back-bar" wx:if="{{isRealAdmin}}"><text class="admin-back-label">当前为管理员预览视角</text><view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view></view>\n  <view wx:if="{{isDemoPreview}}" class="tip-box">当前为示例数据预览，取消预约和确认消课仅影响示例数据。</view>
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}"><text class="admin-back-label">当前为管理员预览视角</text><view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view></view>
+  <view wx:if="{{isDemoPreview}}" class="tip-box">当前为示例数据预览，取消预约和确认消课仅影响示例数据。</view>
   <view class="section-title">我的预约与课堂回执</view>
   <block wx:if="{{bookings.length > 0}}">
     <view class="card" wx:for="{{bookings}}" wx:key="_id">
