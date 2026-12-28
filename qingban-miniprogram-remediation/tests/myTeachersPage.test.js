@@ -52,8 +52,8 @@ test('backend persists teacher selection and favorites in the mode-scoped studen
   assert.match(student,/action === 'selectTeacher'/);
   assert.match(student,/action === 'clearSelectedTeacher'/);
   assert.match(student,/favoriteTeacherIdsBefore/);
-  assert.match(student,/selectedTeacherIdBefore/);
-  assert.match(auth,/newUser\.favoriteTeacherIds = \[\]/);
+  assert.match(student,/selectedTeacherIdBefore/);\n  assert.match(student,/selectedTeacherIdsBefore/);
+  assert.match(auth,/newUser\.favoriteTeacherIds = \[\]/);\n  assert.match(auth,/newUser\.selectedTeacherIds = \[\]/);
   assert.match(operation,/student_favorite_teacher:'收藏教师'/);
   assert.match(operation,/student_select_teacher:'选择教师'/);
 });
