@@ -1,5 +1,29 @@
 const {filterStudentDataForMode,filterPublicTeachersForMode,isRecordForMode}=require('./dataIsolation');
 const {sanitizeTeacher}=require('./teacherProfileSerializer');
+function normalizeSelectedTeacherIds(student={}){
+  const ids=Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds.filter(Boolean):[];
+  if(student.selectedTeacherId&&!ids.includes(student.selectedTeacherId))ids.push(student.selectedTeacherId);
+  return ids;
+}
+function addSelectedTeacherId(student,teacherId){
+  const before=normalizeSelectedTeacherIds(student);
+  if(before.includes(teacherId))return {before,after:before,primary:student.selectedTeacherId||teacherId,changed:false};
+  const after=[...before,teacherId];
+  return {before,after,primary:teacherId,changed:true};
+}
+function removeSelectedTeacherId(student,teacherId){
+  const before=normalizeSelectedTeacherIds(student);
+  const after=teacherId?before.filter(id=>id!==teacherId):[];
+  const oldPrimary=student.selectedTeacherId||'';
+  const primary=oldPrimary&&after.includes(oldPrimary)?oldPrimary:(after[after.length-1]||'');
+  return {before,after,primary,changed:after.length!==before.length};
+}
+function toggleFavoriteTeacherId(student,teacherId){
+  const before=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds.filter(Boolean):[];
+  const wasFavorite=before.includes(teacherId);
+  const after=wasFavorite?before.filter(id=>id!==teacherId):[...before,teacherId];
+  return {before,after,isFavorite:!wasFavorite,changed:true};
+}
 function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='real'}={}){
   const scoped=filterStudentDataForMode({student,teachers,teacherUsers,packages,bookings:[],mode});
   const usersById=new Map((Array.isArray(teacherUsers)?teacherUsers:[]).filter(Boolean).map(row=>[row._id,row]));
@@ -10,8 +34,7 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
   });
   const publicIds=new Set(filterPublicTeachersForMode(validTeachers,teacherUsers,mode).map(row=>row._id));
   const favoriteIds=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds.filter(Boolean):[];
-  const selectedIds=Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds.filter(Boolean):[];
-  if(student.selectedTeacherId&&!selectedIds.includes(student.selectedTeacherId))selectedIds.push(student.selectedTeacherId);
+  const selectedIds=normalizeSelectedTeacherIds(student);
   const packageIds=new Set(scoped.packages.map(pkg=>pkg.teacherId));
   const teacherIds=new Set([...favoriteIds,...selectedIds,...packageIds].filter(Boolean));
   const packagesByTeacher=new Map();
@@ -46,4 +69,4 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
     return score(a)-score(b)||String(a.name||'').localeCompare(String(b.name||''));
   });
 }
-module.exports={buildMyTeachers};
+module.exports={buildMyTeachers,normalizeSelectedTeacherIds,addSelectedTeacherId,removeSelectedTeacherId,toggleFavoriteTeacherId};
