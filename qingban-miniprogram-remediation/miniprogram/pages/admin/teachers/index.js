@@ -1,4 +1,5 @@
 const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
+const { resolveCloudMedia } = require('../../../utils/cloudMedia');
 
 function decorateTeacher(teacher) {
   const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
@@ -110,6 +111,7 @@ Page({
       giftGranting: false
     });
     if (panel === 'data') this.loadTeacherPanelData(teacher._id);
+    if (panel === 'profile') this.loadTeacherProfileMedia(teacher);
   },
   onSelectTeacher(e) {
     if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
@@ -124,6 +126,21 @@ Page({
     const teacher = this.data.teachers.find((x) => x._id === id);
     if (!teacher) return;
     this.openTeacherPanel(teacher, panel);
+  },
+  async loadTeacherProfileMedia(teacher) {
+    const images = Array.isArray(teacher.portfolioImages) && teacher.portfolioImages.length
+      ? teacher.portfolioImages
+      : (teacher.photoUrl ? [{ id:'legacy-photo', url:teacher.photoUrl, title:'形象照' }] : []);
+    const videos = Array.isArray(teacher.portfolioVideos) && teacher.portfolioVideos.length
+      ? teacher.portfolioVideos
+      : (teacher.videoUrl ? [{ id:'legacy-video', title:teacher.videoTitle || '原试讲视频', description:'', url:teacher.videoUrl, code:teacher.videoCode || '', duration:teacher.videoDuration || '' }] : []);
+    const [displayImages, displayVideos] = await Promise.all([
+      resolveCloudMedia(images, ['url']),
+      resolveCloudMedia(videos, ['coverUrl'])
+    ]);
+    if (this.data.selected && this.data.selected._id === teacher._id && this.data.activePanel === 'profile') {
+      this.setData({ selected: { ...this.data.selected, portfolioImages:displayImages, portfolioVideos:displayVideos } });
+    }
   },
   async loadTeacherPanelData(teacherId) {
     this.setData({ teacherPanelLoading: true, teacherPanelData: null });
@@ -204,6 +221,11 @@ Page({
   },
   goNav(e) {
     wx.reLaunch({ url: e.currentTarget.dataset.url });
+  },
+  onCopyProfileVideo(e) {
+    const text = e.currentTarget.dataset.text || '';
+    if (!text) return;
+    wx.setClipboardData({ data:text, success:()=>wx.showToast({ title:'已复制视频链接', icon:'success' }) });
   },
   onPreviewPublicProfile() {
     const target = this.data.selected;
