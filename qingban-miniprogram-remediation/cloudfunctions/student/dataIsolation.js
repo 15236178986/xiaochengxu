@@ -98,7 +98,7 @@ function filterStudentOperationalPackages(packages, studentId, teachers, teacher
 function filterStudentOperationalBookings(bookings, studentId, teachers, teacherUsers, packages) {
   const teachersById = indexById(teachers);
   const usersById = indexById(teacherUsers);
-  const packagesById = indexById(packages);
+  const packagesById = indexById((Array.isArray(packages) ? packages : []).filter(pkg => pkg && pkg.status !== 'deleted'));
   return (Array.isArray(bookings) ? bookings : []).filter(booking => {
     if (!booking || !isRecordForMode(booking, 'real') || booking.studentId !== studentId) return false;
     if (!hasOperationalTeacher(booking.teacherId, teachersById, usersById)) return false;
