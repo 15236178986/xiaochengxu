@@ -3,7 +3,7 @@
     <text class="admin-back-label">当前为管理员预览视角</text>
     <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
   </view>
-  <view class="section-title">我的老师（正课课时包）</view>
+  <view class="section-title">我的课时包（正课）</view>
   <block wx:if="{{packages.length > 0}}">
     <view class="card" wx:for="{{packages}}" wx:key="_id">
       <view class="row-between">
