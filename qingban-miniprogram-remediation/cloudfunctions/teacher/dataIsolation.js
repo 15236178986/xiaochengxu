@@ -47,7 +47,7 @@ function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packag
   const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode));
   const packageIds = new Set(modePackages.map(row => row._id));
   const modeBookings = bookings.filter(row => {
-    if (!row || row.teacherId !== teacher._id || !studentIds.has(row.studentId) || !isRecordForMode(row, mode, mode === 'demo')) return false;
+    if (!row || row.teacherId !== teacher._id || !studentIds.has(row.studentId) || !isRecordForMode(row, mode)) return false;
     if (row.packageId) return packageIds.has(row.packageId);
     return row.type !== 'formal';
   });
