@@ -82,7 +82,7 @@ test('administrator operational guards reject conflicting or incomplete real mar
   assert.throws(() => guard.assertOperationalPackage({ ...pkg, isDemo: true }), /未明确归属真实数据/);
 });
 
-test('admin lesson workflow reuses the shared real-data marker precedence', () => {
+test('admin lesson workflow reuses the shared explicit real-data marker guard', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/lessonFlow.js'), 'utf8');
