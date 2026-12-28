@@ -88,6 +88,10 @@
               </view>
             </view>
             <view class="detail-section">
+              <view class="section-title">教师操作记录（{{teacherPanelData.operationHistory.length}}）</view>
+              <view class="section-sub" wx:for="{{teacherPanelData.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}}</view>
+              <view class="section-title">赠课额度记录（{{teacherPanelData.teacherGiftHistory.length}}）</view>
+              <view class="section-sub" wx:for="{{teacherPanelData.teacherGiftHistory}}" wx:key="index">{{item.action}} · {{item.delta}} · {{item.by}} · {{item.at}}</view>
               <view class="section-title">课时汇总</view>
               <view class="section-sub">总 {{teacherPanelData.stats.totalLessons}} · 剩余 {{teacherPanelData.stats.remainingLessons}} · 待确认 {{teacherPanelData.stats.pendingLessons}} · 已消 {{teacherPanelData.stats.usedLessons}} · 爽约 {{teacherPanelData.stats.noShowLessons}} · 已作废 {{teacherPanelData.stats.voidedLessons}}</view>
             </view>
