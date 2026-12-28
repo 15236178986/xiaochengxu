@@ -16,7 +16,8 @@
     "pages/admin/codes/index",
     "pages/admin/examples/index",
     "pages/admin/bookings/index",
-    "pages/admin/data-center/index"
+    "pages/admin/data-center/index",
+    "pages/admin/operation-log/index"
   ],
   "window": {
     "navigationBarTitleText": "青伴课堂",
