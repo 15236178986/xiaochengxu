@@ -69,7 +69,7 @@ exports.main = async (event) => {
       const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
       const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
       const usersById = new Map(allUsers.map(user => [user._id, user]));
-      const list = (isPreviewAdmin
+      let list = (isPreviewAdmin
         ? filterPublicTeachersForMode(teachers, allUsers, previewMode)
         : teachers.filter(t => {
           const owner = usersById.get(t.userId);
