@@ -40,6 +40,8 @@ function createDb() {
     subjects: ['数学'],
     grades: ['初中'],
     auditStatus: 'approved',
+    isDemo: false,
+    dataOrigin: 'real',
     teacherGiftQuota: 3,
     internalGrade: 'A',
     internalScore: 95
