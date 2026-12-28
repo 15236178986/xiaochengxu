@@ -135,9 +135,27 @@ exports.main = async (event) => {
     }
 
     if (action === 'updateProfile') {
-      if (isPreviewAdmin) {
+      if (isPreviewAdmin && (!canWritePreview || previewMode !== 'demo')) {
         return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
       }
+      const updateResult = await db.runTransaction(async tx => {
+        const currentTeacherResult = await tx.collection('teachers').doc(currentTeacher._id).get();
+        const currentTeacher = currentTeacherResult.data;
+        if (!currentTeacher || currentTeacher._id !== currentTeacher._id) throw Error('教师档案不存在，已停止更新');
+        if (isPreviewAdmin) {
+          const ownerResult = await tx.collection('users').doc(currentTeacher.userId || '').get();
+          const owner = ownerResult.data;
+          if (previewMode !== 'demo' || !canWritePreview ||
+              !isRecordForMode(currentTeacher, 'demo') ||
+              !owner || owner.role !== 'teacher' || owner.teacherId !== currentTeacher._id ||
+              !isRecordForMode(owner, 'demo')) {
+            throw Error('教师档案或账号不属于当前示例数据，已停止更新');
+          }
+        } else if (!isRecordForMode(currentTeacher, 'real') ||
+                   currentTeacher.userId !== user._id ||
+                   user.role !== 'teacher' || !isRecordForMode(user, 'real')) {
+          throw Error('仅允许教师本人更新明确归属真实数据的档案');
+        }
       const {
         schoolTag, gradeYear, education, degree, teachingExperience, specialties, subjects, grades, mode, tagline, bio,
         availableSlots, highlights, themeColor,
@@ -150,8 +168,8 @@ exports.main = async (event) => {
       const rawImages = Array.isArray(portfolioImages) ? portfolioImages.slice(0,12) : undefined;
       const rawVideos = Array.isArray(portfolioVideos) ? portfolioVideos.slice(0,20) : undefined;
       const existingVideoUrls = new Set([
-        ...(Array.isArray(teacher.portfolioVideos) ? teacher.portfolioVideos.map(item => item && item.url) : []),
-        teacher.videoUrl
+        ...(Array.isArray(currentTeacher.portfolioVideos) ? currentTeacher.portfolioVideos.map(item => item && item.url) : []),
+        currentTeacher.videoUrl
       ].filter(Boolean));
       if (rawImages && rawImages.some(x => x && x.url && !cleanUrl(x.url))) return {ok:false,message:'形象图片地址无效，请重新上传'};
       if (rawVideos && rawVideos.some(x => x && x.coverUrl && !cleanUrl(x.coverUrl))) return {ok:false,message:'视频封面地址无效，请重新上传'};
@@ -168,20 +186,20 @@ exports.main = async (event) => {
       }
 
       const updateData = {
-        schoolTag: schoolTag !== undefined ? cleanStr(schoolTag, 60) : teacher.schoolTag,
-        gradeYear: gradeYear !== undefined ? cleanStr(gradeYear, 30) : teacher.gradeYear,
-        education: education !== undefined ? cleanStr(education, 80) : teacher.education,
-        degree: degree !== undefined ? cleanStr(degree, 80) : teacher.degree,
-        teachingExperience: teachingExperience !== undefined ? cleanStr(teachingExperience, 1200) : teacher.teachingExperience,
-        specialties: Array.isArray(specialties) ? specialties.slice(0, 20).map(s => cleanStr(s, 40)).filter(Boolean) : teacher.specialties,
-        subjects: Array.isArray(subjects) ? subjects.map((s) => cleanStr(s, 20)).filter(Boolean) : teacher.subjects,
-        grades: Array.isArray(grades) ? grades.map((s) => cleanStr(s, 20)).filter(Boolean) : teacher.grades,
-        mode: cleanStr(mode, 40) || teacher.mode || '线上腾讯会议',
-        tagline: tagline !== undefined ? cleanStr(tagline, 120) : teacher.tagline,
-        bio: bio !== undefined ? cleanStr(bio, 800) : teacher.bio,
-        availableSlots: Array.isArray(availableSlots) ? availableSlots.map((s) => cleanStr(s, 40)).filter(Boolean) : teacher.availableSlots,
-        highlights: Array.isArray(highlights) ? highlights.map((s) => cleanStr(s, 24)).filter(Boolean) : teacher.highlights,
-        themeColor: cleanStr(themeColor, 20) || teacher.themeColor || '#0F766E',
+        schoolTag: schoolTag !== undefined ? cleanStr(schoolTag, 60) : currentTeacher.schoolTag,
+        gradeYear: gradeYear !== undefined ? cleanStr(gradeYear, 30) : currentTeacher.gradeYear,
+        education: education !== undefined ? cleanStr(education, 80) : currentTeacher.education,
+        degree: degree !== undefined ? cleanStr(degree, 80) : currentTeacher.degree,
+        teachingExperience: teachingExperience !== undefined ? cleanStr(teachingExperience, 1200) : currentTeacher.teachingExperience,
+        specialties: Array.isArray(specialties) ? specialties.slice(0, 20).map(s => cleanStr(s, 40)).filter(Boolean) : currentTeacher.specialties,
+        subjects: Array.isArray(subjects) ? subjects.map((s) => cleanStr(s, 20)).filter(Boolean) : currentTeacher.subjects,
+        grades: Array.isArray(grades) ? grades.map((s) => cleanStr(s, 20)).filter(Boolean) : currentTeacher.grades,
+        mode: cleanStr(mode, 40) || currentTeacher.mode || '线上腾讯会议',
+        tagline: tagline !== undefined ? cleanStr(tagline, 120) : currentTeacher.tagline,
+        bio: bio !== undefined ? cleanStr(bio, 800) : currentTeacher.bio,
+        availableSlots: Array.isArray(availableSlots) ? availableSlots.map((s) => cleanStr(s, 40)).filter(Boolean) : currentTeacher.availableSlots,
+        highlights: Array.isArray(highlights) ? highlights.map((s) => cleanStr(s, 24)).filter(Boolean) : currentTeacher.highlights,
+        themeColor: cleanStr(themeColor, 20) || currentTeacher.themeColor || '#0F766E',
         updatedAt: nowIso
       };
 
@@ -235,12 +253,14 @@ exports.main = async (event) => {
         updateData.videoLabel = provider.label;
       }
       if (videoCode !== undefined && !rawVideos) updateData.videoCode = cleanStr(videoCode, 30) || cleanStr(extractShareCode(rawVideo), 30);
-      else if (rawVideo && !rawVideos) updateData.videoCode = cleanStr(extractShareCode(rawVideo), 30) || teacher.videoCode || '';
+      else if (rawVideo && !rawVideos) updateData.videoCode = cleanStr(extractShareCode(rawVideo), 30) || currentTeacher.videoCode || '';
       if (videoDuration !== undefined && !rawVideos) updateData.videoDuration = cleanStr(videoDuration, 30);
       if (videoCoverUrl !== undefined && !rawVideos) updateData.videoCoverUrl = cleanUrl(videoCoverUrl);
 
-      await db.collection('teachers').doc(teacher._id).update({ data: updateData });
+      await tx.collection('teachers').doc(currentTeacher._id).update({ data: updateData });
       return { ok: true, message: '名片与档案已更新' };
+      });
+      return updateResult;
     }
 
     if (action === 'listStudents') {
