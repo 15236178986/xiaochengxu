@@ -410,9 +410,12 @@ exports.main = async (event) => {
     }
 
     if (action === 'submitLessonLog') {
-      if (isPreviewAdmin) return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
+        return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
+      }
       const { bookingId, lessonLog } = event;
-      const result = await lessonFlow.submit(bookingId, teacher._id, lessonLog, nowIso);
+      const result = await lessonFlow.submit(bookingId, teacher._id, lessonLog, nowIso, mode, teacherOwner && teacherOwner._id);
       return { ok: true, ...result, message: '回执已提交，等待管理员审核' };
     }
     if (action === 'submitLessonLogLegacyDisabled') {
