@@ -500,9 +500,12 @@ exports.main = async (event) => {
     }
 
     if (action === 'confirmLesson') {
-      if (isPreviewAdmin) return { ok: false, message: '管理员预览模式不可代确认' };
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
+        return { ok: false, message: '当前预览模式只允许确认隔离的示例课程' };
+      }
       const { bookingId } = event;
-      const result = await lessonFlow.complete(bookingId, 'parent', nowIso, student._id);
+      const result = await lessonFlow.complete(bookingId, 'parent', nowIso, student._id, mode);
       return result ? { ok: true, message: '已确认消课' } : { ok: false, message: '该回执已处理或不在待确认状态' };
     }
     if (action === 'confirmLessonLegacyDisabled') {
