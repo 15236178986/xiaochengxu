@@ -33,6 +33,9 @@ Page({
     filteredTeachers: [],
     selected: null,
     detailModalVisible: false,
+    activePanel: 'management',
+    teacherPanelData: null,
+    teacherPanelLoading: false,
     gradeInput: 'A',
     scoreInput: '88',
     evalNoteInput: '',
@@ -93,23 +96,47 @@ Page({
   onSelectFilter(e) {
     this.setData({ activeFilter: e.currentTarget.dataset.key }, () => this.applyFilter());
   },
+  openTeacherPanel(teacher, panel) {
+    this.setData({
+      selected: teacher,
+      detailModalVisible: true,
+      activePanel: panel || 'management',
+      teacherPanelData: panel === 'data' ? this.data.teacherPanelData : null,
+      gradeInput: (teacher.internal && teacher.internal.internalGrade) || 'A',
+      scoreInput: String((teacher.internal && teacher.internal.internalScore) || 85),
+      evalNoteInput: (teacher.internal && teacher.internal.trialEvalNote) || '',
+      giftQuotaInput: '1',
+      giftGrantRequestId: '',
+      giftGranting: false
+    });
+    if (panel === 'data') this.loadTeacherPanelData(teacher._id);
+  },
   onSelectTeacher(e) {
     if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
     const id = e.currentTarget.dataset.id;
-    const t = this.data.teachers.find((x) => x._id === id);
-    if (!t) return;
-    this.setData({
-      selected: t,
-      detailModalVisible: true,
-      gradeInput: (t.internal && t.internal.internalGrade) || 'A',
-      scoreInput: String((t.internal && t.internal.internalScore) || 85),
-      evalNoteInput: (t.internal && t.internal.trialEvalNote) || '',
-      giftQuotaInput: '1',
-    giftGrantRequestId: '',
-    giftGranting: false
-    });
+    const teacher = this.data.teachers.find((x) => x._id === id);
+    if (teacher) this.openTeacherPanel(teacher, 'management');
   },
-  onCloseDetails() { if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' }); this.setData({ detailModalVisible: false }); },
+  onOpenTeacherPanel(e) {
+    if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
+    const id = e.currentTarget.dataset.id;
+    const panel = e.currentTarget.dataset.panel || 'management';
+    const teacher = this.data.teachers.find((x) => x._id === id);
+    if (!teacher) return;
+    this.openTeacherPanel(teacher, panel);
+  },
+  async loadTeacherPanelData(teacherId) {
+    this.setData({ teacherPanelLoading: true, teacherPanelData: null });
+    const res = await callCloud('admin', { action: 'getTeacherPanelData', teacherId });
+    if (this.data.selected && this.data.selected._id === teacherId && this.data.activePanel === 'data') {
+      this.setData({ teacherPanelLoading: false, teacherPanelData: res.ok ? res : null });
+      if (!res.ok) wx.showToast({ title: res.message || '教师数据读取失败', icon: 'none' });
+    }
+  },
+  onCloseDetails() {
+    if (this.data.giftGranting || this.data.giftGrantRequestId) return wx.showToast({ title: '请先确认上一次赠课发放结果', icon: 'none' });
+    this.setData({ detailModalVisible: false, activePanel: 'management', teacherPanelData: null });
+  },
   noop() {},
   onInput(e) {
     const field = e.currentTarget.dataset.field;
