@@ -54,8 +54,8 @@ test('teacher mutations reject demo-linked booking and package records', () => {
   assert.match(respond, /!isRecordForMode\(b, mode\)/);
   assert.match(respond, /assertTeacherForMode\(tx, teacher\._id, mode/);
   assert.match(respond, /assertStudentForMode\(tx, b\.studentId, mode\)/);
-  assert.match(lessonFlow, /if\s*\(\s*isDemoRecord\(b\)\s*\)\s*throw Error\('示例课程不可提交回执'\)/);
-  assert.match(lessonFlow, /if\(!student\|\|isDemoRecord\(student\)\)/);
+  assert.match(lessonFlow, /assertOperationalBooking\(tx, booking, mode, expectedTeacherOwnerId\)/);
+  assert.match(lessonFlow, /!isRecordForMode\(student, mode\)/);
 });
 
 test('admin and automatic lesson transitions validate operational ownership', () => {
