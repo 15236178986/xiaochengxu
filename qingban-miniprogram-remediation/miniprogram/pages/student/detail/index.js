@@ -23,6 +23,7 @@ Page({
     isRealAdmin: false,
     isDemoPreview: false,
     canWriteStudentActions: true,
+    canBook: true,
     teacherId: '',
     teacher: null,
     activePackages: [],
@@ -82,6 +83,7 @@ Page({
       const firstPkg = (res.activePackages && res.activePackages[0]) ? res.activePackages[0]._id : '';
       this.setData({
         teacher,
+        canBook:res.canBook!==false,
         activePackages: res.activePackages || [],
         quota: res.quota || this.data.quota,
         selectedSubject: firstSub,
@@ -92,6 +94,13 @@ Page({
         selectedVideo: portfolioVideos[0] || null
       });
     }
+  },
+  async onToggleFavorite() {
+    if(!this.data.canWriteStudentActions)return wx.showToast({title:'真实数据管理员预览仅支持查看',icon:'none'});
+    const res=await callCloud('student',{action:'toggleFavoriteTeacher',teacherId:this.data.teacherId});
+    if(!res.ok)return wx.showToast({title:res.message||'收藏操作失败',icon:'none'});
+    this.setData({teacher:{...this.data.teacher,isFavorite:res.isFavorite}});
+    wx.showToast({title:res.message||'收藏状态已更新',icon:'success'});
   },
   onOpenVideoModal(e) {
     const videos = (this.data.teacher && this.data.teacher.portfolioVideos) || [];
@@ -142,6 +151,7 @@ Page({
     this.setData({ selectedPackageId: e.currentTarget.dataset.id });
   },
   async onSubmitBooking() {
+    if(!this.data.canBook)return wx.showToast({title:'该老师当前不可预约',icon:'none'});
     const { teacherId, selectedSubject, bookingType, scheduledAt, selectedPackageId } = this.data;
     if (bookingType === 'formal' && !selectedPackageId) {
       wx.showToast({ title: '请先选择正课课时包', icon: 'none' });
