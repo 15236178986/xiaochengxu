@@ -237,7 +237,25 @@ exports.main = async (event) => {
         ok: true,
         bookings: operationalBookings.map(b => {
           const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b;
-          return ['pending_review', 'revision_required'].includes(b.status) ? { ...safe, lessonLog: null } : safe;
+          const completedAt = b.confirmedAt || b.completedAt || b.consumedAt || '';
+          const completedMs = completedAt ? Date.parse(completedAt) : NaN;
+          const expiryMs = Number.isFinite(completedMs) ? completedMs + 7 * 86400000 : null;
+          const hasReplay = Boolean(b.lessonLog && b.lessonLog.replayLink);
+          const isCompleted = ['completed', 'reversed'].includes(b.status);
+          const replayExpiryUnknown = hasReplay && isCompleted && expiryMs === null;
+          const replayExpired = hasReplay && isCompleted &&
+            (expiryMs === null || Date.parse(nowIso) >= expiryMs);
+          let lessonLog = ['pending_review', 'revision_required'].includes(b.status)
+            ? null
+            : (b.lessonLog ? { ...b.lessonLog } : b.lessonLog);
+          if (lessonLog && replayExpired) lessonLog.replayLink = '';
+          return {
+            ...safe,
+            lessonLog,
+            replayExpiryAt: expiryMs === null ? '' : new Date(expiryMs).toISOString(),
+            replayExpired,
+            replayExpiryUnknown
+          };
         })
       };
     }
