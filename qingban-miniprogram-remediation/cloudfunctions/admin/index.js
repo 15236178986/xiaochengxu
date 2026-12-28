@@ -10,6 +10,8 @@ const { buildTeacherPanelData } = require('./teacherPanelData');
 const { buildDataCenterData, filterLessonLogVersionsForMode } = require('./dataCenter');
 const { buildStudentPanelData } = require('./studentPanelData');
 const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
+const { buildOperationLog } = require('./operationLog');
+const { createOperationLogWorkbookBuffer } = require('./operationLogExport');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -50,6 +52,32 @@ function withinRange(isoStr, startDate, endDate) {
 function isDemoRecord(row) {
   if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
+}
+
+async function getModeOperationLogRows(db, dataMode, adminUser) {
+  const [uRes,tRes,tiRes,pRes,bRes,cRes] = await Promise.all([
+    getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
+    getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'invite_codes')
+  ]);
+  const scoped = demoData.filterDataForMode({
+    users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
+    packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[]
+  },dataMode);
+  return buildOperationLog({...scoped,admin:adminUser,mode:dataMode});
+}
+
+function filterOperationLogRows(rows,event={}) {
+  const query=String(event.query||'').trim().toLowerCase();
+  const objectType=String(event.objectType||'').trim();
+  const operatorRole=String(event.operatorRole||'').trim();
+  return rows.filter(row=>{
+    if(objectType && objectType!=='all' && row.objectType!==objectType)return false;
+    if(operatorRole && operatorRole!=='all' && row.operatorRole!==operatorRole)return false;
+    if(event.startDate && !withinRange(row.operatedAt,event.startDate,''))return false;
+    if(event.endDate && !withinRange(row.operatedAt,'',event.endDate))return false;
+    if(query && ![row.objectType,row.objectName,row.objectId,row.operatorId,row.operatorName,row.operatorRole,row.operationType,row.actionCode].some(value=>String(value||'').toLowerCase().includes(query)))return false;
+    return true;
+  });
 }
 exports.main = async (event) => {
   const { action } = event || {};
@@ -194,6 +222,35 @@ exports.main = async (event) => {
       const fileName=`青伴课堂_${pageType}_${datePart}.xlsx`;
       const uploaded=await cloud.uploadFile({cloudPath:`data-center-exports/${Date.now()}-${fileName}`,fileContent:buffer});
       return {ok:true,fileID:uploaded.fileID,fileName,count:rows.length,pageType,dataMode};
+    }
+
+    if (action === 'getOperationLogOverview') {
+      const allRows = await getModeOperationLogRows(db,dataMode,adminUser);
+      const rows = filterOperationLogRows(allRows,event);
+      const pageSize=Math.max(1,Math.min(100,Number(event.pageSize)||20));
+      const page=Math.max(1,Number(event.page)||1);
+      const total=rows.length;
+      const objectTypes={};
+      const operatorRoles={};
+      for(const row of allRows){
+        objectTypes[row.objectType]=(objectTypes[row.objectType]||0)+1;
+        operatorRoles[row.operatorRole]=(operatorRoles[row.operatorRole]||0)+1;
+      }
+      return {
+        ok:true,dataMode,rows:rows.slice((page-1)*pageSize,page*pageSize),
+        page,pageSize,total,totalPages:Math.ceil(total/pageSize),
+        summary:{total:allRows.length,objectTypes,operatorRoles}
+      };
+    }
+    if (action === 'exportOperationLogXlsx') {
+      const allRows = await getModeOperationLogRows(db,dataMode,adminUser);
+      const rows = filterOperationLogRows(allRows,event);
+      const XLSX=require('xlsx');
+      const buffer=createOperationLogWorkbookBuffer(rows,XLSX);
+      const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
+      const fileName=`青伴课堂_操作记录_${datePart}.xlsx`;
+      const uploaded=await cloud.uploadFile({cloudPath:`operation-log-exports/${Date.now()}-${fileName}`,fileContent:buffer});
+      return {ok:true,fileID:uploaded.fileID,fileName,count:rows.length,dataMode};
     }
 
     if (action === 'getDashboard') {
