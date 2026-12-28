@@ -86,7 +86,8 @@ test('automatic lesson transitions validate booking and all linked records again
 });
 
 
-function loadAutoConfirmFlow(seed) {
+function loadAutoConfirmFlow(seed, { failBookingUpdateOnce = false } = {}) {
+  let shouldFailBookingUpdate = failBookingUpdateOnce;
   const Module = require('node:module');
   const originalLoad = Module._load;
   const collections = Object.fromEntries(Object.entries(seed).map(([name, rows]) => [name, rows.map(row => ({ ...row }))]));
@@ -101,13 +102,27 @@ function loadAutoConfirmFlow(seed) {
             async update({ data }) {
               const row = (collections[name] || []).find(item => item._id === id);
               if (!row) throw new Error('missing document ' + name + '/' + id);
+              if (name === 'bookings' && id === 'db-tx' && shouldFailBookingUpdate) {
+                shouldFailBookingUpdate = false;
+                throw new Error('simulated booking update failure');
+              }
               Object.assign(row, data || {});
             }
           };
         }
       };
     },
-    async runTransaction(callback) { return callback(db); }
+    async runTransaction(callback) {
+      const snapshot = JSON.parse(JSON.stringify(collections));
+      try {
+        return await callback(db);
+      } catch (error) {
+        for (const name of Object.keys(collections)) {
+          collections[name].splice(0, collections[name].length, ...snapshot[name]);
+        }
+        throw error;
+      }
+    }
   };
   const cloud = { DYNAMIC_CURRENT_ENV: 'test', init() {}, database() { return db; } };
   Module._load = function(request, parent, isMain) {
@@ -223,6 +238,32 @@ test('repeated automatic formal completion is idempotent and does not consume a 
   assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), true);
   assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), false);
 
+  assert.equal(collections.bookings[0].status, 'completed');
+  assert.equal(collections.packages[0].pendingLessons, 0);
+  assert.equal(collections.packages[0].usedLessons, 1);
+  assert.equal(collections.bookings[0].operationHistory.filter(item => item.action === 'auto_complete').length, 1);
+  assert.equal(collections.packages[0].operationHistory.filter(item => item.action === 'auto_complete_formal').length, 1);
+});
+
+test('failed automatic completion rolls back package changes and a retry consumes the credit exactly once', async () => {
+  const seed = demoFormalSeed();
+  const { flow, collections } = loadAutoConfirmFlow(seed, { failBookingUpdateOnce: true });
+  const now = new Date().toISOString();
+
+  await assert.rejects(
+    flow.complete('db-tx', 'auto', now, undefined, 'demo'),
+    /simulated booking update failure/
+  );
+
+  // The package update happened first, but the transaction failure must roll it back.
+  assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
+  assert.equal(collections.packages[0].pendingLessons, 1);
+  assert.equal(collections.packages[0].usedLessons, 0);
+  assert.equal(collections.bookings[0].operationHistory.length, 0);
+  assert.equal(collections.packages[0].operationHistory.length, 0);
+
+  // The automatic retry can then complete the same unique booking once.
+  assert.equal(await flow.complete('db-tx', 'auto', now, undefined, 'demo'), true);
   assert.equal(collections.bookings[0].status, 'completed');
   assert.equal(collections.packages[0].pendingLessons, 0);
   assert.equal(collections.packages[0].usedLessons, 1);
