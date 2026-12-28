@@ -9,12 +9,9 @@ function isExplicitRealRecord(row) {
   return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
 }
 
-function isRecordForMode(row, mode, linkedDemo = false) {
+function isRecordForMode(row, mode) {
   if (mode === 'real') return isExplicitRealRecord(row);
-  if (mode === 'demo') {
-    if (row && (row.isDemo === false || row.dataOrigin === 'real')) return false;
-    return isDemoRecord(row) || linkedDemo;
-  }
+  if (mode === 'demo') return isDemoRecord(row);
   throw new Error('invalid data mode: expected real or demo');
 }
 
@@ -44,10 +41,10 @@ function resolveTeacherPreviewAccess({ adminUser, targetTeacher, targetOwner, da
 function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packages = [], bookings = [], mode } = {}) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   const ownerMatches = Boolean(teacherOwner && teacherOwner.role === 'teacher' && teacherOwner.teacherId === (teacher && teacher._id) && isRecordForMode(teacherOwner, mode));
-  if (!teacher || !ownerMatches || !isRecordForMode(teacher, mode, mode === 'demo' && isDemoRecord(teacherOwner))) throw new Error('identity does not match data mode');
+  if (!teacher || !ownerMatches || !isRecordForMode(teacher, mode)) throw new Error('identity does not match data mode');
   const modeStudents = students.filter(row => row && row.role === 'student' && isRecordForMode(row, mode));
   const studentIds = new Set(modeStudents.map(row => row._id));
-  const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode, mode === 'demo'));
+  const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode));
   const packageIds = new Set(modePackages.map(row => row._id));
   const modeBookings = bookings.filter(row => {
     if (!row || row.teacherId !== teacher._id || !studentIds.has(row.studentId) || !isRecordForMode(row, mode, mode === 'demo')) return false;
