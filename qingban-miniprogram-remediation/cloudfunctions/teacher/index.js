@@ -139,9 +139,9 @@ exports.main = async (event) => {
         return { ok: false, message: '当前为管理员预览模式，仅支持查看' };
       }
       const updateResult = await db.runTransaction(async tx => {
-        const currentTeacherResult = await tx.collection('teachers').doc(currentTeacher._id).get();
+        const currentTeacherResult = await tx.collection('teachers').doc(teacher._id).get();
         const currentTeacher = currentTeacherResult.data;
-        if (!currentTeacher || currentTeacher._id !== currentTeacher._id) throw Error('教师档案不存在，已停止更新');
+        if (!currentTeacher || currentTeacher._id !== teacher._id) throw Error('教师档案不存在，已停止更新');
         if (isPreviewAdmin) {
           const ownerResult = await tx.collection('users').doc(currentTeacher.userId || '').get();
           const owner = ownerResult.data;
