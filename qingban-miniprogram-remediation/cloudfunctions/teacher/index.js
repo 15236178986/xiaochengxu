@@ -392,6 +392,10 @@ exports.main = async (event) => {
             const userRef=tx.collection('users').doc(b.studentId);
             await userRef.update({data:{trialUsedCount:Math.max(0,Number(student.trialUsedCount||0)-1),trialQuota:Number(student.trialQuota||0)+1,trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{action:'teacher_reject_trial_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso,dataMode:mode}],updatedAt:nowIso}});
             restoredEntitlement='trial_quota';
+          } else if(b.type==='comp_trial'){
+            const userRef=tx.collection('users').doc(b.studentId);
+            await userRef.update({data:{compTrialQuota:Number(student.compTrialQuota||0)+1,compTrialQuotaHistory:[...(student.compTrialQuotaHistory||[]).slice(-49),{action:'teacher_reject_comp_trial_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso,dataMode:mode}],updatedAt:nowIso}});
+            restoredEntitlement='comp_trial_quota';
           } else if(b.type==='management_gift'){
             const userRef=tx.collection('users').doc(b.studentId);
             await userRef.update({data:{managementGiftQuota:Number(student.managementGiftQuota||0)+1,managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{action:'teacher_reject_management_gift_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso,dataMode:mode}],updatedAt:nowIso}});
