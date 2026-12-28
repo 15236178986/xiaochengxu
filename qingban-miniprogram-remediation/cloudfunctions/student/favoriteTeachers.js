@@ -6,9 +6,9 @@ function toggleFavoriteTeacherIds(currentIds, teacherId) {
   return {favoriteTeacherIds:exists?ids.filter(value=>value!==id):[...ids,id],isFavorite:!exists};
 }
 function getFavoriteTeachers(currentIds,teachers) {
-  const ids=new Set((Array.isArray(currentIds)?currentIds:[]).map(value=>String(value||'').trim()));
-  return (Array.isArray(teachers)?teachers:[])
-    .filter(teacher=>teacher&&ids.has(teacher._id))
+  const byId=new Map((Array.isArray(teachers)?teachers:[]).filter(Boolean).map(teacher=>[teacher._id,teacher]));
+  return [...new Set((Array.isArray(currentIds)?currentIds:[]).map(value=>String(value||'').trim()).filter(Boolean))]
+    .map(id=>byId.get(id)).filter(Boolean)
     .map(teacher=>({...teacher,isFavorite:true}));
 }
 module.exports={toggleFavoriteTeacherIds,getFavoriteTeachers};
