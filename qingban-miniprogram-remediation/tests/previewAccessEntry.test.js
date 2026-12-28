@@ -657,6 +657,84 @@ test('student demo preview reserves only demo trial quota and creates a demo boo
   assert.equal(documents.bookings[0].dataOrigin, 'demo');
 });
 
+test('admin grants compensation trial quota only to the selected mode student and is idempotent', async () => {
+  const demoStudent = { ...demoStudentOwner, compTrialQuota: 0, compTrialQuotaHistory: [] };
+  const realStudent = { ...realStudentOwner, compTrialQuota: 4, compTrialQuotaHistory: [] };
+  const realBefore = JSON.parse(JSON.stringify(realStudent));
+  const documents = { users: [demoStudent, realStudent] };
+  const event = {
+    action: 'adjustCompTrialQuota',
+    dataMode: 'demo',
+    studentId: demoStudent._id,
+    delta: 2,
+    requestId: 'comptrial-grant-demo-001'
+  };
+
+  const first = await invokeCloudFunction('admin', event, documents);
+  const retry = await invokeCloudFunction('admin', event, documents);
+
+  assert.equal(first.ok, true, first.message);
+  assert.equal(first.before, 0);
+  assert.equal(first.after, 2);
+  assert.equal(first.alreadyApplied, false);
+  assert.equal(retry.ok, true, retry.message);
+  assert.equal(retry.alreadyApplied, true);
+  assert.equal(demoStudent.compTrialQuota, 2);
+  assert.equal(demoStudent.compTrialQuotaHistory.length, 1);
+  assert.equal(demoStudent.compTrialQuotaHistory[0].action, 'admin_grant_comp_trial_quota');
+  assert.equal(demoStudent.compTrialQuotaHistory[0].by, 'admin-1');
+  assert.equal(demoStudent.compTrialQuotaHistory[0].dataMode, 'demo');
+  assert.deepEqual(realStudent, realBefore);
+});
+
+test('admin cannot grant compensation trial quota across data modes', async () => {
+  const demoStudent = { ...demoStudentOwner, compTrialQuota: 0, compTrialQuotaHistory: [] };
+  const before = JSON.parse(JSON.stringify(demoStudent));
+  const result = await invokeCloudFunction('admin', {
+    action: 'adjustCompTrialQuota', dataMode: 'real',
+    studentId: demoStudent._id, delta: 1, requestId: 'comptrial-cross-mode-001'
+  }, { users: [demoStudent] });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /不属于当前数据模式/);
+  assert.deepEqual(demoStudent, before);
+});
+
+test('student demo preview reserves compensation trial quota and creates a demo booking', async () => {
+  const student = { ...demoStudentOwner, compTrialQuota: 2, compTrialQuotaHistory: [] };
+  const realStudent = { ...realStudentOwner, compTrialQuota: 3, compTrialQuotaHistory: [] };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const documents = { users: [student, realStudent, demoTeacherOwner], teachers: [teacher], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'comp_trial', scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.compTrialQuota, 1);
+  assert.equal(student.compTrialQuotaHistory.at(-1).action, 'student_reserve_comp_trial');
+  assert.equal(student.compTrialQuotaHistory.at(-1).dataMode, 'demo');
+  assert.equal(documents.bookings[0].type, 'comp_trial');
+  assert.equal(documents.bookings[0].lessonTag, 'comp_trial');
+  assert.equal(documents.bookings[0].isDemo, true);
+  assert.equal(documents.bookings[0].dataOrigin, 'demo');
+  assert.equal(documents.bookings[0].operationHistory[0].dataMode, 'demo');
+  assert.equal(realStudent.compTrialQuota, 3);
+  assert.equal(realStudent.compTrialQuotaHistory.length, 0);
+});
+
+test('student demo preview cannot reserve compensation trial without quota', async () => {
+  const student = { ...demoStudentOwner, compTrialQuota: 0, compTrialQuotaHistory: [] };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'comp_trial', scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /没有可用的补偿试课次数/);
+  assert.equal(student.compTrialQuota, 0);
+  assert.equal(documents.bookings.length, 0);
+});
+
 test('student demo preview reserves only demo management gift quota', async () => {
   const student = { ...demoStudentOwner, managementGiftQuota: 1, managementGiftHistory: [] };
   const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
