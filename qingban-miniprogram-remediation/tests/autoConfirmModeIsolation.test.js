@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { filterAutoConfirmCandidates } = require('../cloudfunctions/autoConfirm/dataIsolation');
 
 const realStudent = { _id: 'rs', role: 'student', isDemo: false, dataOrigin: 'real' };
@@ -53,4 +55,23 @@ test('demo booking may use a legacy unmarked package only when its student and t
   const booking = { _id: 'demo-legacy-package-booking', studentId: 'ds', teacherId: 'dt', packageId: 'legacy-dp', type: 'formal', isDemo: true, dataOrigin: 'demo' };
   const result = filterAutoConfirmCandidates([booking], { ...f, packages: [legacyPackage] });
   assert.deepEqual(result.demo.map(row => row._id), ['demo-legacy-package-booking']);
+});
+
+const autoConfirmSource = fs.readFileSync(path.join(__dirname, '../cloudfunctions/autoConfirm/index.js'), 'utf8');
+const autoConfirmFlowSource = fs.readFileSync(path.join(__dirname, '../cloudfunctions/autoConfirm/lessonFlow.js'), 'utf8');
+
+test('auto-confirm runner partitions candidates and passes the resolved mode into each transition', () => {
+  assert.match(autoConfirmSource, /filterAutoConfirmCandidates\(reviewRows, relatedData\)/);
+  assert.match(autoConfirmSource, /filterAutoConfirmCandidates\(parentRows, relatedData\)/);
+  assert.match(autoConfirmSource, /flow\.releaseExpired\(booking\._id, nowIso, mode\)/);
+  assert.match(autoConfirmSource, /flow\.complete\(booking\._id, 'auto', nowIso, undefined, mode\)/);
+});
+
+test('automatic lesson transitions validate booking and all linked records against the same mode', () => {
+  assert.match(autoConfirmFlowSource, /async function assertOperationalBooking\(tx, booking, mode = 'real'\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(booking, mode\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(student, mode\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(owner, mode\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(teacher, mode, linkedDemoTeacher\)/);
+  assert.match(autoConfirmFlowSource, /belongsToMode\(pkg, mode, mode === 'demo'\)/);
 });
