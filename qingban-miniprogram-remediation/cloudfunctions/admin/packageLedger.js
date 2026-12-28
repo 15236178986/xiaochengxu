@@ -85,11 +85,15 @@ function buildAdjustRemainingUpdate(pkg, nextRemainingValue, by, at, mode) {
 function buildSoftDeleteUpdate(pkg, by, at, mode) {
   assertMode(mode);
   assertActivePackage(pkg, '删除');
-  const ledger = getLedger(pkg);
-  if (ledger.used > 0 || ledger.pending > 0 || ledger.noShow > 0) {
+  const remaining = readCount(pkg.remainingLessons, '剩余课时');
+  const pending = readCount(pkg.pendingLessons, '待确认课时');
+  const used = readCount(pkg.usedLessons, '已消课时');
+  const noShow = readCount(pkg.noShowLessons, '爽约课时');
+  const voided = readCount(pkg.voidedLessons, '已作废课时');
+  if (used > 0 || pending > 0 || noShow > 0) {
     throw new Error('存在课程使用记录，不能删除课时包');
   }
-  const voidedAfter = ledger.voided + ledger.remaining;
+  const voidedAfter = voided + remaining;
   return {
     status: 'deleted',
     remainingLessons: 0,
@@ -100,8 +104,9 @@ function buildSoftDeleteUpdate(pkg, by, at, mode) {
       action: 'admin_soft_delete',
       by, at,
       statusBefore: pkg.status, statusAfter: 'deleted',
-      remainingBefore: ledger.remaining, remainingAfter: 0,
-      voidedBefore: ledger.voided, voidedAfter,
+      remainingBefore: remaining, remainingAfter: 0,
+      voidedBefore: voided, voidedAfter,
+      totalBefore: Number(pkg.totalLessons || 0), totalAfter: Number(pkg.totalLessons || 0),
       dataMode: mode
     }),
     updatedAt: at
