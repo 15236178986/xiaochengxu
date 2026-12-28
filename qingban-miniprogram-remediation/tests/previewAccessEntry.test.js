@@ -31,10 +31,19 @@ async function invokeCloudFunction(kind, event, documents) {
         orderBy() { return makeQuery(name); },
         get() { return makeQuery(name).get(); },
         doc(id) {
-          return { get: async () => ({ data: rowsFor(name).find(row => row && row._id === id) || null }) };
+          return {
+            get: async () => ({ data: rowsFor(name).find(row => row && row._id === id) || null }),
+            update: async ({ data }) => {
+              const row = rowsFor(name).find(item => item && item._id === id);
+              if (!row) throw new Error('document not found: ' + name + '/' + id);
+              Object.assign(row, data || {});
+              return { stats: { updated: 1 } };
+            }
+          };
         }
       };
-    }
+    },
+    async runTransaction(callback) { return callback(db); }
   };
   const cloud = {
     DYNAMIC_CURRENT_ENV: 'test',
@@ -97,13 +106,36 @@ test('teacher cloud entry rejects mixed-mode teacher profile and owner', async (
   assert.match(result.message, /teacher ownership mismatch|teacher data mode mismatch/i);
 });
 
-test('teacher demo preview writes remain disabled until all write paths are mode-safe', async () => {
-  const result = await invokeCloudFunction('teacher', { action: 'updateProfile', previewTeacherId: demoTeacher._id, dataMode: 'demo' }, {
-    teachers: { [demoTeacher._id]: demoTeacher },
+test('teacher demo preview updates only the demo teacher profile', async () => {
+  const documents = {
+    teachers: { [demoTeacher._id]: { ...demoTeacher, tagline: 'Before' } },
     users: { [demoTeacherOwner._id]: demoTeacherOwner }
-  });
+  };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'updateProfile',
+    previewTeacherId: demoTeacher._id,
+    dataMode: 'demo',
+    tagline: 'Updated demo profile'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(documents.teachers[demoTeacher._id].tagline, 'Updated demo profile');
+  assert.equal(documents.teachers[demoTeacher._id].isDemo, true);
+  assert.equal(documents.teachers[demoTeacher._id].dataOrigin, 'demo');
+});
+
+test('teacher real preview remains read-only', async () => {
+  const realTeacher = { _id: 'teacher-real', userId: 'teacher-user-real', isDemo: false, dataOrigin: 'real', tagline: 'Real profile' };
+  const realOwner = { _id: 'teacher-user-real', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
+  const documents = { teachers: { [realTeacher._id]: realTeacher }, users: { [realOwner._id]: realOwner } };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'updateProfile',
+    previewTeacherId: realTeacher._id,
+    dataMode: 'real',
+    tagline: 'Must not change'
+  }, documents);
   assert.equal(result.ok, false);
   assert.match(result.message, /仅支持查看/);
+  assert.equal(realTeacher.tagline, 'Real profile');
 });
 
 
