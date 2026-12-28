@@ -27,8 +27,8 @@ test('demo teacher and mismatched owner are rejected', () => {
     { _id: 'user-demo', role: 'teacher', teacherId: 'teacher-demo', isDemo: true }
   ), /未明确归属真实数据/);
   assert.throws(() => guard.assertOperationalTeacher(
-    { _id: 'teacher-real', userId: 'user-real', isDemo: false },
-    { _id: 'user-real', role: 'teacher', teacherId: 'another-teacher', isDemo: false }
+    { _id: 'teacher-real', userId: 'user-real', isDemo: false, dataOrigin: 'real' },
+    { _id: 'user-real', role: 'teacher', teacherId: 'another-teacher', isDemo: false, dataOrigin: 'real' }
   ), /账号关联不匹配/);
 });
 
