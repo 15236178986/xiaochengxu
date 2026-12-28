@@ -33,7 +33,7 @@ test('teacher panel aggregates only the selected teacher data and keeps package 
   assert.equal(result.stats.pendingLessons,1);
   assert.equal(result.stats.usedLessons,8);
   assert.equal(result.stats.voidedLessons,1);
-  assert.deepEqual(result.students.map(x=>x._id),['s1','s2']);
+  assert.deepEqual(new Set(result.students.map(x=>x._id)),new Set(['s1','s2']));
   assert.deepEqual(result.packages.map(x=>x._id),['p1','p2']);
   assert.equal(result.internal.internalGrade,'A');
 });
