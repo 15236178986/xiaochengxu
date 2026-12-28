@@ -15,6 +15,6 @@ test('my teachers list preserves saved order and only returns saved teacher reco
   const rows=getFavoriteTeachers(['t2','t1','missing'],[
     {_id:'t1',name:'教师甲'},{_id:'t2',name:'教师乙'},{_id:'t3',name:'教师丙'}
   ]);
-  assert.deepEqual(rows.map(row=>row._id),['t1','t2']);
+  assert.deepEqual(rows.map(row=>row._id),['t2','t1']);
   assert.ok(rows.every(row=>row.isFavorite===true));
 });
