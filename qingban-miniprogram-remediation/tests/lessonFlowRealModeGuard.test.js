@@ -164,3 +164,16 @@ test('admin and teacher lesson receipt versions inherit the selected data mode',
   assert.ok(teacher.includes("isDemo: false, dataOrigin: 'real'"));
   assert.match(teacher, /\.\.\.modeMarker, bookingId: id, version/);
 });
+
+
+test('admin lesson-flow transitions stamp the selected mode on every audit history write', () => {
+  const source = fs.readFileSync(path.join(root, 'cloudfunctions/admin/lessonFlow.js'), 'utf8');
+  const names = ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall'];
+  for (const name of names) {
+    const start = source.indexOf('async function ' + name + '(');
+    assert.notEqual(start, -1, 'missing admin lesson-flow function: ' + name);
+    const end = source.indexOf('async function ', start + 12);
+    const block = source.slice(start, end < 0 ? source.length : end);
+    assert.match(block, /dataMode:mode/, name + ' must stamp every mode-aware operation history');
+  }
+});
