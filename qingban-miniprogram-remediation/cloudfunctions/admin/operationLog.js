@@ -1,4 +1,8 @@
 const ACTION_LABELS={
+  student_favorite_teacher:'收藏教师',
+  student_unfavorite_teacher:'取消收藏教师',
+  student_select_teacher:'选择教师',
+  student_clear_selected_teacher:'取消选择教师',
   admin_adjust_trial_quota:'调整试课次数',
   admin_grant_comp_trial_quota:'发放补偿试课次数',
   admin_adjust_comp_trial_quota:'调整补偿试课次数',
