@@ -20,7 +20,9 @@ function getVideoPlatformHint(video) {
 
 Page({
   data: {
-    isRealAdmin: false,\n    isDemoPreview: false,\n    canWriteStudentActions: true,
+    isRealAdmin: false,
+    isDemoPreview: false,
+    canWriteStudentActions: true,
     teacherId: '',
     teacher: null,
     activePackages: [],
