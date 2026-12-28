@@ -396,7 +396,7 @@ exports.main = async (event) => {
     }
     if (action === 'correctCompletedLesson') {
       await assertBookingInMode(event.bookingId);
-      const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso,dataMode);
+      const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,adminUser._id,nowIso,dataMode);
       return {ok:true,...result,message:'原记录已冲正并创建更正记录'};
     }
     if (action === 'resetUserBinding') {
