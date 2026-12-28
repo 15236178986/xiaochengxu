@@ -32,7 +32,7 @@
         <view wx:if="{{item.availableSlots && item.availableSlots.length}}" class="detail-section">
           <view class="detail-title">可预约时间</view>
           <view class="slot-list">
-            <text wx:for="{{item.availableSlots}}" wx:key="*this" class="slot-pill">{{item}}</text>
+            <text wx:for="{{item.availableSlots}}" wx:for-item="slot" wx:key="*this" class="slot-pill">{{slot}}</text>
           </view>
         </view>
         <view wx:if="{{item.portfolioVideos && item.portfolioVideos.length}}" class="detail-section">
@@ -45,9 +45,9 @@
         </view>
         <view wx:if="{{item.packages && item.packages.length}}" class="detail-section">
           <view class="detail-title">关联课时包（{{item.packageCount}}）</view>
-          <view wx:for="{{item.packages}}" wx:key="_id" class="package-row">
-            <text>{{item.subject || '课程包'}} · 剩余 {{item.remainingLessons}} · 待确认 {{item.pendingLessons}}</text>
-            <text class="package-status">{{item.status}}</text>
+          <view wx:for="{{item.packages}}" wx:for-item="pkg" wx:key="_id" class="package-row">
+            <text>{{pkg.subject || '课程包'}} · 剩余 {{pkg.remainingLessons}} · 待确认 {{pkg.pendingLessons}}</text>
+            <text class="package-status">{{pkg.status}}</text>
           </view>
         </view>
         <button class="detail-button" data-id="{{item._id}}" bindtap="onOpenTeacherDetail">查看教师详情</button>
