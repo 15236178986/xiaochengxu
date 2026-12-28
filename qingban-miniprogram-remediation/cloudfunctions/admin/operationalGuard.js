@@ -11,6 +11,7 @@ function assertOperationalStudent(student) {
   if (!student || student.role !== 'student') {
     throw new Error('学生不存在或账号类型不正确');
   }
+  if (student.status === 'deleted') throw new Error('学员已删除，禁止继续操作');
   if (!isExplicitRealRecord(student)) {
     throw new Error('学员未明确归属真实数据（isDemo=false 且 dataOrigin=real），已停止操作');
   }
