@@ -7,7 +7,7 @@ const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
 const { assertPackageModeOwnership } = require('./packageModeGuard');
 const { buildTeacherPanelData } = require('./teacherPanelData');
-const { buildDataCenterData } = require('./dataCenter');
+const { buildDataCenterData, filterLessonLogVersionsForMode } = require('./dataCenter');
 const { buildStudentPanelData } = require('./studentPanelData');
 const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
@@ -135,11 +135,7 @@ exports.main = async (event) => {
         packages:pRes.data||[],bookings:bRes.data||[]
       },dataMode);
       const bookingIds = new Set(scoped.bookings.map(row=>row._id));
-      const versions = (vRes.data||[]).filter(row=>{
-        if(!row||!bookingIds.has(row.bookingId)) return false;
-        const hasModeMarker=row.isDemo===true||row.isDemo===false||row.isExample===true||row.isTest===true||row.dataOrigin==='demo'||row.dataOrigin==='real';
-        return hasModeMarker ? demoData.belongsToMode(row,dataMode) : dataMode==='real';
-      });
+      const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
       const data = buildDataCenterData({
         users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
         packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
