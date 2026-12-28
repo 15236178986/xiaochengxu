@@ -59,3 +59,12 @@ test('backend persists teacher selection and favorites in the mode-scoped studen
   assert.match(operation,/student_favorite_teacher:'收藏教师'/);
   assert.match(operation,/student_select_teacher:'选择教师'/);
 });
+
+test('admin student detail shows selected/favorite teacher relationships and their status',()=>{
+  const page=read('miniprogram/pages/admin/data-center/index.wxml');
+  const detail=read('cloudfunctions/admin/studentPanelData.js');
+  assert.match(detail,/teacherRelations/);
+  assert.match(page,/studentDetail\.teacherRelations/);
+  assert.match(page,/已选择/);
+  assert.match(page,/已收藏/);
+});
