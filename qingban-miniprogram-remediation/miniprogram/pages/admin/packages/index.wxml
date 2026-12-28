@@ -27,10 +27,13 @@
       <text class="tag {{item.status === 'pending_close' ? 'tag-warn' : (item.status === 'closed' ? 'tag-muted' : '')}}">{{statusMap[item.status] || item.status}}</text>
     </view>
     <view class="section-sub" style="margin-top: 8rpx;">
-      总 {{item.totalLessons}} ｜ 已消 {{item.usedLessons}} ｜ 待确 {{item.pendingLessons}} ｜ 爽约 {{item.noShowLessons}} ｜ 剩 {{item.remainingLessons}}
+      总 {{item.totalLessons}} ｜ 已消 {{item.usedLessons}} ｜ 待确 {{item.pendingLessons}} ｜ 爽约 {{item.noShowLessons}} ｜ 已作废 {{item.voidedLessons || 0}} ｜ 剩 {{item.remainingLessons}}
     </view>
-    <view class="row" style="margin-top: 12rpx; justify-content: flex-end;">
+    <view class="row" style="margin-top: 12rpx; justify-content: flex-end; flex-wrap:wrap;">
       <button class="btn btn-outline btn-sm" wx:if="{{item.status === 'active'}}" data-id="{{item._id}}" data-student="{{item.studentName}}" data-teacher="{{item.teacherName}}" data-subject="{{item.subject}}" bindtap="onOpenRenew">续课</button>
+      <button class="btn btn-sm" wx:if="{{item.status === 'active' && item.remainingLessons > 0}}" data-id="{{item._id}}" bindtap="onVoidRemaining">作废剩余课时</button>
+      <button class="btn btn-outline btn-sm" wx:if="{{item.status === 'active'}}" data-id="{{item._id}}" bindtap="onOpenAdjust">修改剩余课时</button>
+      <button class="btn btn-danger btn-sm" wx:if="{{item.status === 'active' && !item.usedLessons && !item.pendingLessons && !item.noShowLessons}}" data-id="{{item._id}}" bindtap="onDeletePackage">删除误创建包</button>
       <button class="btn btn-primary btn-sm" wx:if="{{item.status === 'pending_close'}}" data-id="{{item._id}}" bindtap="onConfirmClose">确认结单</button>
     </view>
   </view>
@@ -50,6 +53,20 @@
       <view class="modal-actions">
         <button class="btn btn-outline" bindtap="onCloseRenew">取消</button>
         <button class="btn btn-primary" disabled="{{renewSubmitting}}" bindtap="onConfirmRenew">确认续课</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-mask" wx:if="{{adjustModalVisible}}" bindtap="onCloseAdjust">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="modal-title">修改剩余课时</view>
+      <view class="modal-sub" wx:if="{{adjustTarget}}">{{adjustTarget.studentName}} ↔ {{adjustTarget.teacherName}}（{{adjustTarget.subject}}）</view>
+      <text class="field-label">新的剩余课时数量（非负整数，可填0）</text>
+      <input class="input" type="number" value="{{adjustRemaining}}" bindinput="onAdjustInput" placeholder="请输入新的剩余课时数量" />
+      <view class="modal-sub">调整时同步修正总课时，已消课、待确认、爽约和已作废数量保持不变，并记录调整前后数量。</view>
+      <view class="modal-actions">
+        <button class="btn btn-outline" bindtap="onCloseAdjust">取消</button>
+        <button class="btn btn-primary" disabled="{{adjustSubmitting}}" bindtap="onConfirmAdjust">确认调整</button>
       </view>
     </view>
   </view>
