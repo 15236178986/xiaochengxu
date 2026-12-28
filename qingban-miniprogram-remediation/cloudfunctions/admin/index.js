@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const demoData = require("./demoData");
-const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
+const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher, assertOperationalTeacherInternal, assertOperationalPackage, assertOperationalPackageOwnership } = require("./operationalGuard");
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -227,6 +227,7 @@ exports.main = async (event) => {
         });
         const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
         if (tiRes.data && tiRes.data[0]) {
+          assertOperationalTeacherInternal(tiRes.data[0], teacherId);
           await tx.collection('teacher_internal').doc(tiRes.data[0]._id).update({
             data: {
               internalGrade: internalGrade ?? tiRes.data[0].internalGrade,
@@ -252,6 +253,7 @@ exports.main = async (event) => {
         assertOperationalTeacher(teacher, ownerRes.data);
         const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
         const ti = tiRes.data && tiRes.data[0];
+        if (ti) assertOperationalTeacherInternal(ti, teacherId);
         const existingVios = (ti && ti.violations) || [];
         let penalty = '';
         const patchTeacher = {};
