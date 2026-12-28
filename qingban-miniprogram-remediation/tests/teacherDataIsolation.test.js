@@ -7,16 +7,16 @@ const path = require('node:path');
 test('teacher operational lists exclude demo students and linked packages and bookings', () => {
   const result = filterTeacherOperationalData({
     students: [
-      { _id: 'real-student', role: 'student', dataOrigin: 'real' },
+      { _id: 'real-student', role: 'student', isDemo: false, dataOrigin: 'real' },
       { _id: 'demo-student', role: 'student', isDemo: true }
     ],
     packages: [
-      { _id: 'real-package', studentId: 'real-student' },
+      { _id: 'real-package', studentId: 'real-student', isDemo: false, dataOrigin: 'real' },
       { _id: 'demo-linked-package', studentId: 'demo-student' },
       { _id: 'direct-demo-package', studentId: 'real-student', dataOrigin: 'demo' }
     ],
     bookings: [
-      { _id: 'real-booking', studentId: 'real-student', packageId: 'real-package' },
+      { _id: 'real-booking', studentId: 'real-student', packageId: 'real-package', isDemo: false, dataOrigin: 'real' },
       { _id: 'demo-student-booking', studentId: 'demo-student', packageId: 'real-package' },
       { _id: 'demo-package-booking', studentId: 'real-student', packageId: 'demo-linked-package' },
       { _id: 'direct-demo-booking', studentId: 'real-student', packageId: 'real-package', isDemo: true }
@@ -42,7 +42,7 @@ test('teacher cloud function applies isolation to dashboard, students, packages,
   assert.match(source, /if \(action === 'listPackages'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /if \(action === 'listBookings'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /!s \|\| s\.role !== 'student' \|\| isDemoRecord\(s\)/);
-  assert.match(source, /if \(isDemoRecord\(user\)\)/);
+  assert.match(source, /if \(!isRecordForMode\(user, 'real'\)\)/);
 });
 
 test('teacher mutations reject demo-linked booking and package records', () => {
