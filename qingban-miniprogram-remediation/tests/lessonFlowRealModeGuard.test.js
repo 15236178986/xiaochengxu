@@ -126,8 +126,8 @@ test('student booking creation and cancellation validate the selected mode and l
   assert.match(cancel, /const mode = isPreviewAdmin \? previewMode : 'real'/);
   assert.match(cancel, /canWritePreview/);
   assert.match(cancel, /isRecordForMode\(booking, mode\)/);
-  assert.match(cancel, /assertStudentForMode\(tx, student\\._id, mode\)/);
-  assert.match(cancel, /assertTeacherForMode\(tx, booking\\.teacherId, mode\)/);
+  assert.match(cancel, /assertStudentForMode\(tx, student\._id, mode\)/);
+  assert.match(cancel, /assertTeacherForMode\(tx, booking\.teacherId, mode\)/);
   assert.match(cancel, /isRecordForMode\(pkg, mode\)/);
 });
 
