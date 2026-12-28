@@ -109,3 +109,34 @@ test('teacher and student authenticated workbenches require explicit real identi
   assert.match(studentSource, /!isRecordForMode\(user, 'real'\)/);
   assert.match(studentSource, /!isRecordForMode\(t, 'real'\)/);
 });
+
+
+test('student booking creation and cancellation validate real student, teacher, booking and package links', () => {
+  const source = fs.readFileSync(path.join(root, 'student/index.js'), 'utf8');
+  const create = source.slice(source.indexOf("if (action === 'createBooking')"), source.indexOf("if (action === 'cancelBooking')"));
+  const cancel = source.slice(source.indexOf("if (action === 'cancelBooking')"), source.indexOf("if (action === 'confirmLesson')"));
+  assert.match(create, /assertRealStudent\(tx, student\._id\)/);
+  assert.match(create, /assertRealTeacher\(tx, teacher\._id\)/);
+  assert.match(create, /isRecordForMode\(pkg, 'real'\)/);
+  assert.match(cancel, /isRecordForMode\(b, 'real'\)/);
+  assert.match(cancel, /assertRealStudent\(tx, student\._id\)/);
+  assert.match(cancel, /isRecordForMode\(teacher, 'real'\)/);
+  assert.match(cancel, /isRecordForMode\(ownerRes\.data, 'real'\)/);
+  assert.match(cancel, /isRecordForMode\(p, 'real'\)/);
+});
+
+test('teacher package close, booking response and courtesy submission validate real linked records', () => {
+  const source = fs.readFileSync(path.join(root, 'teacher/index.js'), 'utf8');
+  const close = source.slice(source.indexOf("if (action === 'requestClosePackage')"), source.indexOf("if (action === 'listBookings')"));
+  const respond = source.slice(source.indexOf("if (action === 'respondBooking')"), source.indexOf("if (action === 'submitLessonLog')"));
+  const courtesy = source.slice(source.indexOf("if (action === 'createCourtesyLesson')"), source.indexOf("if (action === 'createCourtesyLessonLegacyDisabled')"));
+  assert.match(close, /isRecordForMode\(pkg, 'real'\)/);
+  assert.match(close, /assertRealStudent\(tx, pkg\.studentId\)/);
+  assert.match(respond, /isRecordForMode\(b, 'real'\)/);
+  assert.match(respond, /assertRealTeacher\(tx, teacher\._id\)/);
+  assert.match(respond, /assertRealStudent\(tx, b\.studentId\)/);
+  assert.match(respond, /isRecordForMode\(pkg, 'real'\)/);
+  assert.match(courtesy, /isRecordForMode\(s, 'real'\)/);
+  assert.match(courtesy, /assertRealStudent\(tx, studentId\)/);
+  assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
+});
