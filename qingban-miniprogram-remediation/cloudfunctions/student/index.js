@@ -166,7 +166,7 @@ exports.main = async (event) => {
         quota: {
           trialUsedCount: Number(student.trialUsedCount || 0),
           trialQuota: Number(student.trialQuota || 0),
-           
+          compTrialQuota: Number(student.compTrialQuota || 0),
           managementGiftQuota: Number(student.managementGiftQuota || 0),
           trialCap: TRIAL_CAP,
           trialLocked: Number(student.trialUsedCount || 0) >= TRIAL_CAP || Number(student.trialQuota || 0) <= 0
@@ -201,7 +201,7 @@ exports.main = async (event) => {
         quota: {
           trialUsedCount: Number(student.trialUsedCount || 0),
           trialQuota: Number(student.trialQuota || 0),
-           
+          compTrialQuota: Number(student.compTrialQuota || 0),
           managementGiftQuota: Number(student.managementGiftQuota || 0),
           trialCap: TRIAL_CAP
         }
@@ -296,6 +296,43 @@ exports.main = async (event) => {
           return added._id;
         });
         return { ok: true, bookingId: result, message: '已使用1次试课权益提交预约' };
+      }
+
+      if (type === 'comp_trial') {
+        const result = await db.runTransaction(async tx => {
+          const current = await assertStudentForMode(tx, student._id, mode);
+          const currentTeacher = await assertPublicTeacherForMode(tx, selectedTeacher._id, mode);
+          const quota = Number(current.compTrialQuota || 0);
+          if (quota < 1) throw Error('当前没有可用的补偿试课次数，请联系管理员');
+          await tx.collection('users').doc(current._id).update({ data: {
+            compTrialQuota: quota - 1,
+            compTrialQuotaHistory: [...(current.compTrialQuotaHistory || []).slice(-49), {
+              action: 'student_reserve_comp_trial',
+              delta: -1,
+              before: quota,
+              after: quota - 1,
+              by: current._id,
+              at: nowIso,
+              dataMode: mode
+            }],
+            updatedAt: nowIso
+          }});
+          const added = await tx.collection('bookings').add({ data: {
+            ...getModeMarker(mode),
+            studentId: current._id, studentName: current.name,
+            teacherId: currentTeacher._id, teacherName: currentTeacher.name,
+            packageId: '', subject, type: 'comp_trial', lessonTag: 'comp_trial',
+            status: 'pending_teacher', scheduledAt,
+            durationHours: Number(durationHours || 1),
+            meetingNote: '待老师确认后更新腾讯会议号', lessonLog: null,
+            bookedAt: nowIso, submittedAt: '', acceptedAt: '', confirmedAt: '',
+            cancelledAt: '', cancelReason: '',
+            operationHistory: [{ action: 'student_book_comp_trial', by: current._id, at: nowIso, dataMode: mode }],
+            createdAt: nowIso, updatedAt: nowIso
+          }});
+          return added._id;
+        });
+        return { ok: true, bookingId: result, message: '已使用1次补偿试课权益提交预约' };
       }
 
       if (type === 'management_gift') {
