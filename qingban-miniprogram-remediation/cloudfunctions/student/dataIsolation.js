@@ -77,11 +77,11 @@ function indexById(rows) {
 function hasOperationalTeacher(teacherId, teachersById, usersById) {
   if (!teacherId) return false;
   const teacher = teachersById.get(teacherId);
-  if (!teacher || isDemoRecord(teacher) || !teacher.userId) return false;
+  if (!teacher || !isRecordForMode(teacher, 'real') || !teacher.userId) return false;
   const owner = usersById.get(teacher.userId);
   return Boolean(
     owner &&
-    !isDemoRecord(owner) &&
+    isRecordForMode(owner, 'real') &&
     owner.role === 'teacher' &&
     owner.teacherId === teacher._id
   );
@@ -92,7 +92,7 @@ function filterStudentOperationalPackages(packages, studentId, teachers, teacher
   const usersById = indexById(teacherUsers);
   return (Array.isArray(packages) ? packages : []).filter(pkg =>
     pkg &&
-    !isDemoRecord(pkg) &&
+    isRecordForMode(pkg, 'real') &&
     pkg.studentId === studentId &&
     hasOperationalTeacher(pkg.teacherId, teachersById, usersById)
   );
@@ -103,13 +103,13 @@ function filterStudentOperationalBookings(bookings, studentId, teachers, teacher
   const usersById = indexById(teacherUsers);
   const packagesById = indexById(packages);
   return (Array.isArray(bookings) ? bookings : []).filter(booking => {
-    if (!booking || isDemoRecord(booking) || booking.studentId !== studentId) return false;
+    if (!booking || !isRecordForMode(booking, 'real') || booking.studentId !== studentId) return false;
     if (!hasOperationalTeacher(booking.teacherId, teachersById, usersById)) return false;
     if (!booking.packageId) return booking.type !== 'formal';
     const pkg = packagesById.get(booking.packageId);
     return Boolean(
       pkg &&
-      !isDemoRecord(pkg) &&
+      isRecordForMode(pkg, 'real') &&
       pkg.studentId === studentId &&
       pkg.teacherId === booking.teacherId
     );
