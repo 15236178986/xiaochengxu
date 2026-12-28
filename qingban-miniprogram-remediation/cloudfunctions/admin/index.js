@@ -396,7 +396,7 @@ exports.main = async (event) => {
     }
     if (action === 'correctCompletedLesson') {
       await assertBookingInMode(event.bookingId);
-      const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso);
+      const result = await lessonFlow.correctCompleted(event.bookingId,event.correctedLessonLog,event.reason,openid,nowIso,dataMode);
       return {ok:true,...result,message:'原记录已冲正并创建更正记录'};
     }
     if (action === 'resetUserBinding') {
@@ -515,17 +515,17 @@ exports.main = async (event) => {
     if (action === 'reviewLessonLog') {
       const { bookingId, decision, reason } = event;
       await assertBookingInMode(bookingId);
-      const result = await lessonFlow.review(bookingId, decision, reason, (await requireAdmin(openid))._id, nowIso);
+      const result = await lessonFlow.review(bookingId, decision, reason, (await requireAdmin(openid))._id, nowIso, dataMode);
       return { ok: true, ...result, message: result.autoReleased ? '审核已超过24小时，系统自动放行，家长有48小时确认' : (decision === 'approve' ? '已放行，家长有48小时确认' : '已驳回，等待教师修改') };
     }
     if (action === 'recallLessonLog') {
       await assertBookingInMode(event.bookingId);
-      await lessonFlow.recall(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso);
+      await lessonFlow.recall(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso, dataMode);
       return { ok: true, message: '已追回，重新进入审核流程' };
     }
     if (action === 'voidLessonLog') {
       await assertBookingInMode(event.bookingId);
-      await lessonFlow.voidLesson(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso, event.restoreFormalCredit);
+      await lessonFlow.voidLesson(event.bookingId, event.reason, (await requireAdmin(openid))._id, nowIso, event.restoreFormalCredit, dataMode);
       return { ok: true, message: '回执已作废' };
     }
     if (action === 'forceConfirmBookingLegacyDisabled') {
