@@ -33,6 +33,7 @@ function createProfileDb(currentUser) {
     if(name==='teachers')return{doc(id){return{async get(){return{data:id===teacher._id?teacher:null};},async update({data}){updates.push(data);Object.assign(teacher,data);return{stats:{updated:1}};}};}};
     throw new Error('unexpected collection '+name);
   }};
+  db.runTransaction=async callback=>callback(db);
   return{db,teacher,updates};
 }
 test('admin cannot update teacher profile even when legacy preview edit flag is supplied',async()=>{
