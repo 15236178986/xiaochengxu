@@ -41,7 +41,9 @@ test('teacher cloud function applies isolation to dashboard, students, packages,
   assert.match(source, /if \(action === 'listStudents'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /if \(action === 'listPackages'\)[\s\S]*filterTeacherOperationalData/);
   assert.match(source, /if \(action === 'listBookings'\)[\s\S]*filterTeacherOperationalData/);
-  assert.match(source, /!s \|\| s\.role !== 'student' \|\| !isRecordForMode\(s, 'real'\)/);
+  const courtesy = source.slice(source.indexOf("if (action === 'createCourtesyLesson')"), source.indexOf("if (action === 'createCourtesyLessonLegacyDisabled')"));
+  assert.match(courtesy, /assertStudentForMode\(tx, studentId, mode\)/);
+  assert.match(courtesy, /assertTeacherForMode\(tx, teacher\._id, mode/);
   assert.match(source, /if \(!isRecordForMode\(user, 'real'\)\)/);
 });
 
