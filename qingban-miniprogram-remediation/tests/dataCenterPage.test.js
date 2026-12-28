@@ -29,3 +29,15 @@ test('data center backend paginates category views and exports category-specific
   assert.match(page,/action:'getDataCenter'/);
   assert.match(page,/action:'exportDataCenterXlsx'/);
 });
+
+test('operation log overview is registered as a separate admin page',()=>{
+  const app=JSON.parse(read('miniprogram/app.json'));
+  const js=read('miniprogram/pages/admin/operation-log/index.js');
+  const wxml=read('miniprogram/pages/admin/operation-log/index.wxml');
+  assert.ok(app.pages.includes('pages/admin/operation-log/index'));
+  assert.match(js,/getOperationLogOverview/);
+  assert.match(js,/exportOperationLogXlsx/);
+  assert.match(wxml,/操作记录总览/);
+  assert.match(wxml,/变更前/);
+  assert.match(wxml,/变更后/);
+});
