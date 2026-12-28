@@ -2,7 +2,7 @@ const { isCourseRecord } = require('./dataCenter');
 const TRIAL_TAGS=new Set(['trial','comp_trial']);
 const GIFT_TAGS=new Set(['teacher_gift','management_gift','gift']);
 const COMPENSATION_TAGS=new Set(['courtesy','comp_trial','compensation']);
-function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersions=[],now}={}) {
+function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teacherUsers=[],lessonLogVersions=[],now}={}) {
   if(!student||!student._id)throw new Error('学员不存在');
   const studentBookings=bookings.filter(row=>row&&row.studentId===student._id);
   const studentPackages=packages.filter(row=>row&&row.studentId===student._id&&row.status!=='deleted');
@@ -36,6 +36,15 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
   };
   const bookingRecords=studentBookings.map(decorate);
   const tags=bookingRecords.map(row=>row.lessonTag);
+  const favoriteTeacherIds=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[];
+  const selectedTeacherIds=Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds.slice():[];
+  if(student.selectedTeacherId&&!selectedTeacherIds.includes(student.selectedTeacherId))selectedTeacherIds.push(student.selectedTeacherId);
+  const teacherIds=Array.from(new Set([...favoriteTeacherIds,...selectedTeacherIds]));
+  const teachersById=new Map((Array.isArray(teachers)?teachers:[]).filter(Boolean).map(row=>[row._id,row]));
+  const teacherRelations=teacherIds.map(teacherId=>{
+    const teacher=teachersById.get(teacherId);
+    return {teacherId,name:teacher?teacher.name||'':'',status:teacher?teacher.status||'':'missing',subjects:teacher&&Array.isArray(teacher.subjects)?teacher.subjects:[],isFavorite:favoriteTeacherIds.includes(teacherId),isSelected:selectedTeacherIds.includes(teacherId)};
+  });
   const complaintRecords=Array.isArray(student.complaintRecords)?student.complaintRecords:
     (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
   const accountOperationHistory = [
@@ -50,7 +59,10 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
     student:{
       _id:student._id,name:student.name||'',grade:student.grade||'',
       phone:student.phone||'',school:student.school||'',avatarUrl:student.avatarUrl||'',
-      status:student.status||'active'
+      status:student.status||'active',
+      favoriteTeacherIds,
+      selectedTeacherIds,
+      selectedTeacherId:student.selectedTeacherId||''
     },
     stats:{
       bookingCount:bookingRecords.length,
@@ -59,6 +71,8 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
       giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
       compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
       complaintCount:complaintRecords.length,
+      favoriteTeacherCount:favoriteTeacherIds.length,
+      selectedTeacherCount:selectedTeacherIds.length,
       packageCount:studentPackages.length,
       remainingLessons:sum('remainingLessons'),
       pendingLessons:sum('pendingLessons'),
@@ -66,6 +80,7 @@ function buildStudentPanelData({student,bookings=[],packages=[],lessonLogVersion
       noShowLessons:sum('noShowLessons'),
       voidedLessons:sum('voidedLessons')
     },
+    teacherRelations,
     packages:studentPackages.map(row=>({
       _id:row._id,teacherId:row.teacherId,teacherName:row.teacherName||'',
       subject:row.subject||'',status:row.status||'',
