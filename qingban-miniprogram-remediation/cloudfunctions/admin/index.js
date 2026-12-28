@@ -61,14 +61,11 @@ exports.main = async (event) => {
     const dataMode = event && event.dataMode !== undefined ? event.dataMode : 'real';
     if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('invalid data mode: expected real or demo');
     const adminUser = await requireAdmin(openid);
-    const demoModeWriteActions = new Set([
-      'auditTeacher', 'recordViolation', 'generateInviteCode',
-      'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota',
-      'resetUserBinding', 
-      'updateConfig'
+    const demoModeRestrictedActions = new Set([
+      'generateInviteCode', 'resetUserBinding', 'updateConfig'
     ]);
-    if (dataMode === 'demo' && demoModeWriteActions.has(action)) {
-      return { ok: false, message: '该管理操作尚未完成示例数据全链路隔离，已拒绝执行；未修改任何数据。' };
+    if (dataMode === 'demo' && demoModeRestrictedActions.has(action)) {
+      return { ok:false,message:'该操作属于真实账号绑定或全局系统配置，不属于示例业务数据；示例模式已禁止执行，未修改任何数据。' };
     }
     const assertBookingInMode = async bookingId => {
       if (!bookingId) throw new Error('缺少课程记录ID');
@@ -102,6 +99,22 @@ exports.main = async (event) => {
       const owner = ownerRes && ownerRes.data;
       assertTeacherModeOwnership({ teacher, owner }, dataMode);
       return { ref, teacher, owner };
+    };
+    const assertStudentInMode = async (tx, studentId) => {
+      if (!studentId) throw new Error('缺少学员ID');
+      const ref=tx.collection('users').doc(studentId);
+      const res=await ref.get();
+      const student=res&&res.data;
+      if(!student||student.role!=='student'||!demoData.belongsToMode(student,dataMode)){
+        throw new Error('学员不存在或不属于当前数据模式，已拒绝操作');
+      }
+      return {ref,student};
+    };
+    const assertTeacherInternalInMode = (internal,teacherId) => {
+      if(!internal||internal.teacherId!==teacherId||!demoData.belongsToMode(internal,dataMode)){
+        throw new Error('教师内部资料不存在或不属于当前数据模式，已拒绝操作');
+      }
+      return internal;
     };
     const assertPackageInMode = async (tx, packageId) => {
       if (!packageId) throw new Error('缺少课时包ID');
@@ -377,25 +390,19 @@ exports.main = async (event) => {
     if (action === 'auditTeacher') {
       const { teacherId, auditStatus, internalGrade, internalScore, trialEvalNote } = event;
       await db.runTransaction(async tx => {
-        const teacherRef = tx.collection('teachers').doc(teacherId);
-        const teacherRes = await teacherRef.get();
-        const teacher = teacherRes.data;
-        const ownerRes = teacher && teacher.userId
-          ? await tx.collection('users').doc(teacher.userId).get()
-          : { data: null };
-        assertOperationalTeacher(teacher, ownerRes.data);
+        const {ref:teacherRef,teacher} = await assertTeacherInMode(tx,teacherId);
         await teacherRef.update({
           data: {
             auditStatus,
             operationHistory: [...(teacher.operationHistory || []), {
-              action: 'admin_audit_teacher', by: openid, at: nowIso, auditStatus
+              action: 'admin_audit_teacher', by: openid, at: nowIso, auditStatus, dataMode
             }],
             updatedAt: nowIso
           }
         });
         const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
         if (tiRes.data && tiRes.data[0]) {
-          assertOperationalTeacherInternal(tiRes.data[0], teacherId);
+          assertTeacherInternalInMode(tiRes.data[0],teacherId);
           await tx.collection('teacher_internal').doc(tiRes.data[0]._id).update({
             data: {
               internalGrade: internalGrade ?? tiRes.data[0].internalGrade,
@@ -412,16 +419,10 @@ exports.main = async (event) => {
         if (action === 'recordViolation') {
       const { teacherId, violationType, memo } = event;
       const result = await db.runTransaction(async tx => {
-        const teacherRef = tx.collection('teachers').doc(teacherId);
-        const teacherRes = await teacherRef.get();
-        const teacher = teacherRes.data;
-        const ownerRes = teacher && teacher.userId
-          ? await tx.collection('users').doc(teacher.userId).get()
-          : { data: null };
-        assertOperationalTeacher(teacher, ownerRes.data);
+        const {ref:teacherRef,teacher} = await assertTeacherInMode(tx,teacherId);
         const tiRes = await tx.collection('teacher_internal').where({ teacherId }).limit(1).get();
         const ti = tiRes.data && tiRes.data[0];
-        if (ti) assertOperationalTeacherInternal(ti, teacherId);
+        if (ti) assertTeacherInternalInMode(ti,teacherId);
         const existingVios = (ti && ti.violations) || [];
         let penalty = '';
         const patchTeacher = {};
@@ -445,7 +446,7 @@ exports.main = async (event) => {
         }
 
         const newVio = {
-          id: `vio_${Date.now()}`,
+          id: `vio_${Date.now()}`, dataMode,
           type: violationType,
           date: nowIso.slice(0, 10),
           penalty,
@@ -455,7 +456,7 @@ exports.main = async (event) => {
           data: {
             ...patchTeacher,
             operationHistory: [...(teacher.operationHistory || []), {
-              action: 'admin_record_violation', by: openid, at: nowIso, violation: newVio
+              action: 'admin_record_violation', by: openid, at: nowIso, violation: newVio, dataMode
             }],
             updatedAt: nowIso
           }
@@ -501,10 +502,7 @@ exports.main = async (event) => {
       const delta = Number(event.trialQuotaDelta ?? 1);
       if (!Number.isInteger(delta) || delta < 1 || delta > 6) return { ok: false, message: '每次增加次数须为1至6的整数' };
       const result = await db.runTransaction(async tx => {
-        const ref = tx.collection('users').doc(studentId);
-        const res = await ref.get();
-        const s = res.data;
-        assertOperationalStudent(s);
+        const {ref,student:s} = await assertStudentInMode(tx,studentId);
         const used = Number(s.trialUsedCount || 0);
         const current = Number(s.trialQuota || 0);
         const next = current + delta;
@@ -514,6 +512,7 @@ exports.main = async (event) => {
           trialQuotaUpdatedAt: nowIso,
           trialQuotaHistory: [...(s.trialQuotaHistory || []).slice(-49), {
             action: 'admin_adjust_trial_quota',
+            dataMode,
             delta,
             before: current,
             after: next,
@@ -582,13 +581,13 @@ exports.main = async (event) => {
       const requestId = teacherMode ? String(event.requestId || '').trim() : '';
       if (teacherMode && !/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok:false, message:'缺少有效发放请求标识，请重试' };
       const result = await db.runTransaction(async tx => {
-        const ref = tx.collection(teacherMode ? 'teachers' : 'users').doc(id);
-        const res = await ref.get(), u = res.data;
+        let ref,u;
         if (teacherMode) {
-          const ownerRes = u && u.userId ? await tx.collection('users').doc(u.userId).get() : { data: null };
-          assertOperationalTeacher(u, ownerRes.data);
+          const selected=await assertTeacherInMode(tx,id);
+          ref=selected.ref;u=selected.teacher;
         } else {
-          assertOperationalStudent(u);
+          const selected=await assertStudentInMode(tx,id);
+          ref=selected.ref;u=selected.student;
         }
         const field = teacherMode ? 'teacherGiftQuota' : 'managementGiftQuota';
         const historyField = teacherMode ? 'teacherGiftHistory' : 'managementGiftHistory';
@@ -601,7 +600,7 @@ exports.main = async (event) => {
           }
         }
         const before = Number(u[field] || 0), after = before + delta;
-        const entry = { action:'grant', delta, before, after, by:openid, at:nowIso, reason:String(event.reason||'管理员发放').slice(0,200) };
+        const entry = { action:'grant', dataMode, delta, before, after, by:openid, at:nowIso, reason:String(event.reason||'管理员发放').slice(0,200) };
         if (teacherMode) entry.requestId = requestId;
         await ref.update({ data:{ [field]:after, [historyField]:[...history.slice(-49), entry], updatedAt:nowIso } });
         return { before, after, alreadyApplied:false };
