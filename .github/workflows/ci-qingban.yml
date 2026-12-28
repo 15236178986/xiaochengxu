@@ -15,7 +15,6 @@ on:
       - main
       - qb-pr4-wave9-global-mode-ui-20261228
       - qb-pr13-my-bookings-search-replay-20261228
-      - qb-pr13-my-bookings-search-replay-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
