@@ -3,6 +3,7 @@
     <text class="admin-back-label">当前为管理员预览视角</text>
     <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
   </view>
+  <view wx:if="{{isDemoPreview}}" class="tip-box">当前为示例数据预览，结单申请仅影响示例课时包。</view>
   <view class="section-title">我的学员课时包</view>
   <block wx:if="{{packages.length > 0}}">
     <view class="card" wx:for="{{packages}}" wx:key="_id">
@@ -27,7 +28,7 @@
       <view class="row-between" style="margin-top: 14rpx;">
         <text class="section-sub">待确认消课：{{item.pendingLessons}} ｜ 爽约扣除：{{item.noShowLessons}}</text>
         <button class="btn btn-primary btn-sm"
-          wx:if="{{!isRealAdmin && item.status === 'active' && item.remainingLessons === 0 && item.pendingLessons === 0}}"
+          wx:if="{{canWriteTeacherActions && item.status === 'active' && item.remainingLessons === 0 && item.pendingLessons === 0}}"
           data-id="{{item._id}}" bindtap="onRequestClose">提交结单</button>
       </view>
     </view>
