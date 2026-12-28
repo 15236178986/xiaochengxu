@@ -106,7 +106,7 @@ test('teacher demo preview writes remain disabled until all write paths are mode
 });
 
 
-const demoTeacherForLists = { ...demoTeacher, name: 'Demo teacher', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+const demoTeacherForLists = { ...demoTeacher, name: 'Demo teacher', subjects: ['数学'], auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
 const realTeacherForLists = { _id: 'teacher-real', userId: 'teacher-user-real', name: 'Real teacher', isDemo: false, dataOrigin: 'real', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
 const demoStudentOwner = { _id: 'student-demo', role: 'student', name: 'Demo student', isDemo: true, dataOrigin: 'demo' };
 const realStudentOwner = { _id: 'student-real', role: 'student', name: 'Real student', isDemo: false, dataOrigin: 'real' };
@@ -117,7 +117,7 @@ const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId:
 const realBooking = { _id: 'booking-real', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
 
 test('student demo preview lists only demo teachers', async () => {
-  const result = await invokeCloudFunction('student', { action: 'listTeachers', previewStudentId: demoStudentOwner._id, dataMode: 'demo' }, {
+  const result = await invokeCloudFunction('student', { action: 'listTeachers', previewStudentId: demoStudentOwner._id, dataMode: 'demo', subject: '数学' }, {
     users: [demoStudentOwner, demoTeacherOwner, realStudentOwner, realTeacherOwnerForLists],
     teachers: [demoTeacherForLists, realTeacherForLists]
   });
