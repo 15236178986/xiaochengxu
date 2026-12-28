@@ -2,7 +2,6 @@ const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
-const { getReplayExpiryMs } = require('./replayExpiry');
 const { getReplayWindow } = require('./replayAccess');
 const { buildMyTeachers, addSelectedTeacherId, removeSelectedTeacherId, toggleFavoriteTeacherId } = require('./myTeachers');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
