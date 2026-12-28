@@ -74,3 +74,18 @@ test('admin student detail shows selected/favorite teacher relationships and the
   assert.match(page,/已选择/);
   assert.match(page,/已收藏/);
 });
+
+test('all student pages expose the same four destinations in bottom navigation',()=>{
+  const pages=[
+    read('miniprogram/pages/student/index/index.wxml'),
+    read('miniprogram/pages/student/my-teachers/index.wxml'),
+    read('miniprogram/pages/student/packages/index.wxml'),
+    read('miniprogram/pages/student/bookings/index.wxml')
+  ];
+  for(const page of pages){
+    assert.match(page,/pages\/student\/index\/index/);
+    assert.match(page,/pages\/student\/my-teachers\/index/);
+    assert.match(page,/pages\/student\/packages\/index/);
+    assert.match(page,/pages\/student\/bookings\/index/);
+  }
+});
