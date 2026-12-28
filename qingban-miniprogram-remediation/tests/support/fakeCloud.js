@@ -37,6 +37,7 @@ function createDatabase(seed) {
       };
     }
   };
+  db.runTransaction = async callback => callback(db);
   return { db, store: { data } };
 }
 
