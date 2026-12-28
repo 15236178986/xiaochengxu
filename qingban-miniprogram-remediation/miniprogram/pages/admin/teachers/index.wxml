@@ -100,6 +100,7 @@
               <view class="teacher-data-row" wx:for="{{teacherPanelData.packages}}" wx:key="_id">
                 <view class="teacher-data-row-title">{{item.studentName}} · {{item.subject}}（{{item.status}}）</view>
                 <view class="section-sub">总 {{item.totalLessons}} · 剩余 {{item.remainingLessons}} · 待确认 {{item.pendingLessons}} · 已消 {{item.usedLessons}} · 爽约 {{item.noShowLessons}} · 已作废 {{item.voidedLessons}}</view>
+                <view class="section-sub" wx:for="{{item.operationHistory}}" wx:key="index">操作：{{item.action}} · {{item.by}} · {{item.at}} · {{item.remainingBefore||item.pendingBefore||item.fromStatus||'未记录'}} → {{item.remainingAfter||item.pendingAfter||item.toStatus||'未记录'}}</view>
               </view>
               <view class="section-sub" wx:if="{{!teacherPanelData.packages.length}}">暂无课时包</view>
             </view>
@@ -116,6 +117,7 @@
               <view class="teacher-data-row" wx:for="{{teacherPanelData.recentBookings}}" wx:key="_id">
                 <view class="teacher-data-row-title">{{item.studentName}} · {{item.subject}} · {{item.lessonTag}}</view>
                 <view class="section-sub">{{item.scheduledAt}} · {{item.status}}</view>
+                <view class="section-sub" wx:for="{{item.operationHistory}}" wx:key="index">操作：{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.previousStatus||'未记录'}} → {{item.toStatus||item.status||'未记录'}}</view>
               </view>
               <view class="section-sub" wx:if="{{!teacherPanelData.recentBookings.length}}">暂无课程记录</view>
             </view>
