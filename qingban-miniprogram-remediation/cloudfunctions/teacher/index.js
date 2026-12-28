@@ -42,7 +42,7 @@ async function requireTeacher(openid, previewTeacherId, dataMode) {
     if (!previewTeacherId) throw new Error('请先在管理总览选择要预览的教师');
     const tRes = await db.collection('teachers').doc(previewTeacherId).get();
     const target = tRes.data;
-    if (!target || !target.userId) throw new Error('所选教师资料不存在或不可预览');
+    if (!target || !target.userId || target.status === 'deleted') throw new Error('所选教师资料不存在或不可预览');
     const ownerRes = await db.collection('users').doc(target.userId).get();
     const previewAccess = resolveTeacherPreviewAccess({ adminUser: user, targetTeacher: target, targetOwner: ownerRes.data, dataMode });
     return { user, teacher: target, teacherOwner: ownerRes.data, isPreviewAdmin: true, previewMode: previewAccess.mode, canWritePreview: previewAccess.canWrite };
