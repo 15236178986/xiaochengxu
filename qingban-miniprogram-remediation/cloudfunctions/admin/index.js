@@ -192,7 +192,7 @@ exports.main = async (event) => {
           name: s.name,
           grade: s.grade || '',
           trialUsedCount: Number(s.trialUsedCount || 0),
-          trialQuota: Number(s.trialQuota || 0), managementGiftQuota: Number(s.managementGiftQuota || 0),
+          trialQuota: Number(s.trialQuota || 0), compTrialQuota: Number(s.compTrialQuota || 0), managementGiftQuota: Number(s.managementGiftQuota || 0),
           status: s.status || 'active'
         })),
         codes: realCodes,
@@ -358,6 +358,52 @@ exports.main = async (event) => {
         return { used, remaining: next, total: used + next };
       });
       return { ok: true, ...result, message: '试课次数已增加，当前已用' + result.used + '次，剩余' + result.remaining + '次' };
+    }
+
+    if (action === 'adjustCompTrialQuota') {
+      const studentId = String(event.studentId || '').trim();
+      const delta = Number(event.delta ?? 1);
+      const requestId = String(event.requestId || '').trim();
+      if (!studentId) return { ok: false, message: '请选择需要发放补偿试课的学员' };
+      if (!Number.isInteger(delta) || delta < 1 || delta > 6) return { ok: false, message: '每次补偿试课发放次数须为1至6次的整数' };
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok: false, message: '缺少有效发放请求标识，请重试' };
+      const result = await db.runTransaction(async tx => {
+        const ref = tx.collection('users').doc(studentId);
+        const res = await ref.get();
+        const student = res.data;
+        if (!student || student.role !== 'student' || !demoData.belongsToMode(student, dataMode)) {
+          throw Error('学员不存在或不属于当前数据模式，已拒绝发放');
+        }
+        const history = Array.isArray(student.compTrialQuotaHistory) ? student.compTrialQuotaHistory : [];
+        const prior = history.find(item => item && item.requestId === requestId);
+        if (prior) {
+          if (Number(prior.delta) !== delta) throw Error('请求标识已被占用');
+          return { before: Number(prior.before), after: Number(prior.after), alreadyApplied: true };
+        }
+        const before = Number(student.compTrialQuota || 0);
+        const after = before + delta;
+        await ref.update({ data: {
+          compTrialQuota: after,
+          compTrialQuotaUpdatedAt: nowIso,
+          compTrialQuotaHistory: [...history.slice(-49), {
+            action: 'admin_grant_comp_trial_quota',
+            delta,
+            before,
+            after,
+            by: adminUser._id,
+            at: nowIso,
+            requestId,
+            dataMode
+          }],
+          updatedAt: nowIso
+        } });
+        return { before, after, alreadyApplied: false };
+      });
+      return {
+        ok: true,
+        ...result,
+        message: result.alreadyApplied ? '该次补偿试课额度已发放，无需重复操作' : '补偿试课额度已发放'
+      };
     }
 
     if (action === 'adjustTeacherGiftQuota' || action === 'adjustManagementGiftQuota') {
