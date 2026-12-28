@@ -424,3 +424,37 @@ test('teacher demo preview rejection restores management gift quota only on the 
   assert.equal(student.managementGiftQuota, 1);
   assert.equal(realStudentCopy.managementGiftQuota, 0);
 });
+
+
+test('teacher demo preview can request close only for a demo package and demo student', async () => {
+  const pkg = { ...demoPackage, status: 'active', remainingLessons: 0, pendingLessons: 0, operationHistory: [] };
+  const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner], packages: [pkg] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'requestClosePackage', previewTeacherId: 'teacher-demo', dataMode: 'demo', packageId: pkg._id
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(pkg.status, 'pending_close');
+  assert.equal(pkg.isDemo, true);
+  assert.equal(pkg.dataOrigin, 'demo');
+});
+
+test('teacher demo preview refuses close request when linked student belongs to real mode', async () => {
+  const pkg = { ...demoPackage, studentId: 'student-real', status: 'active', remainingLessons: 0, pendingLessons: 0, operationHistory: [] };
+  const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, realStudentOwner], packages: [pkg] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'requestClosePackage', previewTeacherId: 'teacher-demo', dataMode: 'demo', packageId: pkg._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.equal(pkg.status, 'active');
+});
+
+test('teacher real preview remains read-only for package close requests', async () => {
+  const pkg = { ...realPackage, status: 'active', remainingLessons: 0, pendingLessons: 0, operationHistory: [] };
+  const documents = { teachers: [realTeacherForLists], users: [realTeacherOwnerForLists, realStudentOwner], packages: [pkg] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'requestClosePackage', previewTeacherId: 'teacher-real', dataMode: 'real', packageId: pkg._id
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /仅支持查看/);
+  assert.equal(pkg.status, 'active');
+});
