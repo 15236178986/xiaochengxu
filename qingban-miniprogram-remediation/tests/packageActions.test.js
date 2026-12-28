@@ -88,3 +88,22 @@ test('package actions validate ownership and data mode for package, student, tea
   assert.match(admin, /demoData\.belongsToMode\(teacher, dataMode\)/);
   assert.match(admin, /demoData\.belongsToMode\(owner, dataMode\)/);
 });
+
+test('admin package page exposes the three distinct actions and keeps voided balance visible', () => {
+  const wxml = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/admin/packages/index.wxml'), 'utf8');
+  assert.match(wxml, /作废剩余课时/);
+  assert.match(wxml, /修改剩余课时/);
+  assert.match(wxml, /删除误创建包/);
+  assert.match(wxml, /item\.voidedLessons/);
+  assert.match(wxml, /adjustPackageRemainingLessons/);
+  assert.match(wxml, /voidPackageRemainingLessons/);
+  assert.match(wxml, /deletePackage/);
+});
+
+test('package mutations are not blanket-blocked in demo mode after mode-aware guards are installed', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/index.js'), 'utf8');
+  const start = source.indexOf('const demoModeWriteActions = new Set([');
+  const end = source.indexOf(']);', start);
+  const blocked = source.slice(start, end);
+  assert.doesNotMatch(blocked, /assignOrRenewPackage|confirmClosePackage|voidPackageRemainingLessons|adjustPackageRemainingLessons|deletePackage/);
+});
