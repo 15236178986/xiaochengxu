@@ -135,6 +135,35 @@ test('admin demo review and recall mutate only the demo booking and stamp mode h
   assert.deepEqual(collections.bookings.find(row => row._id === real.bookings[0]._id), realBefore);
 });
 
+test('admin review after the 24-hour deadline auto-releases a demo receipt with a 48-hour parent window', async () => {
+  const demo = buildLessonRecords({ prefix: 'demo-review-timeout', status: 'pending_review' });
+  demo.bookings[0].reviewDeadlineAt = '2026-12-28T11:00:00.000Z';
+  const { flow, collections } = loadAdminLessonFlow(demo);
+
+  const result = await flow.review(demo.bookings[0]._id, 'approve', '', 'admin-id', ADMIN_TEST_NOW, 'demo');
+
+  const booking = collections.bookings[0];
+  assert.equal(result.autoReleased, true);
+  assert.equal(booking.status, 'pending_parent_confirm');
+  assert.equal(booking.reviewSource, 'auto');
+  assert.equal(booking.parentDeadlineAt, new Date(Date.parse(ADMIN_TEST_NOW) + 172800000).toISOString());
+  assert.equal(booking.operationHistory.at(-1).action, 'auto_release');
+  assert.equal(booking.operationHistory.at(-1).dataMode, 'demo');
+});
+
+test('admin review rejection sends a demo receipt back for teacher revision and stamps mode', async () => {
+  const demo = buildLessonRecords({ prefix: 'demo-review-reject', status: 'pending_review' });
+  demo.bookings[0].reviewDeadlineAt = '2026-12-29T12:00:00.000Z';
+  const { flow, collections } = loadAdminLessonFlow(demo);
+
+  const result = await flow.review(demo.bookings[0]._id, 'reject', '请补充课堂回放说明', 'admin-id', ADMIN_TEST_NOW, 'demo');
+
+  assert.equal(result.status, 'revision_required');
+  assert.equal(collections.bookings[0].status, 'revision_required');
+  assert.equal(collections.bookings[0].operationHistory.at(-1).action, 'admin_reject');
+  assert.equal(collections.bookings[0].operationHistory.at(-1).dataMode, 'demo');
+});
+
 test('admin demo void restores compensation-trial quota only on the demo student', async () => {
   const demo = buildLessonRecords({ prefix: 'demo-void', status: 'pending_review', type: 'comp_trial' });
   const real = buildLessonRecords({ prefix: 'real-void', status: 'pending_review', type: 'comp_trial', demo: false });
