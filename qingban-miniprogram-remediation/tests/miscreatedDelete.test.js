@@ -37,7 +37,7 @@ test('cancelled booking can be hidden without a second entitlement refund',()=>{
 
 test('accepted, submitted, completed, receipt-versioned, multi-operated or cross-mode bookings fail closed',()=>{
   const base={_id:'b1',studentId:'s1',teacherId:'t1',packageId:'p1',type:'formal',status:'pending_teacher',...real,operationHistory:[{action:'student_book_formal'}]};
-  assert.throws(()=>assertMiscreatedBookingDeletable({booking:{...base,status:'confirmed',acceptedAt:'x'},student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'}),/仅允许/);
+  assert.throws(()=>assertMiscreatedBookingDeletable({booking:{...base,status:'confirmed',acceptedAt:'x'},student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'}),/接单/);
   assert.throws(()=>assertMiscreatedBookingDeletable({booking:{...base,submittedAt:'x'},student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'}),/回执/);
   assert.throws(()=>assertMiscreatedBookingDeletable({booking:{...base,lessonLog:{knowledgePoints:'x'}},student,teacher,teacherOwner:owner,pkg,versions:[],mode:'real'}),/回执/);
   assert.throws(()=>assertMiscreatedBookingDeletable({booking:base,student,teacher,teacherOwner:owner,pkg,versions:[{_id:'v1'}],mode:'real'}),/回执/);
