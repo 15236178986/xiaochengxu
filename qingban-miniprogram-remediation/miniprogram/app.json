@@ -2,6 +2,7 @@
   "pages": [
     "pages/login/index",
     "pages/student/index/index",
+    "pages/student/my-teachers/index",
     "pages/student/detail/index",
     "pages/student/packages/index",
     "pages/student/bookings/index",
