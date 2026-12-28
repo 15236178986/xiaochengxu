@@ -42,7 +42,8 @@ test('parent confirmation validates operational booking relationships transactio
   const complete = block(source, 'async function complete', 'async function voidLesson');
   assert.match(complete, /assertOperationalBooking\(tx,\s*booking\)/, 'parent confirmation must validate the booking and all linked records');
   const guard = block(source, 'async function assertOperationalBooking', 'async function submit');
-  assert.match(guard, /isDemoRecord\(booking\)/, 'guard must reject demo bookings');
+  assert.match(guard, /isRecordForMode\(booking, 'real'\)/, 'guard must reject demo and unclassified bookings');
+  assert.match(guard, /isRecordForMode\(pkg, 'real'\)/, 'guard must reject demo and unclassified packages');
   assert.match(guard, /student\.role !== 'student'/, 'guard must verify the student role');
   assert.match(guard, /owner\.teacherId !== teacher\._id/, 'guard must verify teacher account ownership');
   assert.match(guard, /pkg\.studentId !== booking\.studentId/, 'guard must verify package student ownership');
