@@ -61,7 +61,7 @@ test('admin and automatic lesson transitions validate operational ownership', ()
     assert.ok(
       /function isDemoRecord/.test(lessonFlow) ||
       lessonFlow.includes("const { isDemoRecord } = require('./operationalGuard')") ||
-      lessonFlow.includes("const { isDemoRecord } = require('./dataIsolation')"),
+      lessonFlow.includes("const { isDemoRecord, belongsToMode } = require('./dataIsolation')"),
       folder + ' lesson flow must use a defined or shared demo-data guard'
     );
     if (folder !== 'teacher') {
@@ -72,7 +72,11 @@ test('admin and automatic lesson transitions validate operational ownership', ()
       assert.ok(start >= 0, folder + '/' + method + ' method missing');
       const next = lessonFlow.indexOf('async function ', start + 1);
       const body = lessonFlow.slice(start, next < 0 ? lessonFlow.length : next);
-      assert.match(body, /assertOperationalBooking\(tx,b\)/, folder + '/' + method + ' must validate related records');
+      if (folder === 'autoConfirm' && ['releaseExpired', 'complete'].includes(method)) {
+        assert.match(body, /assertOperationalBooking\(tx,b,mode\)/, folder + '/' + method + ' must validate linked records in the selected booking mode');
+      } else {
+        assert.match(body, /assertOperationalBooking\(tx,b\)/, folder + '/' + method + ' must validate related records');
+      }
     }
   }
 });
