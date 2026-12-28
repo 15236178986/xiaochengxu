@@ -48,3 +48,65 @@ test('real teacher can still update their own public profile',async()=>{
   const result=await handler.main({action:'updateProfile',education:'硕士研究生'});
   assert.equal(result.ok,true,result.message);assert.equal(fixture.updates.length,1);assert.equal(fixture.updates[0].education,'硕士研究生');assert.equal(fixture.updates[0].profileEditHistory,undefined);
 });
+
+function loadPageConfig(pagePath, app, wxApi) {
+  const originalLoad = Module._load;
+  const originalPage = global.Page;
+  const originalGetApp = global.getApp;
+  const originalWx = global.wx;
+  let definition;
+  global.Page = value => { definition = value; };
+  global.getApp = () => app;
+  global.wx = wxApi;
+  Module._load = function(request, parent, isMain) {
+    if (request === '../../../utils/api') return {
+      callCloud: async () => ({ ok: true, teacher: { _id: 'teacher-demo', portfolioImages: [], portfolioVideos: [] } }),
+      ensureRole: () => true,
+      isRealAdmin: () => Boolean(app.globalData.user && app.globalData.user.role === 'admin' && app.globalData.isRealAdmin === true)
+    };
+    if (request === '../../../utils/cloudMedia') return { resolveCloudMedia: async rows => rows };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  const resolved = require.resolve(pagePath);
+  delete require.cache[resolved];
+  require(resolved);
+  return {
+    definition,
+    restore() {
+      Module._load = originalLoad;
+      global.Page = originalPage;
+      global.getApp = originalGetApp;
+      global.wx = originalWx;
+      delete require.cache[resolved];
+    }
+  };
+}
+
+test('admin demo teacher preview exposes the edit action and opens the separate editor', async () => {
+  const app = { globalData: { user: { role: 'admin' }, isRealAdmin: true, dataMode: 'demo', previewTeacherId: 'teacher-demo' } };
+  const calls = [];
+  const wxApi = { showToast: options => calls.push(['toast', options]), navigateTo: options => calls.push(['navigate', options]), showModal: options => calls.push(['modal', options]) };
+  const loaded = loadPageConfig('../miniprogram/pages/teacher/profile/index.js', app, wxApi);
+  try {
+    const page = { ...loaded.definition, data: { ...loaded.definition.data }, setData(patch) { Object.assign(this.data, patch); } };
+    await page.onShow();
+    assert.equal(page.data.isRealAdmin, true);
+    assert.equal(page.data.canEditProfile, true);
+    page.onEditProfile();
+    assert.deepEqual(calls.filter(item => item[0] === 'navigate'), [['navigate', { url: '/pages/teacher/profile-edit/index' }]]);
+  } finally { loaded.restore(); }
+});
+
+test('admin demo teacher preview may enter the separate profile editor', async () => {
+  const app = { globalData: { user: { role: 'admin' }, isRealAdmin: true, dataMode: 'demo', previewTeacherId: 'teacher-demo' } };
+  const calls = [];
+  const wxApi = { showToast: options => calls.push(['toast', options]), navigateBack: options => calls.push(['back', options]), showModal: options => calls.push(['modal', options]) };
+  const loaded = loadPageConfig('../miniprogram/pages/teacher/profile-edit/index.js', app, wxApi);
+  try {
+    const page = { ...loaded.definition, data: { ...loaded.definition.data }, setData(patch) { Object.assign(this.data, patch); } };
+    await page.onShow();
+    assert.equal(page.data.isRealAdmin, true);
+    assert.equal(page.data.canEditProfile, true);
+    assert.equal(calls.some(item => item[0] === 'modal'), false);
+  } finally { loaded.restore(); }
+});
