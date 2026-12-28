@@ -544,3 +544,23 @@ test('demo cleanup does not claim complete when new demo data appears during del
   assert.equal(result.remaining.teachers, 0);
   assert.equal(result.failed, null);
 });
+
+
+test('demo cleanup is not labeled partial when the first deletion fails before any record is removed', async () => {
+  const db = fakeDb({
+    rows: completeDemoCleanupFixture(),
+    failRemoves: ['lesson_log_versions:demo-version']
+  });
+
+  const result = await demoData.deleteAll(db, 'admin-openid');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.partial, false);
+  assert.deepEqual(result.deleted, {
+    users: 0, teachers: 0, packages: 0, bookings: 0,
+    invite_codes: 0, teacher_internal: 0, lesson_log_versions: 0
+  });
+  assert.equal(result.failed.collection, 'lesson_log_versions');
+  assert.equal(result.failed.id, 'demo-version');
+  assert.deepEqual(db.removed, []);
+});
