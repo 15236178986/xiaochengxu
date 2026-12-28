@@ -91,13 +91,14 @@ test('package actions validate ownership and data mode for package, student, tea
 
 test('admin package page exposes the three distinct actions and keeps voided balance visible', () => {
   const wxml = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/admin/packages/index.wxml'), 'utf8');
+  const pageJs = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/admin/packages/index.js'), 'utf8');
   assert.match(wxml, /作废剩余课时/);
   assert.match(wxml, /修改剩余课时/);
   assert.match(wxml, /删除误创建包/);
   assert.match(wxml, /item\.voidedLessons/);
-  assert.match(wxml, /adjustPackageRemainingLessons/);
-  assert.match(wxml, /voidPackageRemainingLessons/);
-  assert.match(wxml, /deletePackage/);
+  assert.match(pageJs, /action: 'adjustPackageRemainingLessons'/);
+  assert.match(pageJs, /action: 'voidPackageRemainingLessons'/);
+  assert.match(pageJs, /action: 'deletePackage'/);
 });
 
 test('package mutations are not blanket-blocked in demo mode after mode-aware guards are installed', () => {
