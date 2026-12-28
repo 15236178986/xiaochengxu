@@ -37,9 +37,9 @@
         </view>
         <view wx:if="{{item.portfolioVideos && item.portfolioVideos.length}}" class="detail-section">
           <view class="detail-title">授课视频（{{item.portfolioVideos.length}}）</view>
-          <view wx:for="{{item.portfolioVideos}}" wx:key="id" class="video-row" data-id="{{item._id}}" bindtap="onOpenTeacherDetail" data-id="{{item._id}}">
-            <text class="video-title">{{item.title}}</text>
-            <text class="video-duration">{{item.duration || item.linkLabel || '查看详情'}}</text>
+          <view wx:for="{{item.portfolioVideos}}" wx:for-item="video" wx:key="id" class="video-row" data-id="{{item._id}}" bindtap="onOpenTeacherDetail">
+            <text class="video-title">{{video.title}}</text>
+            <text class="video-duration">{{video.duration || video.linkLabel || '查看详情'}}</text>
           </view>
           <view class="section-sub">进入教师详情可查看全部视频及播放/外链信息。</view>
         </view>
