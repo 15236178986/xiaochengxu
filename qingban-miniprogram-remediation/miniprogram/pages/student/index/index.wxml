@@ -44,7 +44,7 @@
   </view>
 
   <block wx:if="{{teachers.length > 0}}">
-    <cover-card wx:for="{{teachers}}" wx:key="_id" teacher="{{item}}" can-write-actions="{{canWriteStudentActions}}" bind:select="onSelectTeacher" bind:booktrial="onBookTrial" bind:selectteacher="onChooseTeacher" bind:togglefavorite="onToggleFavorite" bind:clearselection="onClearSelectedTeacher" />
+    <cover-card wx:for="{{teachers}}" wx:key="_id" teacher="{{item}}" canWriteActions="{{canWriteStudentActions}}" bind:select="onSelectTeacher" bind:booktrial="onBookTrial" bind:selectteacher="onChooseTeacher" bind:togglefavorite="onToggleFavorite" bind:clearselection="onClearSelectedTeacher" />
   </block>
   <view class="card empty-box" wx:else>暂无符合条件的老师</view>
 
