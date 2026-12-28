@@ -98,10 +98,10 @@ test('student cloud entry rejects a real target when admin selects demo mode', a
   assert.match(result.message, /student data mode mismatch/i);
 });
 
-test('student demo preview writes remain disabled until the full demo workflow is mode-safe', async () => {
+test('student demo preview passes the mode gate and validates required booking fields', async () => {
   const result = await invokeCloudFunction('student', { action: 'createBooking', previewStudentId: demoStudent._id, dataMode: 'demo' }, { users: { [demoStudent._id]: demoStudent } });
   assert.equal(result.ok, false);
-  assert.match(result.message, /不支持代提交学员操作/);
+  assert.match(result.message, /请完整选择老师、科目与预约时间/);
 });
 
 test('teacher cloud entry accepts demo profile and demo owner only in demo mode', async () => {
@@ -584,5 +584,73 @@ test('teacher real preview remains read-only for courtesy lesson creation', asyn
   }, documents);
   assert.equal(result.ok, false);
   assert.equal(realTeacherWithQuota.teacherGiftQuota, 2);
+  assert.equal(documents.bookings.length, 0);
+});
+
+
+test('student demo preview reserves only demo trial quota and creates a demo booking', async () => {
+  const student = { ...demoStudentOwner, trialUsedCount: 0, trialQuota: 2, trialQuotaHistory: [] };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'trial', scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.trialUsedCount, 1);
+  assert.equal(student.trialQuota, 1);
+  assert.equal(documents.bookings[0].isDemo, true);
+  assert.equal(documents.bookings[0].dataOrigin, 'demo');
+});
+
+test('student demo preview reserves only demo management gift quota', async () => {
+  const student = { ...demoStudentOwner, managementGiftQuota: 1, managementGiftHistory: [] };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'management_gift', scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(student.managementGiftQuota, 0);
+  assert.equal(documents.bookings[0].isDemo, true);
+  assert.equal(documents.bookings[0].dataOrigin, 'demo');
+});
+
+test('student demo preview reserves a demo formal package and rejects a real package', async () => {
+  const student = { ...demoStudentOwner };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const demoPkg = { _id: 'package-demo-formal', studentId: student._id, teacherId: teacher._id, status: 'active', subject: '数学', remainingLessons: 2, pendingLessons: 0, isDemo: true, dataOrigin: 'demo' };
+  const realPkg = { _id: 'package-real-formal', studentId: student._id, teacherId: teacher._id, status: 'active', subject: '数学', remainingLessons: 2, pendingLessons: 0, isDemo: false, dataOrigin: 'real' };
+  const documents = { users: [student, demoTeacherOwner], teachers: [teacher], packages: [demoPkg], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'formal', packageId: demoPkg._id, scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(demoPkg.remainingLessons, 1);
+  assert.equal(demoPkg.pendingLessons, 1);
+  assert.equal(documents.bookings[0].isDemo, true);
+
+  documents.packages.push(realPkg);
+  const crossMode = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'demo',
+    teacherId: teacher._id, subject: '数学', type: 'formal', packageId: realPkg._id, scheduledAt: '2026-12-30T11:00:00.000Z'
+  }, documents);
+  assert.equal(crossMode.ok, false);
+  assert.equal(realPkg.remainingLessons, 2);
+  assert.equal(realPkg.pendingLessons, 0);
+});
+
+test('student real preview remains read-only for booking creation', async () => {
+  const student = { ...realStudentOwner };
+  const teacher = { ...realTeacherForLists, auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const documents = { users: [student, realTeacherOwnerForLists], teachers: [teacher], bookings: [] };
+  const result = await invokeCloudFunction('student', {
+    action: 'createBooking', previewStudentId: student._id, dataMode: 'real',
+    teacherId: teacher._id, subject: '数学', type: 'trial', scheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /不支持代提交学员操作/);
   assert.equal(documents.bookings.length, 0);
 });
