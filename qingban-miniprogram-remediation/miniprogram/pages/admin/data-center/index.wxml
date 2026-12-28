@@ -98,6 +98,9 @@
   <view class="section-title">预约/订单记录（{{studentDetail.bookingRecords.length}}）</view>
   <view wx:for="{{studentDetail.bookingRecords}}" wx:key="bookingId" class="section-sub">{{item.bookingId}} · {{item.subject}} · {{item.status}} · {{item.scheduledAt}} · 操作记录{{item.operationHistory.length}}条 · 回执版本{{item.lessonLogVersions.length}}个</view>
   <view wx:for="{{studentDetail.bookingRecords}}" wx:key="bookingId" class="section-sub">预约 {{item.bookingId}} 操作历史：<text wx:for="{{item.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}} · {{item.fromStatus||item.previousStatus||'未记录'}} → {{item.toStatus||item.status||'未记录'}}；</text></view>
+  <view class="section-title">我的老师关系</view>
+  <view wx:for="{{studentDetail.teacherRelations}}" wx:key="teacherId" class="section-sub">{{item.name || item.teacherId}} · {{item.status}}<text wx:if="{{item.isSelected}}"> · 已选择</text><text wx:if="{{item.isFavorite}}"> · 已收藏</text></view>
+  <view wx:if="{{!studentDetail.teacherRelations.length}}" class="section-sub">暂无已选择或已收藏的老师。</view>
   <view class="section-title">课时包</view>
   <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">{{item._id}} · {{item.subject}} · 剩余{{item.remainingLessons}} · 待上{{item.pendingLessons}} · 已用{{item.usedLessons}}</view>
   <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">课时包 {{item._id}} 操作记录：<text wx:for="{{item.operationHistory}}" wx:key="index">{{item.action}} · {{item.by}} · {{item.at}} · {{item.remainingBefore||item.pendingBefore||item.fromStatus||'未记录'}} → {{item.remainingAfter||item.pendingAfter||item.toStatus||'未记录'}}；</text></view>
