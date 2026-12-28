@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {getLessonCompletedAt,getReplayWindow}=require('../cloudfunctions/student/replayAccess');
+const {getLessonCompletedAt,getRecordedLessonCompletedAt,getReplayWindow}=require('../cloudfunctions/student/replayAccess');
 const adminReplay=require('../cloudfunctions/admin/replayAccess');
 
 test('replay expiry starts from teacher-reported lesson completion, not later parent confirmation',()=>{
@@ -56,4 +56,9 @@ test('student booking list never returns raw replay links and replay retrieval i
   assert.match(pageWxml,/onOpenReplay/);
   assert.match(lessonFlow,/lessonCompletedAt/);
   assert.match(lessonFlow,/completedAt:lessonCompletedAt/);
+});
+
+test('data views do not label a future confirmed booking as already completed',()=>{
+  assert.equal(getRecordedLessonCompletedAt({status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z',confirmedAt:'2026-12-28T10:00:00.000Z'}),'');
+  assert.equal(getRecordedLessonCompletedAt({lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-23T12:00:00.000Z'}),'2026-12-20T11:00:00.000Z');
 });
