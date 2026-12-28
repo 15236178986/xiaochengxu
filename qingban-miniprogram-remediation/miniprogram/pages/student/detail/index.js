@@ -87,7 +87,7 @@ Page({
         selectedSubject: firstSub,
         selectedSlot: firstSlot,
         selectedPackageId: firstPkg,
-        bookingType: firstPkg ? 'formal' : (Number((res.quota || {}).trialQuota || 0) > 0 ? 'trial' : (Number((res.quota || {}).compTrialQuota || 0) > 0 ? 'comp_trial' : 'management_gift')),
+        bookingType: firstPkg ? 'formal' : (Number((res.quota || {}).trialQuota || 0) > 0 ? 'trial' : (Number((res.quota || {}).compTrialQuota || 0) > 0 ? 'comp_trial' : (Number((res.quota || {}).managementGiftQuota || 0) > 0 ? 'management_gift' : 'trial'))),
         videoPlatformHint: (portfolioVideos[0] && portfolioVideos[0].playable) ? '小程序内播放' : getVideoPlatformHint(portfolioVideos[0] || {url:res.teacher.videoUrl}),
         selectedVideo: portfolioVideos[0] || null
       });
