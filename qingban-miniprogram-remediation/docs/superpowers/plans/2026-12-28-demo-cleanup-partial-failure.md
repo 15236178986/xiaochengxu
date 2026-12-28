@@ -47,6 +47,7 @@
 - [x] **Step 3: 新增测试 `demo cleanup reports unknown remaining counts when post-failure rescan fails`**
 - [x] **Step 3a: 新增测试 `demo cleanup does not claim complete when new demo data appears during deletion`**
 - [x] **Step 3b: 新增 UI 测试 `demo manager explains partial cleanup counts and refreshes remaining records`**
+- [x] **Step 3c: 新增测试 `demo cleanup is not labeled partial when the first deletion fails before any record is removed`**
   - 在删除失败后再注入某集合读取失败。
   - 断言 `remaining === null`、`remainingError` 非空，不伪造剩余数量。
 - [ ] **Step 4: 运行定向测试确认 RED**
@@ -68,7 +69,7 @@
 
 - [x] **Step 1: 初始化所有集合的删除计数为 0**
 - [x] **Step 2: 预检查阻断时返回零删除计数及剩余摘要**
-- [x] **Step 3: 逐条删除时捕获首个失败并立即停止**
+- [x] **Step 3: 逐条删除时捕获首个失败并立即停止；仅已实际删除至少一条时才标记 partial=true**
 - [x] **Step 4: 失败后重新执行全量 `inspectForDeletion` 生成剩余摘要**
 - [x] **Step 5: 重新扫描失败时返回 `remaining: null` 与 `remainingError`**
 - [x] **Step 5a: 删除计划完成后执行最终全量复查，残留数据或复查失败不得返回成功**
