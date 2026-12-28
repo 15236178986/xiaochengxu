@@ -41,9 +41,12 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
   if(student.selectedTeacherId&&!selectedTeacherIds.includes(student.selectedTeacherId))selectedTeacherIds.push(student.selectedTeacherId);
   const teacherIds=Array.from(new Set([...favoriteTeacherIds,...selectedTeacherIds]));
   const teachersById=new Map((Array.isArray(teachers)?teachers:[]).filter(Boolean).map(row=>[row._id,row]));
+  const ownersById=new Map((Array.isArray(teacherUsers)?teacherUsers:[]).filter(Boolean).map(row=>[row._id,row]));
   const teacherRelations=teacherIds.map(teacherId=>{
     const teacher=teachersById.get(teacherId);
-    return {teacherId,name:teacher?teacher.name||'':'',status:teacher?teacher.status||'':'missing',subjects:teacher&&Array.isArray(teacher.subjects)?teacher.subjects:[],isFavorite:favoriteTeacherIds.includes(teacherId),isSelected:selectedTeacherIds.includes(teacherId)};
+    const owner=teacher&&ownersById.get(teacher.userId);
+    const valid=Boolean(teacher&&owner&&owner.role==='teacher'&&owner.teacherId===teacherId);
+    return {teacherId,name:valid?teacher.name||'':'',status:valid?teacher.status||'':'missing',subjects:valid&&Array.isArray(teacher.subjects)?teacher.subjects:[],isFavorite:favoriteTeacherIds.includes(teacherId),isSelected:selectedTeacherIds.includes(teacherId)};
   });
   const complaintRecords=Array.isArray(student.complaintRecords)?student.complaintRecords:
     (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
