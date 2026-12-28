@@ -10,6 +10,7 @@ on:
       - qb-pr16-teacher-management-panels-20261228
       - qb-pr17-data-center-20261228
       - qb-pr20-student-my-teachers-20261228
+      - qb-pr24-replay-and-myteachers-integration-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
@@ -23,6 +24,7 @@ on:
       - qb-pr17-data-center-20261228
       - qb-pr16-teacher-management-panels-20261228
       - qb-pr19-safe-miscreated-delete-20261228
+      - qb-pr20-student-my-teachers-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
