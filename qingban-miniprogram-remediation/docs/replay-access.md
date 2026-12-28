@@ -20,7 +20,7 @@ CloudBase云存储默认公有读。官方文档说明：公有读文件取得�
 - https://docs.cloudbase.net/en/storage/sdk
 - https://github.com/TencentCloudBase/node-sdk/blob/master/docs/storage.md
 
-因此，所有课程回放云文件必须使用私有读权限，并确保学员不能绕过云函数直接读取原始文件。当前仓库没有存储安全规则配置文件；项目云函数使用 `wx-server-sdk ~2.6.3`，虽然接口支持传入带 `fileID/maxAge` 的文件项，但仍需在目标环境实际验证该版本的TTL行为。当前可用的CloudBase连接工具也缺少要求先执行的auth(status)入口。本轮没有查询或修改线上存储权限，故不能声称云存储URL的七天期限已在真实环境强制生效。
+因此，所有课程回放云文件必须使用私有读权限，并确保学员不能绕过云函数直接读取原始文件。当前仓库没有存储安全规则配置文件。已对本轮完整交付包内的实际依赖做过静态核验：`wx-server-sdk 2.6.3`依赖`@cloudbase/node-sdk 2.9.1`；该版本`getTempFileURL`实现接受对象型`fileList`，要求同时提供`fileID`和`maxAge`，并将`maxAge`传入存储API的`max_age`字段。故本轮构建包的SDK实现支持传递TTL参数；但仍须在目标环境实测私有读文件的实际过期时间。CloudBase官方文档明确：公有读文件取得的HTTPS链接不会过期（默认权限为公有读），私有读文件取得的链接才是临时链接，且TTL依SDK实现而定：https://docs.cloudbase.net/storage/sdk。当前可用的CloudBase连接工具缺少要求先执行的`auth(action=status)`入口。本轮没有查询或修改线上存储权限，故不能声称云存储URL的七天期限已在真实环境强制生效。
 
 ## 验收
 
