@@ -7,12 +7,9 @@ function isExplicitRealRecord(row) {
   return Boolean(row && row.isDemo === false && row.dataOrigin === 'real');
 }
 
-function isRecordForMode(row, mode, linkedDemo = false) {
+function isRecordForMode(row, mode) {
   if (mode === 'real') return isExplicitRealRecord(row);
-  if (mode === 'demo') {
-    if (row && (row.isDemo === false || row.dataOrigin === 'real')) return false;
-    return isDemoRecord(row) || linkedDemo;
-  }
+  if (mode === 'demo') return isDemoRecord(row);
   throw new Error('invalid data mode: expected real or demo');
 }
 
@@ -41,13 +38,12 @@ function filterStudentDataForMode({ student, packages = [], bookings = [], teach
     const teacher = teachersById.get(teacherId);
     if (!teacher || !teacher.userId) return false;
     const owner = usersById.get(teacher.userId);
-    const linkedDemo = mode === 'demo' && Boolean(owner && isDemoRecord(owner));
-    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === teacher._id && isRecordForMode(teacher, mode, linkedDemo) && isRecordForMode(owner, mode));
+    return Boolean(owner && owner.role === 'teacher' && owner.teacherId === teacher._id && isRecordForMode(teacher, mode) && isRecordForMode(owner, mode));
   };
-  const modePackages = packages.filter(pkg => pkg && pkg.studentId === student._id && hasTeacherInMode(pkg.teacherId) && isRecordForMode(pkg, mode, mode === 'demo'));
+  const modePackages = packages.filter(pkg => pkg && pkg.studentId === student._id && hasTeacherInMode(pkg.teacherId) && isRecordForMode(pkg, mode));
   const packageIds = new Set(modePackages.map(pkg => pkg._id));
   const modeBookings = bookings.filter(booking => {
-    if (!booking || booking.studentId !== student._id || !hasTeacherInMode(booking.teacherId) || !isRecordForMode(booking, mode, mode === 'demo')) return false;
+    if (!booking || booking.studentId !== student._id || !hasTeacherInMode(booking.teacherId) || !isRecordForMode(booking, mode)) return false;
     if (booking.packageId) return packageIds.has(booking.packageId);
     return booking.type !== 'formal';
   });
