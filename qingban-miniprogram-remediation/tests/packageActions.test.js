@@ -63,7 +63,7 @@ test('soft deletion preserves the package record, voids only its remaining balan
 
 test('soft deletion refuses any package with consumed, pending, or no-show credits', () => {
   assert.throws(() => buildSoftDeleteUpdate(pkg(), 'admin', 'now', 'real'), /存在课程使用记录，不能删除课时包/);
-  assert.throws(() => buildSoftDeleteUpdate(pkg({usedLessons:0,pendingLessons:1,noShowLessons:0}), 'admin', 'now', 'real'), /存在课程使用记录，不能删除课时包/);
+  assert.throws(() => buildSoftDeleteUpdate(pkg({totalLessons:6,remainingLessons:5,usedLessons:0,pendingLessons:1,noShowLessons:0}), 'admin', 'now', 'real'), /存在课程使用记录，不能删除课时包/);
 });
 
 test('package deletion is soft and operational package filters hide deleted packages in all data modes', () => {
