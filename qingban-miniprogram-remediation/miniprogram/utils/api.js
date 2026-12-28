@@ -10,6 +10,7 @@ function callCloud(name, data) {
 
   if (verifiedAdmin) {
     payload.dataMode = globalData.dataMode === 'demo' ? 'demo' : 'real';
+    payload.previewRole = globalData.previewRole || '';
     if (name === 'teacher' && globalData.previewRole === 'teacher') {
       payload.previewTeacherId = globalData.previewTeacherId || '';
     }
@@ -20,6 +21,7 @@ function callCloud(name, data) {
     delete payload.dataMode;
     delete payload.previewTeacherId;
     delete payload.previewStudentId;
+    delete payload.previewRole;
   }
 
   return wx.cloud.callFunction({ name, data: payload }).then(res => {
