@@ -51,6 +51,7 @@
    <view class="row-between"><view class="data-center-row-title">{{item.name}}</view><view class="section-sub">{{item.internalGrade}} {{item.internalScore}}</view></view>
    <view class="section-sub">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 完成 {{item.completedCount}} · 待处理 {{item.pendingCount}}</view>
    <view class="section-sub">课时包 {{item.packageCount}} · 剩余课时 {{item.remainingLessons}} · 已用 {{item.usedLessons}} · 作废 {{item.voidedLessons}}</view>
+   <view class="row data-center-actions"><button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="management" bindtap="onOpenTeacherPanel">管理</button><button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="data" bindtap="onOpenTeacherPanel">数据</button><button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="profile" bindtap="onOpenTeacherPanel">资料</button></view>
   </view>
  </view>
  <view wx:if="{{showDetail}}" class="modal-mask" bindtap="onCloseDetail"><view class="modal-card" catchtap="noop">
