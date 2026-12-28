@@ -6,6 +6,7 @@ const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
 const { assertPackageModeOwnership } = require('./packageModeGuard');
+const { buildTeacherPanelData } = require('./teacherPanelData');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -221,6 +222,42 @@ exports.main = async (event) => {
         config: {
           ...(cfgRes.data || {}),
         }
+      };
+    }
+
+    if (action === 'getTeacherPanelData') {
+      const { teacherId } = event;
+      if (!teacherId) return { ok:false, message:'缺少教师ID' };
+      const mode = event.dataMode || 'real';
+      if (mode !== 'real' && mode !== 'demo') return { ok:false, message:'invalid data mode: expected real or demo' };
+      const [uRes,tRes,pRes,bRes,tiRes] = await Promise.all([
+        getAllRows(db,'users'),
+        getAllRows(db,'teachers'),
+        getAllRows(db,'packages'),
+        getAllRows(db,'bookings'),
+        getAllRows(db,'teacher_internal')
+      ]);
+      const operational = demoData.filterDataForMode({
+        users:uRes.data||[],
+        teachers:tRes.data||[],
+        packages:pRes.data||[],
+        bookings:bRes.data||[],
+        internals:tiRes.data||[]
+      },mode);
+      const teacher = operational.teachers.find(row => row._id === teacherId);
+      if (!teacher) return { ok:false, message:'教师不存在或不属于当前数据模式' };
+      const internal = operational.internals.find(row => row.teacherId === teacherId) || null;
+      const students = operational.users.filter(row => row.role === 'student');
+      return {
+        ok:true,
+        dataMode:mode,
+        ...buildTeacherPanelData({
+          teacher,internal,
+          bookings:operational.bookings,
+          packages:operational.packages,
+          students,
+          limit:30
+        })
       };
     }
 
