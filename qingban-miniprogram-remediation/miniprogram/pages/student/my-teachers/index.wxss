@@ -1,0 +1,11 @@
+.page-wrap{padding:24rpx 24rpx 150rpx;min-height:100vh;box-sizing:border-box;background:#F6F8F8;}
+.page-heading{margin:10rpx 0 24rpx;}
+.page-title{font-size:38rpx;font-weight:700;color:#163A36;}
+.page-subtitle{margin-top:8rpx;font-size:24rpx;line-height:1.6;color:#64748B;}
+.teacher-list{display:flex;flex-direction:column;gap:20rpx;}
+.empty-card{padding:44rpx 28rpx;text-align:center;background:#fff;border-radius:24rpx;margin:28rpx 0;}
+.empty-title{font-size:30rpx;font-weight:700;color:#334155;}
+.empty-sub{margin:14rpx 0 24rpx;font-size:24rpx;line-height:1.6;color:#64748B;}
+.loading-note{text-align:center;padding:24rpx;color:#64748B;font-size:24rpx;}
+.student-bottom-nav{display:flex;justify-content:space-around;gap:0;}
+.student-bottom-nav .nav-item{flex:1;min-width:0;text-align:center;font-size:21rpx;padding-left:4rpx;padding-right:4rpx;}
