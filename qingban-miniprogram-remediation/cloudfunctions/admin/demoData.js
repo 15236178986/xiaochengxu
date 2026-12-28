@@ -33,7 +33,7 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
 
   const modePackages = packages.filter(row => {
     if (!row || !modeStudentIds.has(row.studentId) || !modeTeacherIds.has(row.teacherId)) return false;
-    return belongsToMode(row, mode);
+    return row.status !== 'deleted' && belongsToMode(row, mode);
   });
   const modePackageIds = new Set(modePackages.map(row => row._id));
 
