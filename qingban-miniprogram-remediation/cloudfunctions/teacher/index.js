@@ -59,6 +59,28 @@ async function getAllRows(query, pageSize = 100) {
   }
   return rows;
 }
+async function assertRealStudent(tx, studentId) {
+  const result = await tx.collection('users').doc(studentId).get();
+  const student = result.data;
+  if (!student || student.role !== 'student' || !isRecordForMode(student, 'real')) {
+    throw Error('关联学员不存在或未明确归属真实数据，已停止操作');
+  }
+  return student;
+}
+
+async function assertRealTeacher(tx, teacherId) {
+  const result = await tx.collection('teachers').doc(teacherId).get();
+  const currentTeacher = result.data;
+  if (!currentTeacher || !currentTeacher.userId || !isRecordForMode(currentTeacher, 'real')) {
+    throw Error('教师档案不存在或未明确归属真实数据，已停止操作');
+  }
+  const ownerResult = await tx.collection('users').doc(currentTeacher.userId).get();
+  const owner = ownerResult.data;
+  if (!owner || owner.role !== 'teacher' || owner.teacherId !== currentTeacher._id || !isRecordForMode(owner, 'real')) {
+    throw Error('教师账号关联不匹配或未明确归属真实数据，已停止操作');
+  }
+  return currentTeacher;
+}
 exports.main = async (event) => {
   const { action } = event || {};
   const openid = cloud.getWXContext().OPENID;
@@ -250,10 +272,9 @@ exports.main = async (event) => {
       const {packageId}=event;
       await db.runTransaction(async tx=>{
         const ref=tx.collection('packages').doc(packageId),res=await ref.get(),pkg=res.data;
-        if(!pkg||pkg.teacherId!==teacher._id) throw Error('课时包不存在或无权操作');
-        if(isDemoRecord(pkg)) throw Error('示例课时包不可提交结单');
-        const studentRes = await tx.collection('users').doc(pkg.studentId).get();
-        if(!studentRes.data || isDemoRecord(studentRes.data)) throw Error('关联学员不存在或属于示例数据，不允许提交结单');
+        const currentTeacher = await assertRealTeacher(tx, teacher._id);
+        if(!pkg || !isRecordForMode(pkg, 'real') || pkg.teacherId!==currentTeacher._id) throw Error('课时包不存在、未明确归属真实数据或无权操作');
+        await assertRealStudent(tx, pkg.studentId);
         if(pkg.status!=='active') throw Error('该课时包已提交结单或已完结');
         if(Number(pkg.remainingLessons||0)!==0||Number(pkg.pendingLessons||0)!==0) throw Error('仅当剩余未消课与待确认消课均为 0 时才可提交结单');
         await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:teacher._id,at:nowIso,fromStatus:pkg.status}],updatedAt:nowIso}});
@@ -282,9 +303,9 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const ref=tx.collection('bookings').doc(bookingId),res=await ref.get(),b=res.data;
         if(!b||b.teacherId!==teacher._id) throw Error('订单不存在或无权操作');
-        if(isDemoRecord(b)) throw Error('示例课程不可由教师工作台操作');
-        const studentRes=await tx.collection('users').doc(b.studentId).get(),student=studentRes.data;
-        if(!student||isDemoRecord(student)||student.role!=='student') throw Error('关联学员不存在或属于示例数据，不允许操作');
+        if(!isRecordForMode(b, 'real')) throw Error('课程记录未明确归属真实数据，已停止教师操作');
+        const currentTeacher = await assertRealTeacher(tx, teacher._id);
+        const student = await assertRealStudent(tx, b.studentId);
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
           await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:teacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:teacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
@@ -298,7 +319,7 @@ exports.main = async (event) => {
           if(b.type==='formal'){
             if(!b.packageId) throw Error('正课预约缺少关联课时包，不能安全退回课时');
             const pr=await tx.collection('packages').doc(b.packageId).get(),pkg=pr.data;
-            if(!pkg||isDemoRecord(pkg)||pkg.studentId!==b.studentId||pkg.teacherId!==b.teacherId) throw Error('关联正课课时包不存在或归属不匹配，未执行拒绝');
+            if(!pkg||!isRecordForMode(pkg, 'real')||pkg.studentId!==student._id||pkg.teacherId!==currentTeacher._id) throw Error('关联正课课时包不存在、未明确归属真实数据或归属不匹配，未执行拒绝');
             const pendingBefore=Number(pkg.pendingLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
             if(pendingBefore<1) throw Error('正课待确认课时账目异常，已停止拒绝操作');
             await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:teacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1}],updatedAt:nowIso}});
@@ -367,7 +388,7 @@ exports.main = async (event) => {
       const lessonType = 'teacher_gift';
       if (!studentId) return { ok: false, message: '非正课回执必须绑定真实学员' };
       const sRes = await db.collection('users').doc(studentId).get(), s = sRes.data;
-      if (!s || s.role !== 'student' || isDemoRecord(s)) return { ok: false, message: '所选学员不存在、属于示例数据或账号类型不正确' };
+      if (!s || s.role !== 'student' || !isRecordForMode(s, 'real')) return { ok: false, message: '所选学员不存在或未明确归属真实数据' };
       const hrs = Number(durationHours || 1); if (!(hrs > 0)) return { ok: false, message: '课时长度无效' };
       if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
       const requestId = cleanStr(event.requestId, 100);
@@ -399,12 +420,12 @@ exports.main = async (event) => {
 
         const studentRes = await tx.collection('users').doc(studentId).get();
         const currentStudent = studentRes.data;
-        if (!currentStudent || currentStudent.role !== 'student' || isDemoRecord(currentStudent)) throw Error('关联学员不存在、属于示例数据或账号类型不正确');
+        if (!currentStudent || currentStudent.role !== 'student' || !isRecordForMode(currentStudent, 'real')) throw Error('关联学员不存在或未明确归属真实数据');
 
         const teacherRef = tx.collection('teachers').doc(teacher._id);
         const teacherRes = await teacherRef.get();
         const currentTeacher = teacherRes.data;
-        if (!currentTeacher || isDemoRecord(currentTeacher)) throw Error('教师资料不存在或属于示例数据');
+        if (!currentTeacher || !isRecordForMode(currentTeacher, 'real')) throw Error('教师资料不存在或未明确归属真实数据');
         const giftQuota = Number(currentTeacher.teacherGiftQuota || 0);
         const giftUsed = Number(currentTeacher.teacherGiftUsed || 0);
         if (giftQuota < 1) throw Error('老师赠课额度不足，请联系管理员发放额度');
