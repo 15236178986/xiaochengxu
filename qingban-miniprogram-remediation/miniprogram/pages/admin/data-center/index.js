@@ -36,6 +36,30 @@ Page({
  onOpenOperationLog(){wx.navigateTo({url:'/pages/admin/operation-log/index'});},
  onOpenTeacherPanel(e){const id=e.currentTarget.dataset.id;const panel=e.currentTarget.dataset.panel||'management';wx.navigateTo({url:'/pages/admin/teachers/index?teacherId='+encodeURIComponent(id)+'&panel='+encodeURIComponent(panel)});},
  onOpenDetail(e){const id=e.currentTarget.dataset.id;const row=this.data.rows.find(x=>x.bookingId===id);if(!row)return;this.setData({detail:row,showDetail:true});},
+ onDeleteBooking(e){
+  const bookingId=(e&&e.currentTarget&&e.currentTarget.dataset.id)||this.data.detail&&this.data.detail.bookingId;
+  if(!bookingId)return;
+  wx.showModal({title:'删除误创建记录',content:'仅可删除尚未被教师接受、未提交回执且没有课程执行痕迹的误创建记录。正课或权益会按原账目恢复；数据库保留原记录和操作历史，不做物理删除。',confirmText:'确认删除',confirmColor:'#b91c1c',success:async res=>{
+   if(!res.confirm)return;
+   const result=await callCloud('admin',{action:'deleteMiscreatedBooking',bookingId});
+   if(!result.ok)return wx.showModal({title:'未能删除',content:result.message||'该记录不符合误创建删除条件',showCancel:false});
+   this.setData({showDetail:false,detail:null});
+   wx.showToast({title:'记录已移出业务列表',icon:'success'});
+   this.loadData(true);
+  }});
+ },
+ onDeleteStudent(e){
+  const studentId=(e&&e.currentTarget&&e.currentTarget.dataset.id)||this.data.studentDetail&&this.data.studentDetail.student&&this.data.studentDetail.student._id;
+  if(!studentId)return;
+  wx.showModal({title:'删除误创建学员',content:'仅当该学员没有任何预约/课程和课时包关联时允许删除。账号将不能继续登录；数据库保留原记录和操作历史，不做物理删除。',confirmText:'确认删除',confirmColor:'#b91c1c',success:async res=>{
+   if(!res.confirm)return;
+   const result=await callCloud('admin',{action:'deleteMiscreatedStudent',studentId});
+   if(!result.ok)return wx.showModal({title:'未能删除',content:result.message||'该学员仍有关联业务记录',showCancel:false});
+   this.setData({showStudentDetail:false,studentDetail:null});
+   wx.showToast({title:'学员已移出业务列表',icon:'success'});
+   this.loadData(true);
+  }});
+ },
  onCloseDetail(){this.setData({showDetail:false,detail:null});},
  async onOpenStudent(e){const studentId=e.currentTarget.dataset.id;const result=await callCloud('admin',{action:'getStudentPanelData',studentId});if(!result.ok)return wx.showToast({title:result.message||'学员详情读取失败',icon:'none'});this.setData({studentDetail:result,showStudentDetail:true});},
  onCloseStudent(){this.setData({studentDetail:null,showStudentDetail:false});},
