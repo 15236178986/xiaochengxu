@@ -9,6 +9,7 @@ const { assertPackageModeOwnership } = require('./packageModeGuard');
 const { buildTeacherPanelData } = require('./teacherPanelData');
 const { buildDataCenterData } = require('./dataCenter');
 const { buildStudentPanelData } = require('./studentPanelData');
+const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -188,7 +189,7 @@ exports.main = async (event) => {
       const query=String(event.query||'').trim().toLowerCase();
       if(query) rows=rows.filter(row=>[row.bookingId,row.studentName,row.teacherName,row.subject,row.status,row.lessonTag].some(value=>String(value||'').toLowerCase().includes(query)));
       const XLSX=require('xlsx');
-      const buffer=createWorkbookBuffer(rows.map(row=>({...row,operationHistory:JSON.stringify(row.operationHistory||[]),lessonLogVersions:JSON.stringify(row.lessonLogVersions||[]),rawBooking:undefined})),XLSX);
+      const buffer=createDataCenterWorkbookBuffer(pageType,rows,XLSX);
       const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
       const fileName=`青伴课堂_${pageType}_${datePart}.xlsx`;
       const uploaded=await cloud.uploadFile({cloudPath:`data-center-exports/${Date.now()}-${fileName}`,fileContent:buffer});
