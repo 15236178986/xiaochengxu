@@ -2,8 +2,8 @@ const { getParentDeadlineMs, isParentConfirmAvailable } = require('../../../util
 const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=require('../../../utils/api');
 const {getBookingPresentation}=require('../../../utils/bookingPresentation');
 Page({
-  data:{isRealAdmin:false,bookings:[],statusMap:STATUS_MAP,typeMap:TYPE_MAP},
-  onShow(){if(!ensureRole('student'))return;this.setData({isRealAdmin:isRealAdmin()});this.loadData();this.startRefreshTimer();},
+  data:{isRealAdmin:false,isDemoPreview:false,canWriteStudentActions:true,bookings:[],statusMap:STATUS_MAP,typeMap:TYPE_MAP},
+  onShow(){if(!ensureRole('student'))return;const adminPreview=isRealAdmin();const app=getApp();const isDemoPreview=adminPreview&&app.globalData.dataMode==='demo';this.setData({isRealAdmin:adminPreview,isDemoPreview,canWriteStudentActions:!adminPreview||isDemoPreview});this.loadData();this.startRefreshTimer();},
   onHide(){this.stopRefreshTimer();},
   onUnload(){this.stopRefreshTimer();},
   startRefreshTimer(){this.stopRefreshTimer();this._refreshTimer=setInterval(()=>this.refreshPresentation(),60000);},
