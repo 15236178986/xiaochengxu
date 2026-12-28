@@ -45,15 +45,17 @@ test('student public teacher lookup excludes demo-origin profiles and demo-linke
   has(a, /demoUserIds/, 'public teacher list must exclude profiles linked to demo users');
 });
 
-test('auto-confirm skips demo and demo-linked bookings before status transitions', () => {
+test('auto-confirm partitions explicit real/demo bookings and passes mode to transitions', () => {
   const a = read('cloudfunctions/autoConfirm/index.js');
-  has(a, /function isDemoRecord/, 'auto-confirm needs demo marker detection');
-  has(a, /filterOperationalCandidates\(reviewRows\)/, 'review candidates must be filtered');
-  has(a, /filterOperationalCandidates\(parentRows\)/, 'parent confirmation candidates must be filtered');
-  has(a, /filterOperationalCandidates\(legacyRows\)/, 'legacy candidates must be filtered');
-  has(a, /owner\.role !== 'teacher'/, 'teacher ownership must be verified');
-  has(a, /pkg\.studentId !== booking\.studentId/, 'package ownership must match booking student');
-  has(a, /!booking\.studentId \|\| !booking\.teacherId/, 'auto-confirm must require student and teacher references');
+  const isolation = read('cloudfunctions/autoConfirm/dataIsolation.js');
+  has(a, /filterAutoConfirmCandidates\(reviewRows, relatedData\)/, 'review candidates must be filtered by mode');
+  has(a, /filterAutoConfirmCandidates\(parentRows, relatedData\)/, 'parent confirmation candidates must be filtered by mode');
+  has(a, /filterAutoConfirmCandidates\(legacyRows, relatedData\)/, 'legacy candidates must be filtered by mode');
+  has(a, /flow\.releaseExpired\(booking\._id, nowIso, mode\)/, 'review release must receive the booking mode');
+  has(a, /flow\.complete\(booking\._id, 'auto', nowIso, undefined, mode\)/, 'automatic completion must receive the booking mode');
+  has(isolation, /resolveRecordMode/ , 'unclassified bookings must not be assigned to either mode');
+  has(isolation, /owner\.role !== 'teacher'/, 'teacher ownership must be verified');
+  has(isolation, /pkg\.studentId !== booking\.studentId/, 'package ownership must match booking student');
 });
 
 
