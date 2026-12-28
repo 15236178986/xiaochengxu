@@ -53,7 +53,7 @@ test('adjusting remaining credits accepts zero but rejects invalid, unchanged, o
 });
 
 test('soft deletion preserves the package record, voids only its remaining balance, and records the deletion', () => {
-  const patch = buildSoftDeleteUpdate(pkg({pendingLessons:0,usedLessons:0,noShowLessons:0}), 'admin-openid', '2026-12-28T10:00:00.000Z', 'real');
+  const patch = buildSoftDeleteUpdate(pkg({totalLessons:5,remainingLessons:5,pendingLessons:0,usedLessons:0,noShowLessons:0}), 'admin-openid', '2026-12-28T10:00:00.000Z', 'real');
   assert.equal(patch.status, 'deleted');
   assert.equal(patch.remainingLessons, 0);
   assert.equal(patch.voidedLessons, 5);
