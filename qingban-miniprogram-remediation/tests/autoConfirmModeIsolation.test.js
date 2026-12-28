@@ -155,3 +155,31 @@ test('auto-confirm transaction refuses a demo booking with an unmarked teacher p
   assert.equal(collections.packages[0].pendingLessons, 1);
   assert.equal(collections.packages[0].usedLessons, 0);
 });
+
+
+test('auto-confirm demo completion updates only demo package and stamps mode on both audit histories', async () => {
+  const seed = demoFormalSeed();
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  const now = new Date().toISOString();
+  const result = await flow.complete('db-tx', 'auto', now, undefined, 'demo');
+  assert.equal(result, true);
+  assert.equal(collections.bookings[0].status, 'completed');
+  assert.equal(collections.packages[0].pendingLessons, 0);
+  assert.equal(collections.packages[0].usedLessons, 1);
+  assert.equal(collections.packages[0].operationHistory.at(-1).dataMode, 'demo');
+  assert.equal(collections.bookings[0].operationHistory.at(-1).dataMode, 'demo');
+});
+
+test('auto-confirm demo review timeout releases only demo booking and stamps its mode', async () => {
+  const seed = demoFormalSeed();
+  seed.bookings[0].status = 'pending_review';
+  seed.bookings[0].reviewDeadlineAt = new Date(Date.now() - 60000).toISOString();
+  const { flow, collections } = loadAutoConfirmFlow(seed);
+  const now = new Date().toISOString();
+  const result = await flow.releaseExpired('db-tx', now, 'demo');
+  assert.equal(result, true);
+  assert.equal(collections.bookings[0].status, 'pending_parent_confirm');
+  assert.equal(collections.bookings[0].operationHistory.at(-1).dataMode, 'demo');
+  assert.equal(collections.packages[0].pendingLessons, 1);
+  assert.equal(collections.packages[0].usedLessons, 0);
+});
