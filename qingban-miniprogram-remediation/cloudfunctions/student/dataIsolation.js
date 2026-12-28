@@ -88,6 +88,7 @@ function filterStudentOperationalPackages(packages, studentId, teachers, teacher
   const usersById = indexById(teacherUsers);
   return (Array.isArray(packages) ? packages : []).filter(pkg =>
     pkg &&
+    pkg.status !== 'deleted' &&
     isRecordForMode(pkg, 'real') &&
     pkg.studentId === studentId &&
     hasOperationalTeacher(pkg.teacherId, teachersById, usersById)
