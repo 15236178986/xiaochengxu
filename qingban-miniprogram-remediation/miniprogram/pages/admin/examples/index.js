@@ -114,12 +114,45 @@ Page({
         this.setData({ busy: true });
         try {
           const response = await callCloud('admin', { action: 'deleteDemoData', confirm: true });
-          wx.showModal({
-            title: response.ok ? '清理完成' : '已阻止清理',
-            content: [response.message || '请检查操作结果。', ...(response.blockers || [])].join('\n'),
-            showCancel: false
-          });
-          this.loadData();
+          await this.loadData();
+
+          const labels = {
+            users: '示例账号',
+            teachers: '教师资料',
+            packages: '示例课时包',
+            bookings: '示例课程',
+            invite_codes: '示例邀请码',
+            teacher_internal: '教师内部档案',
+            lesson_log_versions: '回执历史版本'
+          };
+          const formatCounts = counts => Object.entries(counts || {})
+            .filter(([, count]) => Number(count) > 0)
+            .map(([key, count]) => `${labels[key] || key}：${count} 条`);
+          const deletedLines = formatCounts(response.deleted);
+          const remainingLines = response.remaining === null || !response.remaining
+            ? [`剩余数量无法确认：${response.remainingError || '复查未完成'}`]
+            : (formatCounts(response.remaining).length ? formatCounts(response.remaining) : ['未发现剩余示例记录']);
+          const failedLines = response.failed
+            ? [`失败记录：${labels[response.failed.collection] || response.failed.collection} / ${response.failed.id}`, `失败原因：${response.failed.message || '未知错误'}`]
+            : [];
+          const blockerLines = (response.remainingBlockers || response.blockers || []).slice(0, 10);
+          const title = response.ok
+            ? '清理完成'
+            : (response.partial ? '清理部分完成' : (response.blocked ? '已阻止清理' : '清理未完成'));
+          const content = [
+            response.message || '请检查操作结果。',
+            '',
+            '已删除：',
+            ...(deletedLines.length ? deletedLines : ['0 条']),
+            '',
+            '剩余待核验：',
+            ...remainingLines,
+            ...failedLines,
+            ...blockerLines,
+            '',
+            '页面已重新读取示例数据列表，可继续核验剩余记录。'
+          ].join('\n');
+          wx.showModal({ title, content, showCancel: false });
         } catch (error) {
           wx.showModal({ title: '清理失败', content: error.message || '操作未完成，请重新读取数据核查。', showCancel: false });
         } finally {
