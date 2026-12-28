@@ -5,13 +5,13 @@ const path=require('node:path');
 const Module=require('node:module');
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
-function loadPage(relativePath,{realAdmin=false,cloudResult={ok:true}}={}){
+function loadPage(relativePath,{realAdmin=false,dataMode='real',cloudResult={ok:true}}={}){
  const originalLoad=Module._load;let page;
  const calls={navigateTo:[],navigateBack:[],showModal:[],cloud:[]};
  const api={callCloud:async(name,payload)=>{calls.cloud.push({name,payload});return cloudResult;},ensureRole:()=>true,isRealAdmin:()=>realAdmin};
  const cloudMedia={resolveCloudMedia:async rows=>rows||[]};
  global.Page=value=>{page=value;};
- global.getApp=()=>({globalData:{previewTeacherId:realAdmin?'teacher-1':''}});
+ global.getApp=()=>({globalData:{previewTeacherId:realAdmin?'teacher-1':'',dataMode}});
  global.wx={navigateTo:value=>calls.navigateTo.push(value),navigateBack:value=>calls.navigateBack.push(value),reLaunch:value=>calls.navigateBack.push({reLaunch:value}),showModal:value=>calls.showModal.push(value),showToast(){},cloud:{uploadFile:async()=>({fileID:'cloud://test/image'})}};
  Module._load=function(request,parent,isMain){
   if(request==='../../../utils/api')return api;
@@ -30,13 +30,13 @@ test('profile editor is registered and preview/edit templates have separate resp
  assert.ok(editor.indexOf('教学形象照片')<editor.indexOf('多条授课视频'));assert.ok(editor.indexOf('多条授课视频')<editor.indexOf('基本教学信息'));
  assert.match(editor,/onChoosePortfolioImages/);assert.match(editor,/onAddVideoLink/);assert.match(editor,/bindtap="onSave"/);
 });
-test('teacher preview reloads profile data and remains non-editable when shown',async()=>{
+test('teacher own profile reloads and keeps the separate editor enabled',async()=>{
  const {page,calls}=loadPage('miniprogram/pages/teacher/profile/index.js',{cloudResult:{ok:true,teacher:{_id:'teacher-1',name:'教师甲',education:'硕士',portfolioImages:[],portfolioVideos:[]}}});
  page.setData=patch=>{page.data={...page.data,...patch};};page.data={canEditProfile:true,isRealAdmin:false};
- await page.onShow.call(page);assert.equal(calls.cloud.length,1);assert.equal(calls.cloud[0].payload.action,'getDashboard');assert.equal(page.data.canEditProfile,false);assert.equal(page.data.name,'教师甲');
+ await page.onShow.call(page);assert.equal(calls.cloud.length,1);assert.equal(calls.cloud[0].payload.action,'getDashboard');assert.equal(page.data.canEditProfile,true);assert.equal(page.data.name,'教师甲');
 });
 test('teacher preview navigates to the independent editor page',()=>{
- const {page,calls}=loadPage('miniprogram/pages/teacher/profile/index.js');page.data={isRealAdmin:false};page.onEditProfile.call(page);
+ const {page,calls}=loadPage('miniprogram/pages/teacher/profile/index.js');page.data={isRealAdmin:false,canEditProfile:true};page.onEditProfile.call(page);
  assert.deepEqual(calls.navigateTo,[{url:'/pages/teacher/profile-edit/index'}]);
 });
 test('admin preview cannot open the teacher editor page',()=>{
