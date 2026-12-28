@@ -94,7 +94,7 @@ async function assertTeacherForMode(tx, teacherId, mode, expectedOwnerId) {
 
 async function assertPublicTeacherForMode(tx, teacherId, mode) {
   const teacher = await assertTeacherForMode(tx, teacherId, mode);
-  if (teacher.auditStatus !== 'approved' || teacher.isBlacklisted || teacher.dispatchPaused) {
+  if (teacher.status === 'deleted' || teacher.status === 'voided' || teacher.status === 'off' || teacher.isListed === false || teacher.auditStatus !== 'approved' || teacher.isBlacklisted || teacher.dispatchPaused) {
     throw Error('该老师当前不可接课');
   }
   return teacher;
