@@ -28,7 +28,8 @@ test('teacher plaza cards expose trial booking, selection/cancel-selection and f
   assert.match(detailWxml,/canBook && !isSelected/);
   assert.match(detail,/requestedBookingType/);
   assert.match(detail,/canBook:res\.canBook!==false/);
-  assert.match(detailWxml,/wx:if="\{\{canBook\}\}"/);
+  assert.match(detailWxml,/wx:if="\{\{canBook && canWriteStudentActions\}\}"/);
+  assert.match(detailWxml,/wx:elif="\{\{canBook && !canWriteStudentActions\}\}"/);
   assert.match(detail,/该老师当前暂不可预约/);
 });
 
