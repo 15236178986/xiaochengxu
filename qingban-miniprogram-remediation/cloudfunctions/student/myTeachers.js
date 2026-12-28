@@ -36,7 +36,7 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
   const favoriteIds=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds.filter(Boolean):[];
   const selectedIds=normalizeSelectedTeacherIds(student);
   const packageIds=new Set(scoped.packages.map(pkg=>pkg.teacherId));
-  const teacherIds=new Set([...favoriteIds,...selectedIds,...packageIds].filter(Boolean));
+  const teacherIds=[...new Set([...selectedIds,...favoriteIds,...packageIds].filter(Boolean))];
   const packagesByTeacher=new Map();
   for(const pkg of scoped.packages){
     if(!packagesByTeacher.has(pkg.teacherId))packagesByTeacher.set(pkg.teacherId,[]);
@@ -60,13 +60,11 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
       isSelected:selectedIds.includes(id),
       canBook,
       statusLabel,
+      availabilityLabel:Array.isArray(raw.availableSlots)&&raw.availableSlots.length?raw.availableSlots.slice(0,4).join('、'):'暂未公布可预约时间',
       packageCount:teacherPackages.length,
       packages:teacherPackages,
       hasPackage:teacherPackages.length>0
     };
-  }).filter(Boolean).sort((a,b)=>{
-    const score=row=>row.isSelected?0:row.isFavorite?1:2;
-    return score(a)-score(b)||String(a.name||'').localeCompare(String(b.name||''));
-  });
+  }).filter(Boolean);
 }
 module.exports={buildMyTeachers,normalizeSelectedTeacherIds,addSelectedTeacherId,removeSelectedTeacherId,toggleFavoriteTeacherId};
