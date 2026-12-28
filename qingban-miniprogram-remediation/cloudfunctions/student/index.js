@@ -254,35 +254,49 @@ exports.main = async (event) => {
     if (action === 'getTeacherDetail') {
       const { teacherId } = event;
       const tRes = await db.collection('teachers').doc(teacherId).get();
-      const t = tRes.data;
+      const t = tRes && tRes.data;
       const mode = isPreviewAdmin ? previewMode : 'real';
       const allUsers = await getAllRows(db.collection('users'));
-      const publicTeacher = filterPublicTeachersForMode([t], allUsers, mode).length > 0;
-      if (!publicTeacher) {
-        return { ok: false, message: '该老师暂不可预约' };
+      const owner = t && allUsers.find(user => user._id === t.userId);
+      const validTeacherIdentity = Boolean(
+        t && t._id === teacherId && t.userId && t.status !== 'deleted' && !t.isAdmin &&
+        owner && owner.role === 'teacher' && owner.teacherId === t._id && owner.status !== 'deleted' &&
+        isRecordForMode(t,mode) && isRecordForMode(owner,mode)
+      );
+      if (!validTeacherIdentity) return {ok:false,message:'教师资料不存在或不属于当前数据模式'};
+      const rawPackages = await getAllRows(db.collection('packages').where({studentId:student._id,teacherId}));
+      const scoped = filterStudentDataForMode({
+        student,
+        packages:rawPackages,
+        teachers:[t],
+        teacherUsers:[owner],
+        mode
+      });
+      const teacherPackages=scoped.packages.filter(pkg=>pkg.teacherId===teacherId);
+      const favoriteIds=[...new Set((Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]).filter(Boolean))];
+      const selectedIds=[...new Set([
+        ...(Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds:[]),
+        ...(student.selectedTeacherId?[student.selectedTeacherId]:[])
+      ].filter(Boolean))];
+      const isFavorite=favoriteIds.includes(teacherId);
+      const isSelected=selectedIds.includes(teacherId);
+      const canBook=filterPublicTeachersForMode([t],[owner],mode).length>0;
+      if(!canBook&&!isFavorite&&!isSelected&&!teacherPackages.length) {
+        return {ok:false,message:'该老师暂不可预约，且当前学员没有已收藏、已选择或课时包关联'};
       }
-      const rawActivePackages = await getAllRows(db.collection('packages').where({ studentId: student._id, teacherId, status: 'active' }));
-      const activePackages = isPreviewAdmin
-        ? filterStudentDataForMode({
-          student,
-          packages: rawActivePackages,
-          teachers: [t],
-          teacherUsers: await getAllRows(db.collection('users').where({ role: 'teacher' })),
-          mode: previewMode
-        }).packages.filter(pkg => pkg.status === 'active')
-        : rawActivePackages.filter(pkg => isRecordForMode(pkg, 'real'));
       return {
-        ok: true,
-        teacher: sanitizeTeacher(t),
-        isFavorite:(Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]).includes(teacherId),
-        isSelected:(Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds:[]).includes(teacherId)||(student.selectedTeacherId||'')===teacherId,
-        activePackages,
-        quota: {
-          trialUsedCount: Number(student.trialUsedCount || 0),
-          trialQuota: Number(student.trialQuota || 0),
-          compTrialQuota: Number(student.compTrialQuota || 0),
-          managementGiftQuota: Number(student.managementGiftQuota || 0),
-          trialCap: TRIAL_CAP
+        ok:true,
+        teacher:sanitizeTeacher(t),
+        canBook,
+        isFavorite,
+        isSelected,
+        activePackages:teacherPackages.filter(pkg=>pkg.status==='active'),
+        quota:{
+          trialUsedCount:Number(student.trialUsedCount||0),
+          trialQuota:Number(student.trialQuota||0),
+          compTrialQuota:Number(student.compTrialQuota||0),
+          managementGiftQuota:Number(student.managementGiftQuota||0),
+          trialCap:TRIAL_CAP
         }
       };
     }
