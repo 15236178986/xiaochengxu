@@ -16,7 +16,7 @@ async function assertOperationalBooking(tx, booking, mode = 'real') {
 
   const teacherRes = await tx.collection('teachers').doc(booking.teacherId).get();
   const teacher = teacherRes.data;
-  if (!teacher || !teacher.userId || !belongsToMode(teacher, mode)) throw Error('关联教师不存在或不属于当前数据模式');
+  if (!teacher || !teacher.userId || !belongsToMode(teacher, mode)) throw Error('教师档案不属于当前数据模式或关联账号缺失');
   const ownerRes = await tx.collection('users').doc(teacher.userId).get();
   const owner = ownerRes.data;
   if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || !belongsToMode(owner, mode)) {
