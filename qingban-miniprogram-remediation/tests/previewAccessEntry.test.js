@@ -699,6 +699,16 @@ test('admin cannot grant compensation trial quota across data modes', async () =
   assert.deepEqual(demoStudent, before);
 });
 
+test('student demo teacher detail exposes only the selected demo compensation trial balance', async () => {
+  const student = { ...demoStudentOwner, compTrialQuota: 3 };
+  const teacher = { ...demoTeacher, name: '示例教师', auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false };
+  const result = await invokeCloudFunction('student', {
+    action: 'getTeacherDetail', previewStudentId: student._id, dataMode: 'demo', teacherId: teacher._id
+  }, { users: [student, demoTeacherOwner], teachers: [teacher], packages: [] });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.quota.compTrialQuota, 3);
+});
+
 test('student demo preview reserves compensation trial quota and creates a demo booking', async () => {
   const student = { ...demoStudentOwner, compTrialQuota: 2, compTrialQuotaHistory: [] };
   const realStudent = { ...realStudentOwner, compTrialQuota: 3, compTrialQuotaHistory: [] };
