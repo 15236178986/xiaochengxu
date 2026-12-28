@@ -357,10 +357,11 @@ exports.main = async (event) => {
       if (link.startsWith('cloud://')) {
         try {
           const remainingSeconds=Math.max(1,Math.floor((replayWindow.expiryMs-Date.parse(nowIso))/1000));
-          const temp=await cloud.getTempFileURL({fileList:[{fileID:link,maxAge:remainingSeconds}]});
+          const maxAge=Math.max(1,Math.min(86400,remainingSeconds));
+          const temp=await cloud.getTempFileURL({fileList:[{fileID:link,maxAge}]});
           const file=temp&&Array.isArray(temp.fileList)?temp.fileList[0]:null;
           if (!file || !file.tempFileURL) return {ok:false,message:'云回放链接暂时无法生成，请联系管理员'};
-          return {ok:true,url:file.tempFileURL,accessType:'cloud',expiresAt:replayWindow.expiryAt,tempUrlMaxAge:remainingSeconds};
+          return {ok:true,url:file.tempFileURL,accessType:'cloud',expiresAt:replayWindow.expiryAt,tempUrlMaxAge:maxAge};
         } catch(error) {
           return {ok:false,message:'云回放链接生成失败，请稍后重试'};
         }
