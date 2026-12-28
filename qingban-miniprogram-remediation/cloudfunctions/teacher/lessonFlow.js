@@ -32,11 +32,15 @@ async function assertOperationalBooking(tx, booking, mode = 'real', expectedTeac
   return { student, teacher, owner };
 }
 
-async function submit(id, tid, log, now, mode = 'real', expectedTeacherOwnerId) {
-  if (!['real', 'demo'].includes(mode)) throw Error('无效的数据模式');
-  const modeMarker = mode === 'demo'
+function getModeMarker(mode) {
+  return mode === 'demo'
     ? { isDemo: true, dataOrigin: 'demo' }
     : { isDemo: false, dataOrigin: 'real' };
+}
+
+async function submit(id, tid, log, now, mode = 'real', expectedTeacherOwnerId) {
+  if (!['real', 'demo'].includes(mode)) throw Error('无效的数据模式');
+  const modeMarker = getModeMarker(mode);
   return db.runTransaction(async tx => {
     const ref = tx.collection('bookings').doc(id);
     const result = await ref.get();
