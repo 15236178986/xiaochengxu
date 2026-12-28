@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isDemoRecord, filterTeacherOperationalData } = require('../cloudfunctions/teacher/dataIsolation');
+const { isDemoRecord, isRecordForMode, filterTeacherOperationalData, filterTeacherDataForMode } = require('../cloudfunctions/teacher/dataIsolation');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -89,4 +89,48 @@ test('admin and automatic lesson transitions validate operational ownership', ()
       }
     }
   }
+});
+
+
+test('teacher demo preview lists require explicit demo markers on teacher, package and booking records', () => {
+  const teacher = { _id: 'demo-teacher', userId: 'demo-owner', isDemo: true, dataOrigin: 'demo' };
+  const owner = { _id: 'demo-owner', role: 'teacher', teacherId: teacher._id, isDemo: true, dataOrigin: 'demo' };
+  const student = { _id: 'demo-student', role: 'student', isDemo: true, dataOrigin: 'demo' };
+  const explicitPackage = { _id: 'explicit-package', teacherId: teacher._id, studentId: student._id, isDemo: true, dataOrigin: 'demo' };
+  const unmarkedPackage = { _id: 'unmarked-package', teacherId: teacher._id, studentId: student._id };
+  const result = filterTeacherDataForMode({
+    teacher,
+    teacherOwner: owner,
+    students: [student],
+    packages: [explicitPackage, unmarkedPackage],
+    bookings: [
+      { _id: 'explicit-booking', teacherId: teacher._id, studentId: student._id, packageId: explicitPackage._id, type: 'formal', isDemo: true, dataOrigin: 'demo' },
+      { _id: 'unmarked-booking', teacherId: teacher._id, studentId: student._id, packageId: explicitPackage._id, type: 'formal' },
+      { _id: 'marked-booking-unmarked-package', teacherId: teacher._id, studentId: student._id, packageId: unmarkedPackage._id, type: 'formal', isDemo: true, dataOrigin: 'demo' },
+      { _id: 'unmarked-trial', teacherId: teacher._id, studentId: student._id, type: 'trial' }
+    ],
+    mode: 'demo'
+  });
+
+  assert.deepEqual(result.packages.map(row => row._id), ['explicit-package']);
+  assert.deepEqual(result.bookings.map(row => row._id), ['explicit-booking']);
+});
+
+test('an unmarked teacher profile cannot inherit demo mode from its explicitly demo owner account', () => {
+  const owner = { _id: 'demo-owner', role: 'teacher', teacherId: 'unmarked-teacher', isDemo: true, dataOrigin: 'demo' };
+  const teacher = { _id: 'unmarked-teacher', userId: owner._id };
+  assert.throws(() => filterTeacherDataForMode({
+    teacher,
+    teacherOwner: owner,
+    students: [],
+    packages: [],
+    bookings: [],
+    mode: 'demo'
+  }), /identity does not match data mode/);
+});
+
+test('teacher mode classifier never infers demo ownership from a linked record', () => {
+  assert.equal(isRecordForMode({ _id: 'legacy-linked' }, 'demo'), false);
+  assert.equal(isRecordForMode({ _id: 'explicit-demo', isDemo: true, dataOrigin: 'demo' }, 'demo'), true);
+  assert.equal(isRecordForMode({ _id: 'conflicting', isDemo: false, dataOrigin: 'demo' }, 'demo'), false);
 });
