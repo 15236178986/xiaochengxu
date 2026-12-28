@@ -58,18 +58,17 @@ function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packag
 }
 
 function filterTeacherOperationalData({ students = [], packages = [], bookings = [] } = {}) {
-  const demoStudentIds = new Set(students.filter(isDemoRecord).map(row => row._id));
   const operationalStudents = students.filter(row => row && row.role === 'student' && isRecordForMode(row, 'real'));
+  const operationalStudentIds = new Set(operationalStudents.map(row => row._id));
   const operationalPackages = packages.filter(row =>
-    isRecordForMode(row, 'real') && !demoStudentIds.has(row.studentId)
+    row && isRecordForMode(row, 'real') && operationalStudentIds.has(row.studentId)
   );
-  const demoPackageIds = new Set(
-    packages.filter(row => isDemoRecord(row) || demoStudentIds.has(row.studentId)).map(row => row._id)
-  );
+  const operationalPackageIds = new Set(operationalPackages.map(row => row._id));
   const operationalBookings = bookings.filter(row =>
+    row &&
     isRecordForMode(row, 'real') &&
-    !demoStudentIds.has(row.studentId) &&
-    !demoPackageIds.has(row.packageId)
+    operationalStudentIds.has(row.studentId) &&
+    (row.packageId ? operationalPackageIds.has(row.packageId) : row.type !== 'formal')
   );
 
   return {
