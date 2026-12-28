@@ -67,3 +67,9 @@ test('data views do not label a future confirmed booking as already completed',(
 test('invalid duration falls back safely to one hour for scheduled lesson completion',()=>{
   assert.equal(getLessonCompletedAt({scheduledAt:'2026-12-20T10:00:00.000Z',durationHours:'invalid'}),'2026-12-20T11:00:00.000Z');
 });
+
+test('receipt submission timestamp wins over later accounting completion timestamp',()=>{
+  const booking={submittedAt:'2026-12-20T11:00:00.000Z',completedAt:'2026-12-23T12:00:00.000Z'};
+  assert.equal(getLessonCompletedAt(booking),'2026-12-20T11:00:00.000Z');
+  assert.equal(getRecordedLessonCompletedAt(booking),'2026-12-20T11:00:00.000Z');
+});
