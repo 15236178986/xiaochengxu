@@ -3,6 +3,7 @@ const { callCloud, ensureRole, isRealAdmin } = require('../../../utils/api');
 Page({
   data: {
     isRealAdmin: false,
+    canWriteStudentActions: true,
     subjects: ['全部', '数学', '英语', '物理', '化学'],
     activeSubject: '全部',
     keyword: '',
@@ -11,7 +12,9 @@ Page({
   },
   onShow() {
     if (!ensureRole('student')) return;
-    this.setData({ isRealAdmin: isRealAdmin() });
+    const adminPreview=isRealAdmin();
+    const isDemoPreview=adminPreview&&getApp().globalData.dataMode==='demo';
+    this.setData({ isRealAdmin:adminPreview,canWriteStudentActions:!adminPreview||isDemoPreview });
     this.loadData();
   },
   async loadData() {
@@ -41,6 +44,24 @@ Page({
   onSelectTeacher(e) {
     const id = e.detail.teacherId;
     wx.navigateTo({ url: `/pages/student/detail/index?teacherId=${id}` });
+  },
+  onBookTrial(e) {
+    const id=e.detail.teacherId;
+    wx.navigateTo({url:`/pages/student/detail/index?teacherId=${id}&bookingType=trial`});
+  },
+  async onChooseTeacher(e) {
+    const teacherId=e.detail.teacherId;
+    const result=await callCloud('student',{action:'selectTeacher',teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'选择失败',icon:'none'});
+    wx.showToast({title:'已选择该老师',icon:'success'});
+    this.loadData();
+  },
+  async onToggleFavorite(e) {
+    const teacherId=e.detail.teacherId;
+    const result=await callCloud('student',{action:'toggleFavoriteTeacher',teacherId});
+    if(!result.ok)return wx.showToast({title:result.message||'操作失败',icon:'none'});
+    wx.showToast({title:result.isFavorite?'已收藏':'已取消收藏',icon:'success'});
+    this.loadData();
   },
   goNav(e) {
     wx.reLaunch({ url: e.currentTarget.dataset.url });
