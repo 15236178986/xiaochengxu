@@ -1,0 +1,68 @@
+<view class="page-wrap">
+  <view class="admin-back-bar" wx:if="{{isRealAdmin}}">
+    <text class="admin-back-label">当前为管理员预览视角</text>
+    <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
+  </view>
+
+  <view class="page-head">
+    <view>
+      <view class="page-title">我的老师</view>
+      <view class="section-sub">这里汇总已选择、已收藏及拥有课时包的老师。</view>
+    </view>
+    <button class="packages-link" bindtap="onOpenPackages">我的课时包</button>
+  </view>
+
+  <block wx:if="{{teachers.length>0}}">
+    <block wx:for="{{teachers}}" wx:key="_id">
+      <cover-card
+        teacher="{{item}}"
+        can-write-actions="{{canWriteStudentActions}}"
+        bind:select="onOpenTeacherDetail"
+        bind:booktrial="onBookTrial"
+        bind:selectteacher="onChooseTeacher"
+        bind:clearselection="onClearSelectedTeacher"
+        bind:togglefavorite="onToggleFavorite"
+      />
+      <view class="card teacher-extra">
+        <view class="teacher-status-row">
+          <text wx:if="{{item.isSelected}}" class="status-pill selected">当前选择</text>
+          <text wx:if="{{item.isFavorite}}" class="status-pill favorite">已收藏</text>
+          <text class="status-pill">{{item.statusLabel}}</text>
+        </view>
+        <view wx:if="{{item.availableSlots && item.availableSlots.length}}" class="detail-section">
+          <view class="detail-title">可预约时间</view>
+          <view class="slot-list">
+            <text wx:for="{{item.availableSlots}}" wx:key="*this" class="slot-pill">{{item}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.portfolioVideos && item.portfolioVideos.length}}" class="detail-section">
+          <view class="detail-title">授课视频（{{item.portfolioVideos.length}}）</view>
+          <view wx:for="{{item.portfolioVideos}}" wx:key="id" class="video-row" data-id="{{item._id}}" bindtap="onOpenTeacherDetail" data-id="{{item._id}}">
+            <text class="video-title">{{item.title}}</text>
+            <text class="video-duration">{{item.duration || item.linkLabel || '查看详情'}}</text>
+          </view>
+          <view class="section-sub">进入教师详情可查看全部视频及播放/外链信息。</view>
+        </view>
+        <view wx:if="{{item.packages && item.packages.length}}" class="detail-section">
+          <view class="detail-title">关联课时包（{{item.packageCount}}）</view>
+          <view wx:for="{{item.packages}}" wx:key="_id" class="package-row">
+            <text>{{item.subject || '课程包'}} · 剩余 {{item.remainingLessons}} · 待确认 {{item.pendingLessons}}</text>
+            <text class="package-status">{{item.status}}</text>
+          </view>
+        </view>
+        <button class="detail-button" data-id="{{item._id}}" bindtap="onOpenTeacherDetail">查看教师详情</button>
+      </view>
+    </block>
+  </block>
+  <view wx:else class="card empty-box">
+    <view class="empty-title">还没有我的老师</view>
+    <view class="section-sub">可从老师广场收藏或选择老师；购买课时包后，关联老师也会显示在这里。</view>
+    <button class="primary-button" bindtap="goNav" data-url="/pages/student/index/index">前往老师广场</button>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view>
+    <view class="nav-item active" data-url="/pages/student/my-teachers/index" bindtap="goNav">我的老师</view>
+    <view class="nav-item" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view>
+  </view>
+</view>
