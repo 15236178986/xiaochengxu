@@ -241,7 +241,7 @@ test('admin lesson log versions are scoped to a booking in the selected mode', a
     ]
   });
   assert.equal(result.ok, true);
-  assert.deepEqual(result.versions.map(row => row._id), ['version-demo', 'version-unmarked']);
+  assert.deepEqual(result.versions.map(row => row._id), ['version-unmarked', 'version-demo']);
 });
 
 test('admin lesson log versions reject a booking from another mode', async () => {
