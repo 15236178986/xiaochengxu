@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - qb-pr4-wave5-data-mode-core-20261228
+      - qb-pr4-wave7-data-mode-audit-20261228
   push:
     branches:
       - qb-pr4-wave6-autoconfirm-mode-20261228
