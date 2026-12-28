@@ -8,7 +8,7 @@ function isRealAdminUser(user) {
 }
 
 function isLoginAllowed(user) {
-  if (!user) return false;
+  if (!user || user.status === 'deleted') return false;
   if (user.role === 'admin') return isRealAdminUser(user);
   return !isDemoRecord(user);
 }
