@@ -14,7 +14,7 @@ test('admin booking card opens a nearby order detail modal without page-end scro
   assert.match(js, /onOpenDetail/);
   assert.match(js, /onCloseDetail/);
   assert.match(wxml, /bindtap="onOpenDetail"/);
-  assert.match(wxml, /wx:if="{{showDetail}}"/);
+  assert.match(wxml, /wx:if="{{showDetail && detailBooking}}"/);
   assert.match(wxml, /class="detail-modal-mask"/);
   assert.match(wxss, /position:\s*fixed/);
 });
