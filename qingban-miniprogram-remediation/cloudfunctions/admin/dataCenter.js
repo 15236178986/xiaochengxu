@@ -1,4 +1,4 @@
-const { getLessonCompletedAt } = require('./replayAccess');
+const { getRecordedLessonCompletedAt } = require('./replayAccess');
 
 const COURSE_STATUSES = new Set([
   'confirmed','pending_review','revision_required','pending_parent_confirm','pending_confirm',
@@ -76,7 +76,7 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
       scheduledAt:booking.scheduledAt||'',
       createdAt:booking.createdAt||'',
       updatedAt:booking.updatedAt||'',
-      completedAt:getLessonCompletedAt(booking),
+      completedAt:getRecordedLessonCompletedAt(booking),
       durationHours:count(booking.durationHours)||1,
       packageId:booking.packageId||'',
       packageStatus:pkg.status||'',
