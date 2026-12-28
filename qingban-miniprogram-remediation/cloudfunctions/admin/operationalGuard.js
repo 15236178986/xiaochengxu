@@ -56,16 +56,16 @@ function assertOperationalBookingMode(records, mode) {
     throw new Error('invalid data mode: expected real or demo');
   }
   const { booking, student, teacher, teacherOwner, pkg } = records || {};
-  const assertMode = (record, label) => {
+  const assertMode = (record, label, linkedDemo = false) => {
     const hasRealMarker = Boolean(record && (record.isDemo === false || record.dataOrigin === 'real'));
     const matches = mode === 'real'
       ? isExplicitRealRecord(record)
-      : !hasRealMarker && (isDemoRecord(record) || Boolean(record));
+      : !hasRealMarker && (isDemoRecord(record) || linkedDemo);
     if (!matches) throw new Error(label + ' does not belong to selected data mode');
   };
 
   if (!booking) throw new Error('booking does not belong to selected data mode');
-  assertMode(booking, 'booking');
+  assertMode(booking, 'booking', mode === 'demo');
   if (!booking.studentId || !booking.teacherId) throw new Error('booking is missing student or teacher relationship');
 
   if (!student || student._id !== booking.studentId || student.role !== 'student') {
@@ -76,20 +76,19 @@ function assertOperationalBookingMode(records, mode) {
   if (!teacher || teacher._id !== booking.teacherId || !teacher.userId) {
     throw new Error('teacher relationship is invalid');
   }
-  assertMode(teacher, 'teacher');
-
   if (!teacherOwner || teacherOwner._id !== teacher.userId ||
       teacherOwner.role !== 'teacher' || teacherOwner.teacherId !== teacher._id) {
     throw new Error('teacher owner relationship is invalid');
   }
   assertMode(teacherOwner, 'teacher owner');
+  assertMode(teacher, 'teacher', mode === 'demo' && isDemoRecord(teacherOwner));
 
   if (booking.packageId) {
     if (!pkg || pkg._id !== booking.packageId ||
         pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
       throw new Error('package ownership does not match booking');
     }
-    assertMode(pkg, 'package');
+    assertMode(pkg, 'package', mode === 'demo');
   } else if (booking.type === 'formal') {
     throw new Error('formal booking requires a package');
   }
