@@ -79,9 +79,11 @@ test('student teacher discovery and detail exclude demo or mismatched teacher ow
   const source = read('cloudfunctions/student/index.js');
   const list = block(source, "if (action === 'listTeachers')", "if (action === 'getTeacherDetail')");
   const detail = block(source, "if (action === 'getTeacherDetail')", "if (action === 'listMyPackages')");
-  assert.match(list, /usersById/, 'teacher discovery must resolve each teacher owner');
-  assert.match(list, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
-  assert.match(list, /owner\.teacherId === t\._id/, 'teacher profile must match its owner account');
+  const isolation = read('cloudfunctions/student/dataIsolation.js');
+  assert.match(list, /filterPublicTeachersForMode\(teachers, allUsers, mode\)/, 'teacher discovery must use the mode-scoped public teacher filter');
+  assert.match(isolation, /const usersById = indexById\(users\)/, 'public teacher filter must index linked owner accounts');
+  assert.match(isolation, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
+  assert.match(isolation, /owner\.teacherId === teacher\._id/, 'teacher profile must match its owner account');
   assert.match(detail, /\.filter\(pkg => isRecordForMode\(pkg, 'real'\)\)/,
     'teacher detail must not expose directly marked demo packages');
 });
