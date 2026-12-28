@@ -7,7 +7,9 @@ const CATEGORY_HEADERS={
 const SHEET_NAMES={studentOrders:'学生订单',teacherOrders:'教师订单',studentCourses:'学生课程',teacherCourses:'教师课程'};
 function versionSummary(versions){
   return JSON.stringify((Array.isArray(versions)?versions:[]).map(row=>({
-    version:row.version,submittedAt:row.submittedAt,submittedBy:row.submittedBy,previousStatus:row.previousStatus,legacy:Boolean(row.legacy)
+    version:row.version,submittedAt:row.submittedAt,submittedBy:row.submittedBy,
+    operator:row.operator,by:row.by,at:row.at,previousStatus:row.previousStatus,
+    reason:row.reason,lessonLog:row.lessonLog||row.snapshot||null,legacy:Boolean(row.legacy)
   })));
 }
 function historySummary(history){return JSON.stringify(Array.isArray(history)?history:[]);}
