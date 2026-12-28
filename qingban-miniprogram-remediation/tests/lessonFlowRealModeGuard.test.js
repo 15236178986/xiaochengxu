@@ -132,10 +132,10 @@ test('teacher package close, booking response and courtesy submission validate r
   const courtesy = source.slice(source.indexOf("if (action === 'createCourtesyLesson')"), source.indexOf("if (action === 'createCourtesyLessonLegacyDisabled')"));
   assert.match(close, /isRecordForMode\(pkg, 'real'\)/);
   assert.match(close, /assertRealStudent\(tx, pkg\.studentId\)/);
-  assert.match(respond, /isRecordForMode\(b, 'real'\)/);
-  assert.match(respond, /assertRealTeacher\(tx, teacher\._id\)/);
-  assert.match(respond, /assertRealStudent\(tx, b\.studentId\)/);
-  assert.match(respond, /isRecordForMode\(pkg, 'real'\)/);
+  assert.match(respond, /isRecordForMode\(b, mode\)/);
+  assert.match(respond, /assertTeacherForMode\(tx, teacher\._id, mode/);
+  assert.match(respond, /assertStudentForMode\(tx, b\.studentId, mode\)/);
+  assert.match(respond, /isRecordForMode\(b, mode\)/);
   assert.match(courtesy, /isRecordForMode\(s, 'real'\)/);
   assert.match(courtesy, /currentStudent\.role !== 'student' \|\| !isRecordForMode\(currentStudent, 'real'\)/);
   assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
