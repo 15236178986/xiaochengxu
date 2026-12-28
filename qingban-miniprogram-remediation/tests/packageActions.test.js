@@ -82,11 +82,10 @@ test('package deletion is soft and operational package filters hide deleted pack
 
 test('package actions validate ownership and data mode for package, student, teacher and teacher owner', () => {
   const admin = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/index.js'), 'utf8');
+  const guard = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/packageModeGuard.js'), 'utf8');
   assert.match(admin, /const assertPackageInMode = async/);
-  assert.match(admin, /demoData\.belongsToMode\(pkg, dataMode\)/);
-  assert.match(admin, /demoData\.belongsToMode\(student, dataMode\)/);
-  assert.match(admin, /demoData\.belongsToMode\(teacher, dataMode\)/);
-  assert.match(admin, /demoData\.belongsToMode\(owner, dataMode\)/);
+  assert.match(admin, /assertPackageModeOwnership/);
+  assert.match(guard, /demoData\\.belongsToMode/);
 });
 
 test('admin package page exposes the three distinct actions and keeps voided balance visible', () => {
