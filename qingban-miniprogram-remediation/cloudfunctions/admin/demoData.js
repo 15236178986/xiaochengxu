@@ -25,7 +25,7 @@ function filterDataForMode({ users = [], teachers = [], packages = [], bookings 
   const adminTeacherIds = new Set(users.filter(row => row.role === 'admin').map(row => row.teacherId).filter(Boolean));
 
   const modeTeachers = teachers.filter(row => {
-    if (!row || !row.userId || adminTeacherIds.has(row._id)) return false;
+    if (!row || !row.userId || row.status === 'deleted' || adminTeacherIds.has(row._id)) return false;
     const owner = usersById.get(row.userId);
     return Boolean(owner && owner.role === 'teacher' && owner.teacherId === row._id && belongsToMode(row, mode));
   });
