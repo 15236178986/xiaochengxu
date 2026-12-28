@@ -37,8 +37,8 @@ function buildTeacherLifecycleUpdate(teacher, action, by, at, mode) {
     };
   }
   if (action === 'restore') {
-    if (currentStatus !== 'off' || teacher.cooperationStatus === 'terminated' ||
-        teacher.isBlacklisted || teacher.auditStatus !== 'approved') {
+    if (teacher.cooperationStatus === 'terminated') throw new Error('已终止合作的教师不能重新上架');
+    if (currentStatus !== 'off' || teacher.isBlacklisted || teacher.auditStatus !== 'approved') {
       throw new Error('当前教师状态不允许重新上架');
     }
     return {
