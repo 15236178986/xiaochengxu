@@ -1,0 +1,71 @@
+name: Qingban wave6 auto-confirm mode isolation
+
+on:
+  push:
+    branches:
+      - qb-pr4-wave6-autoconfirm-mode-20261228
+    paths:
+      - qingban-miniprogram-remediation/**
+      - .github/workflows/ci-qb-wave6.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qingban-wave6-verification-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked Cloud Function dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=qingban-miniprogram-remediation/cloudfunctions
+          for fn in auth student teacher autoConfirm admin; do
+            npm ci --prefix "$root/$fn" --ignore-scripts --no-audit --no-fund
+          done
+      - name: Run all project tests
+        run: node --test qingban-miniprogram-remediation/tests/*.test.js
+      - name: Check project JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find qingban-miniprogram-remediation -type d -name node_modules -prune -o -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+      - name: Validate JSON and WXML structure
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path('qingban-miniprogram-remediation')
+          json_files = [path for path in root.rglob('*.json') if 'node_modules' not in path.parts]
+          for path in json_files:
+              json.loads(path.read_text(encoding='utf-8'))
+          class WxmlCheck(HTMLParser):
+              void = {'input', 'image', 'textarea', 'import', 'include'}
+              def __init__(self):
+                  super().__init__(); self.stack=[]; self.errors=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag not in self.void: self.stack.append(tag)
+              def handle_startendtag(self, tag, attrs): pass
+              def handle_endtag(self, tag):
+                  if not self.stack or self.stack[-1] != tag: self.errors.append(tag)
+                  else: self.stack.pop()
+          wxml_files = list((root/'miniprogram').rglob('*.wxml'))
+          for path in wxml_files:
+              parser=WxmlCheck(); parser.feed(path.read_text(encoding='utf-8')); parser.close()
+              if parser.errors or parser.stack: raise SystemExit(f'WXML tag mismatch: {path}')
+          print(f'JSON OK: {len(json_files)}; WXML OK: {len(wxml_files)}')
+          PY
