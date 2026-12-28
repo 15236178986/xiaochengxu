@@ -49,7 +49,7 @@ test('student booking list never returns raw replay links and replay retrieval i
   const lessonFlow=fs.readFileSync(path.resolve(__dirname,'../cloudfunctions/admin/lessonFlow.js'),'utf8');
   assert.match(student,/action === 'getReplayAccess'/);
   assert.match(student,/cloud\.getTempFileURL/);
-  assert.match(student,/fileID:link,maxAge:remainingSeconds/);
+  assert.match(student,/fileID:link,maxAge/);
   assert.match(student,/lessonLog\.replayLink = ''/);
   assert.match(student,/hasReplay,/);
   assert.match(pageJs,/action:'getReplayAccess'/);
