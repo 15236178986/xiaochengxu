@@ -186,9 +186,9 @@ exports.main = async (event) => {
       if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
-        await assertPublicTeacherForMode(tx,teacherId,mode);
         const before=Array.isArray(current.favoriteTeacherIds)?current.favoriteTeacherIds:[];
         const wasFavorite=before.includes(teacherId);
+        if(!wasFavorite)await assertPublicTeacherForMode(tx,teacherId,mode);
         const after=wasFavorite?before.filter(id=>id!==teacherId):[...before,teacherId];
         await tx.collection('users').doc(current._id).update({data:{
           favoriteTeacherIds:after,
