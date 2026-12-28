@@ -143,7 +143,7 @@ test('teacher package close, booking response and courtesy submission validate r
 });
 
 
-test('admin lesson receipt versions inherit the selected mode while teacher versions remain explicitly real', () => {
+test('admin and teacher lesson receipt versions inherit the selected data mode', () => {
   const admin = fs.readFileSync(path.join(root, 'admin/lessonFlow.js'), 'utf8');
   const teacher = fs.readFileSync(path.join(root, 'teacher/lessonFlow.js'), 'utf8');
   assert.match(admin, /function getModeMarker\(mode\)/);
@@ -152,5 +152,8 @@ test('admin lesson receipt versions inherit the selected mode while teacher vers
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:0/);
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:id,version:v/);
   assert.match(admin, /\.\.\.getModeMarker\(mode\),\s*bookingId:add\._id,version:1/);
-  assert.match(teacher, /lesson_log_versions["']\)\.add\(\{data:\{isDemo:false,dataOrigin:'real',bookingId:id,version:v/);
+  assert.match(teacher, /function getModeMarker\(mode\)/);
+  assert.match(teacher, /isDemo:true,dataOrigin:'demo'/);
+  assert.match(teacher, /isDemo:false,dataOrigin:'real'/);
+  assert.match(teacher, /\.\.\.modeMarker, bookingId: id, version/);
 });
