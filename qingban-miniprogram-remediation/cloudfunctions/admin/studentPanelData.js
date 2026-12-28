@@ -1,4 +1,5 @@
 const { isCourseRecord } = require('./dataCenter');
+const { getRecordedLessonCompletedAt } = require('./replayAccess');
 const TRIAL_TAGS=new Set(['trial','comp_trial']);
 const GIFT_TAGS=new Set(['teacher_gift','management_gift','gift']);
 const COMPENSATION_TAGS=new Set(['courtesy','comp_trial','compensation']);
@@ -26,7 +27,7 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
       status:booking.status||'',
       scheduledAt:booking.scheduledAt||'',
       createdAt:booking.createdAt||'',
-      completedAt:booking.completedAt||booking.consumedAt||booking.confirmedAt||'',
+      completedAt:getRecordedLessonCompletedAt(booking),
       packageId:booking.packageId||'',
       lessonLog:booking.lessonLog||null,
       operationHistory:Array.isArray(booking.operationHistory)?booking.operationHistory:[],
