@@ -85,7 +85,6 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
       isCourse:isCourseRecord(booking,now),
       operationHistory,
       lessonLogVersions:versions,
-      rawBooking:booking
     };
   });
   const studentOrders=rows.map(row=>({...row,perspective:'student'}));
