@@ -444,20 +444,21 @@ exports.main = async (event) => {
     }
 
     if (action === 'createCourtesyLesson') {
-      if (isPreviewAdmin) return { ok: false, message: '管理员预览模式不可提交' };
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) return { ok: false, message: '管理员预览模式不可提交' };
       const { studentId, subject, durationHours, scheduledAt, lessonLog } = event;
       const lessonType = 'teacher_gift';
-      if (!studentId) return { ok: false, message: '非正课回执必须绑定真实学员' };
-      const sRes = await db.collection('users').doc(studentId).get(), s = sRes.data;
-      if (!s || s.role !== 'student' || !isRecordForMode(s, 'real')) return { ok: false, message: '所选学员不存在或未明确归属真实数据' };
-      const hrs = Number(durationHours || 1); if (!(hrs > 0)) return { ok: false, message: '课时长度无效' };
+      if (!studentId) return { ok: false, message: '非正课回执必须绑定学员' };
+      const hrs = Number(durationHours || 1);
+      if (!(hrs > 0)) return { ok: false, message: '课时长度无效' };
       if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
       const requestId = cleanStr(event.requestId, 100);
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok: false, message: '缺少有效请求标识，请刷新后重试' };
+      const normalizedSubject = cleanStr(subject || '学科答疑', 60);
       const requestFingerprint = crypto.createHash('sha256').update(stableStringify({
         teacherId: teacher._id,
         studentId,
-        subject: cleanStr(subject || '学科答疑', 60),
+        subject: normalizedSubject,
         durationHours: hrs,
         scheduledAt: String(scheduledAt || ''),
         lessonLog: lessonLog || {}
@@ -465,14 +466,14 @@ exports.main = async (event) => {
       const due = new Date(Date.parse(nowIso) + 86400000).toISOString();
       const bookingId = await db.runTransaction(async tx => {
         const bookingRef = tx.collection('bookings').doc(requestId);
-        const existingRes = await bookingRef.get();
-        const existing = existingRes.data;
+        const existingResult = await bookingRef.get();
+        const existing = existingResult.data;
         if (existing) {
-          if (!isRecordForMode(existing, 'real')) throw Error('请求标识已存在于未分类或非真实数据，已拒绝复用');
-          await assertRealStudent(tx, studentId);
-          await assertRealTeacher(tx, teacher._id);
-          if (existing.teacherId !== teacher._id || existing.studentId !== studentId) throw Error('请求标识已被占用');
-          const sameLegacyPayload = existing.subject === (subject || '学科答疑')
+          if (!isRecordForMode(existing, mode)) throw Error('请求标识已存在于其他或未分类数据模式，已拒绝复用');
+          await assertStudentForMode(tx, studentId, mode);
+          const currentTeacher = await assertTeacherForMode(tx, teacher._id, mode, teacherOwner && teacherOwner._id);
+          if (existing.teacherId !== currentTeacher._id || existing.studentId !== studentId) throw Error('请求标识已被占用');
+          const sameLegacyPayload = existing.subject === normalizedSubject
             && Number(existing.durationHours || 1) === hrs
             && (!scheduledAt || existing.scheduledAt === scheduledAt)
             && stableStringify(existing.lessonLog || {}) === stableStringify(lessonLog || {});
@@ -482,36 +483,57 @@ exports.main = async (event) => {
           return requestId;
         }
 
-        const studentRes = await tx.collection('users').doc(studentId).get();
-        const currentStudent = studentRes.data;
-        if (!currentStudent || currentStudent.role !== 'student' || !isRecordForMode(currentStudent, 'real')) throw Error('关联学员不存在或未明确归属真实数据');
-
-        const currentTeacher = await assertRealTeacher(tx, teacher._id);
+        const currentStudent = await assertStudentForMode(tx, studentId, mode);
+        const currentTeacher = await assertTeacherForMode(tx, teacher._id, mode, teacherOwner && teacherOwner._id);
         const teacherRef = tx.collection('teachers').doc(currentTeacher._id);
         const giftQuota = Number(currentTeacher.teacherGiftQuota || 0);
         const giftUsed = Number(currentTeacher.teacherGiftUsed || 0);
         if (giftQuota < 1) throw Error('老师赠课额度不足，请联系管理员发放额度');
 
         await bookingRef.set({ data: {
-          isDemo: false, dataOrigin: 'real', clientRequestId: requestId, requestFingerprint,
-          studentId, studentName: currentStudent.name || '学员',
-          teacherId: teacher._id, teacherName: currentTeacher.name,
-          packageId: '', subject: subject || '学科答疑',
-          type: lessonType, lessonTag: lessonType, status: 'pending_review',
-          scheduledAt: scheduledAt || nowIso, durationHours: hrs, lessonLog,
-          lessonLogVersion: 1, operationHistory: [{ action: 'teacher_submit', by: teacher._id, at: nowIso, version: 1, requestId }],
-          submittedAt: nowIso, reviewDeadlineAt: due, createdAt: nowIso, updatedAt: nowIso
+          ...getModeMarker(mode),
+          clientRequestId: requestId,
+          requestFingerprint,
+          studentId,
+          studentName: currentStudent.name || '学员',
+          teacherId: currentTeacher._id,
+          teacherName: currentTeacher.name,
+          packageId: '',
+          subject: normalizedSubject,
+          type: lessonType,
+          lessonTag: lessonType,
+          status: 'pending_review',
+          scheduledAt: scheduledAt || nowIso,
+          durationHours: hrs,
+          lessonLog,
+          lessonLogVersion: 1,
+          operationHistory: [{ action: 'teacher_submit', by: currentTeacher._id, at: nowIso, version: 1, requestId, dataMode: mode }],
+          submittedAt: nowIso,
+          reviewDeadlineAt: due,
+          createdAt: nowIso,
+          updatedAt: nowIso
         }});
         await tx.collection('lesson_log_versions').add({ data: {
-          isDemo: false, dataOrigin: 'real', bookingId: requestId, version: 1,
-          lessonLog, submittedAt: nowIso, submittedBy: teacher._id, createdAt: nowIso
+          ...getModeMarker(mode),
+          bookingId: requestId,
+          version: 1,
+          lessonLog,
+          submittedAt: nowIso,
+          submittedBy: currentTeacher._id,
+          createdAt: nowIso
         }});
         await teacherRef.update({ data: {
           teacherGiftQuota: giftQuota - 1,
           teacherGiftUsed: giftUsed + 1,
           teacherGiftHistory: [...(currentTeacher.teacherGiftHistory || []).slice(-49), {
-            action: 'consume', delta: 1, studentId, bookingId: requestId,
-            requestId, at: nowIso, remaining: giftQuota - 1
+            action: 'consume',
+            delta: 1,
+            studentId,
+            bookingId: requestId,
+            requestId,
+            at: nowIso,
+            remaining: giftQuota - 1,
+            dataMode: mode
           }],
           updatedAt: nowIso
         }});
@@ -519,6 +541,7 @@ exports.main = async (event) => {
       });
       return { ok: true, bookingId, reviewDeadlineAt: due, message: '非正课回执已提交审核，仅统计课程数量，不扣正课课时' };
     }
+
     if (action === 'createCourtesyLessonLegacyDisabled') {
       return { ok: false, message: '旧版非正课入口已停用' };
       if (isPreviewAdmin) {
