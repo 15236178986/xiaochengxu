@@ -3,6 +3,7 @@ const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 const { getReplayExpiryMs } = require('./replayExpiry');
+const { buildMyTeachers } = require('./myTeachers');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -123,38 +124,23 @@ exports.main = async (event) => {
 
     if (action === 'listTeachers') {
       const { subject, grade, keyword } = event;
-      const teachers = await getAllRows(db.collection('teachers').where({ auditStatus: 'approved', isBlacklisted: false, dispatchPaused: false }));
-      const allUsers = await getAllRows(db.collection('users'));
-      const adminUsers = allUsers.filter(user => user.role === 'admin');
-      const adminIds = new Set(adminUsers.map(u => u._id));
-      const adminTeacherIds = new Set(adminUsers.map(u => u.teacherId).filter(Boolean));
-      const demoUserIds = new Set(allUsers.filter(isDemoRecord).map(user => user._id));
-      const usersById = new Map(allUsers.map(user => [user._id, user]));
-      let list = (isPreviewAdmin
-        ? filterPublicTeachersForMode(teachers, allUsers, previewMode)
-        : teachers.filter(t => {
-          const owner = usersById.get(t.userId);
-          return Boolean(
-            isRecordForMode(t, 'real') &&
-            !t.isAdmin &&
-            !demoUserIds.has(t.userId) &&
-            owner &&
-            isRecordForMode(owner, 'real') &&
-            owner.role === 'teacher' &&
-            owner.teacherId === t._id &&
-            !adminIds.has(t.userId) &&
-            !adminTeacherIds.has(t._id)
-          );
-        })).map(sanitizeTeacher);
-      if (subject && subject !== '全部') {
-        list = list.filter((t) => (t.subjects || []).includes(subject));
-      }
-      if (grade && grade !== '全部') {
-        list = list.filter((t) => (t.grades || []).includes(grade));
-      }
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const [teachers, allUsers] = await Promise.all([
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users'))
+      ]);
+      const favoriteTeacherIds = Array.isArray(student.favoriteTeacherIds) ? student.favoriteTeacherIds : [];
+      const selectedTeacherId = student.selectedTeacherId || '';
+      let list = filterPublicTeachersForMode(teachers, allUsers, mode).map(teacher => ({
+        ...sanitizeTeacher(teacher),
+        isFavorite:favoriteTeacherIds.includes(teacher._id),
+        isSelected:selectedTeacherId===teacher._id
+      }));
+      if (subject && subject !== '全部') list = list.filter(t => (t.subjects || []).includes(subject));
+      if (grade && grade !== '全部') list = list.filter(t => (t.grades || []).includes(grade));
       if (keyword) {
         const kw = String(keyword).trim().toLowerCase();
-        list = list.filter((t) =>
+        list = list.filter(t =>
           (t.name || '').toLowerCase().includes(kw) ||
           (t.schoolTag || '').toLowerCase().includes(kw) ||
           (t.tagline || '').toLowerCase().includes(kw) ||
@@ -162,17 +148,104 @@ exports.main = async (event) => {
         );
       }
       return {
-        ok: true,
-        teachers: list,
-        quota: {
-          trialUsedCount: Number(student.trialUsedCount || 0),
-          trialQuota: Number(student.trialQuota || 0),
-          compTrialQuota: Number(student.compTrialQuota || 0),
-          managementGiftQuota: Number(student.managementGiftQuota || 0),
-          trialCap: TRIAL_CAP,
-          trialLocked: Number(student.trialUsedCount || 0) >= TRIAL_CAP || Number(student.trialQuota || 0) <= 0
+        ok:true,
+        teachers:list,
+        favoriteTeacherIds,
+        selectedTeacherId,
+        quota:{
+          trialUsedCount:Number(student.trialUsedCount||0),
+          trialQuota:Number(student.trialQuota||0),
+          compTrialQuota:Number(student.compTrialQuota||0),
+          managementGiftQuota:Number(student.managementGiftQuota||0),
+          trialCap:TRIAL_CAP,
+          trialLocked:Number(student.trialUsedCount||0)>=TRIAL_CAP||Number(student.trialQuota||0)<=0
         }
       };
+    }
+
+    if (action === 'listMyTeachers') {
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const [packages,teachers,allUsers] = await Promise.all([
+        getAllRows(db.collection('packages').where({studentId:student._id})),
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users'))
+      ]);
+      const myTeachers = buildMyTeachers({student,teachers,teacherUsers:allUsers,packages,mode});
+      return {
+        ok:true,
+        teachers:myTeachers,
+        selectedTeacherId:student.selectedTeacherId||'',
+        favoriteTeacherIds:Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]
+      };
+    }
+
+    if (action === 'toggleFavoriteTeacher') {
+      const {teacherId}=event;
+      if(!teacherId)return {ok:false,message:'缺少教师ID'};
+      const mode=isPreviewAdmin?previewMode:'real';
+      if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
+      const result=await db.runTransaction(async tx=>{
+        const current=await assertStudentForMode(tx,student._id,mode);
+        await assertPublicTeacherForMode(tx,teacherId,mode);
+        const before=Array.isArray(current.favoriteTeacherIds)?current.favoriteTeacherIds:[];
+        const wasFavorite=before.includes(teacherId);
+        const after=wasFavorite?before.filter(id=>id!==teacherId):[...before,teacherId];
+        await tx.collection('users').doc(current._id).update({data:{
+          favoriteTeacherIds:after,
+          operationHistory:[...(current.operationHistory||[]).slice(-99),{
+            action:wasFavorite?'student_unfavorite_teacher':'student_favorite_teacher',
+            by:openid,at:nowIso,teacherId,
+            favoriteTeacherIdsBefore:before,favoriteTeacherIdsAfter:after,dataMode:mode
+          }],
+          updatedAt:nowIso
+        }});
+        return {isFavorite:!wasFavorite,favoriteTeacherIds:after};
+      });
+      return {ok:true,...result};
+    }
+
+    if (action === 'selectTeacher') {
+      const {teacherId}=event;
+      if(!teacherId)return {ok:false,message:'缺少教师ID'};
+      const mode=isPreviewAdmin?previewMode:'real';
+      if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
+      const result=await db.runTransaction(async tx=>{
+        const current=await assertStudentForMode(tx,student._id,mode);
+        await assertPublicTeacherForMode(tx,teacherId,mode);
+        const before=current.selectedTeacherId||'';
+        if(before===teacherId)return {selectedTeacherId:teacherId,changed:false};
+        await tx.collection('users').doc(current._id).update({data:{
+          selectedTeacherId:teacherId,
+          operationHistory:[...(current.operationHistory||[]).slice(-99),{
+            action:'student_select_teacher',by:openid,at:nowIso,teacherId,
+            selectedTeacherIdBefore:before,selectedTeacherIdAfter:teacherId,dataMode:mode
+          }],
+          updatedAt:nowIso
+        }});
+        return {selectedTeacherId:teacherId,changed:true};
+      });
+      return {ok:true,...result};
+    }
+
+    if (action === 'clearSelectedTeacher') {
+      const {teacherId}=event;
+      const mode=isPreviewAdmin?previewMode:'real';
+      if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
+      const result=await db.runTransaction(async tx=>{
+        const current=await assertStudentForMode(tx,student._id,mode);
+        const before=current.selectedTeacherId||'';
+        if(!before||(teacherId&&teacherId!==before))return {selectedTeacherId:before,changed:false};
+        await tx.collection('users').doc(current._id).update({data:{
+          selectedTeacherId:'',
+          operationHistory:[...(current.operationHistory||[]).slice(-99),{
+            action:'student_clear_selected_teacher',by:openid,at:nowIso,teacherId:before,
+            selectedTeacherIdBefore:before,selectedTeacherIdAfter:'',dataMode:mode
+          }],
+          updatedAt:nowIso
+        }});
+        return {selectedTeacherId:'',changed:true};
+      });
+      return {ok:true,...result};
     }
 
     if (action === 'getTeacherDetail') {
