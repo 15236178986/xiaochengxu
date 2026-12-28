@@ -18,6 +18,12 @@ function cleanUrl(val) {
   return '';
 }
 
+function getModeMarker(mode) {
+  return mode === 'demo'
+    ? { isDemo: true, dataOrigin: 'demo' }
+    : { isDemo: false, dataOrigin: 'real' };
+}
+
 function stableStringify(value) {
   if (value === undefined) return 'null';
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
