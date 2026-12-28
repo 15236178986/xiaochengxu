@@ -149,6 +149,7 @@ exports.main = async (event) => {
           const owner = usersById.get(t.userId);
           return Boolean(
             isRecordForMode(t, 'real') &&
+            t.status !== 'off' && t.status !== 'voided' && t.status !== 'deleted' && t.isListed !== false &&
             !t.isAdmin &&
             !demoUserIds.has(t.userId) &&
             owner &&
