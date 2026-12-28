@@ -1,0 +1,38 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {buildStudentPanelData}=require('../cloudfunctions/admin/studentPanelData');
+
+test('student detail panel includes profile, packages, bookings, trial, gifts and compensation',()=>{
+  const result=buildStudentPanelData({
+    student:{_id:'s1',name:'学员甲',grade:'五年级',phone:'123',school:'学校'},
+    packages:[{_id:'p1',studentId:'s1',teacherId:'t1',teacherName:'教师甲',status:'active',totalLessons:10,remainingLessons:4,pendingLessons:1,usedLessons:3,noShowLessons:1,voidedLessons:1}],
+    bookings:[
+      {_id:'b1',studentId:'s1',teacherId:'t1',type:'trial',lessonTag:'trial',status:'completed',lessonLog:{knowledgePoints:'分数'},operationHistory:[{action:'teacher_submit'}]},
+      {_id:'b2',studentId:'s1',teacherId:'t1',type:'formal',lessonTag:'teacher_gift',status:'completed'},
+      {_id:'b3',studentId:'s1',teacherId:'t1',type:'courtesy',lessonTag:'courtesy',status:'completed'},
+      {_id:'b4',studentId:'s1',teacherId:'t1',type:'formal',lessonTag:'formal',status:'pending_teacher'}
+    ],
+    lessonLogVersions:[{_id:'v1',bookingId:'b1',version:1}],
+    now:'2026-12-28T12:00:00.000Z'
+  });
+  assert.equal(result.student.name,'学员甲');
+  assert.equal(result.stats.bookingCount,4);
+  assert.equal(result.stats.courseCount,3);
+  assert.equal(result.stats.trialCount,1);
+  assert.equal(result.stats.giftCount,1);
+  assert.equal(result.stats.compensationCount,1);
+  assert.equal(result.stats.remainingLessons,4);
+  assert.equal(result.bookingRecords[0].lessonLogVersions.length,1);
+  assert.equal(result.trialRecords.length,1);
+  assert.equal(result.giftRecords.length,1);
+  assert.equal(result.compensationRecords.length,1);
+  assert.equal(result.packages.length,1);
+});
+
+test('student detail panel reads optional complaint history without inventing records',()=>{
+  const empty=buildStudentPanelData({student:{_id:'s1'},bookings:[],packages:[]});
+  assert.equal(empty.stats.complaintCount,0);
+  assert.deepEqual(empty.complaintRecords,[]);
+  const existing=buildStudentPanelData({student:{_id:'s1',complaintHistory:[{id:'c1',status:'open'}]}});
+  assert.equal(existing.stats.complaintCount,1);
+});
