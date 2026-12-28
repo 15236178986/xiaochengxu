@@ -14,6 +14,8 @@ test('student backend toggles favorites transactionally and isolates my teachers
   assert.match(backend,/action === 'listMyTeachers'/);
   assert.match(backend,/filterOwnedTeachersForMode\(allTeachers,allUsers,mode\)/);
   assert.match(backend,/availabilityLabel/);
+  assert.match(backend,/真实数据管理员预览仅支持查看/);
+  assert.match(backend,/t\.status !== 'off' && t\.status !== 'voided' && t\.status !== 'deleted'/);
 });
 
 test('teacher plaza and detail pages expose favorite controls and protect unavailable teachers',()=>{
