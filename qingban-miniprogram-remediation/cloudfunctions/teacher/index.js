@@ -328,7 +328,7 @@ exports.main = async (event) => {
         await assertStudentForMode(tx, pkg.studentId, mode);
         if(pkg.status!=='active') throw Error('该课时包已提交结单或已完结');
         if(Number(pkg.remainingLessons||0)!==0||Number(pkg.pendingLessons||0)!==0) throw Error('仅当剩余未消课与待确认消课均为 0 时才可提交结单');
-        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:currentTeacher._id,at:nowIso,fromStatus:pkg.status}],updatedAt:nowIso}});
+        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:currentTeacher._id,at:nowIso,fromStatus:pkg.status,dataMode:mode}],updatedAt:nowIso}});
       });
       return {ok:true,message:'已提交结单申请，等待管理员确认结单'};
     }
@@ -373,7 +373,7 @@ exports.main = async (event) => {
         }
         if(decision==='accept'){
           if(b.status!=='pending_teacher') throw Error('只有待老师接课的预约可以接课');
-          await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:currentTeacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:currentTeacher._id,at:nowIso,fromStatus:b.status}],updatedAt:nowIso}});
+          await ref.update({data:{status:'confirmed',acceptedAt:nowIso,acceptedBy:currentTeacher._id,meetingNote:meetingNote||b.meetingNote||'待更新腾讯会议号',operationHistory:[...(b.operationHistory||[]),{action:'teacher_accept',by:currentTeacher._id,at:nowIso,fromStatus:b.status,dataMode:mode}],updatedAt:nowIso}});
           return 'accepted';
         }
         if(decision==='reject'){
@@ -386,25 +386,25 @@ exports.main = async (event) => {
             if(!pkg) throw Error('关联正课课时包不存在，未执行拒绝');
             const pendingBefore=Number(pkg.pendingLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
             if(pendingBefore<1) throw Error('正课待确认课时账目异常，已停止拒绝操作');
-            await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:currentTeacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1}],updatedAt:nowIso}});
+            await tx.collection('packages').doc(b.packageId).update({data:{pendingLessons:pendingBefore-1,remainingLessons:remainingBefore+1,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_reject_formal_refund',bookingId,by:currentTeacher._id,at:nowIso,pendingBefore,pendingAfter:pendingBefore-1,remainingBefore,remainingAfter:remainingBefore+1,dataMode:mode}],updatedAt:nowIso}});
             restoredEntitlement='formal_credit';
           } else if(b.type==='trial'){
             const userRef=tx.collection('users').doc(b.studentId);
-            await userRef.update({data:{trialUsedCount:Math.max(0,Number(student.trialUsedCount||0)-1),trialQuota:Number(student.trialQuota||0)+1,trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{action:'teacher_reject_trial_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso}],updatedAt:nowIso}});
+            await userRef.update({data:{trialUsedCount:Math.max(0,Number(student.trialUsedCount||0)-1),trialQuota:Number(student.trialQuota||0)+1,trialQuotaHistory:[...(student.trialQuotaHistory||[]).slice(-49),{action:'teacher_reject_trial_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso,dataMode:mode}],updatedAt:nowIso}});
             restoredEntitlement='trial_quota';
           } else if(b.type==='management_gift'){
             const userRef=tx.collection('users').doc(b.studentId);
-            await userRef.update({data:{managementGiftQuota:Number(student.managementGiftQuota||0)+1,managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{action:'teacher_reject_management_gift_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso}],updatedAt:nowIso}});
+            await userRef.update({data:{managementGiftQuota:Number(student.managementGiftQuota||0)+1,managementGiftHistory:[...(student.managementGiftHistory||[]).slice(-49),{action:'teacher_reject_management_gift_refund',delta:1,bookingId,by:currentTeacher._id,at:nowIso,dataMode:mode}],updatedAt:nowIso}});
             restoredEntitlement='management_gift_quota';
           } else {
             throw Error('该预约类型暂无安全的权益退回规则，未执行拒绝操作');
           }
-          await ref.update({data:{status:'teacher_rejected',rejectionReason:reason,rejectedAt:nowIso,rejectedBy:currentTeacher._id,rejectionEntitlementRestored:restoredEntitlement,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reject',by:currentTeacher._id,at:nowIso,fromStatus:b.status,reason,restoredEntitlement}],updatedAt:nowIso}});
+          await ref.update({data:{status:'teacher_rejected',rejectionReason:reason,rejectedAt:nowIso,rejectedBy:currentTeacher._id,rejectionEntitlementRestored:restoredEntitlement,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reject',by:currentTeacher._id,at:nowIso,fromStatus:b.status,reason,restoredEntitlement,dataMode:mode}],updatedAt:nowIso}});
           return 'rejected';
         }
         if(decision==='reschedule'&&newScheduledAt){
           if(!['pending_teacher','confirmed'].includes(b.status)) throw Error('当前订单状态不支持改期');
-          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reschedule',by:currentTeacher._id,at:nowIso,fromStatus:b.status,scheduledAt:newScheduledAt}],updatedAt:nowIso}});
+          await ref.update({data:{scheduledAt:newScheduledAt,meetingNote:meetingNote||b.meetingNote,operationHistory:[...(b.operationHistory||[]),{action:'teacher_reschedule',by:currentTeacher._id,at:nowIso,fromStatus:b.status,scheduledAt:newScheduledAt,dataMode:mode}],updatedAt:nowIso}});
           return 'rescheduled';
         }
         return '';
