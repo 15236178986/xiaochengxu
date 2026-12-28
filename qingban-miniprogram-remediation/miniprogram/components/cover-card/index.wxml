@@ -33,4 +33,9 @@
       </view>
     </view>
   </view>
+  <view class="cover-card-actions">
+    <button class="cover-action primary" catchtap="onBookTrial">约试听课</button>
+    <button class="cover-action" catchtap="onSelectTeacher">{{teacher.isSelected ? '已选择' : '选择老师'}}</button>
+    <button class="cover-action" catchtap="onToggleFavorite">{{teacher.isFavorite ? '取消收藏' : '收藏'}}</button>
+  </view>
 </view>
