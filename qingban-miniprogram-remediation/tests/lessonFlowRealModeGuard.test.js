@@ -42,7 +42,7 @@ test('admin, teacher and student lesson transactions validate every linked recor
   const checks = [
     ['admin/lessonFlow.js', /isExplicitRealRecord\(booking\)/, /isExplicitRealRecord\(student\)/, /isExplicitRealRecord\(teacher\)/, /isExplicitRealRecord\(owner\)/, /isExplicitRealRecord\(pkg\)/],
     ['teacher/lessonFlow.js', /assertOperationalBooking\(tx, booking, mode = 'real'/, /!isRecordForMode\(student, mode\)/, /!isRecordForMode\(teacher, mode\)/, /!isRecordForMode\(owner, mode\)/, /!isRecordForMode\(pkg, mode\)/],
-    ['student/lessonFlow.js', /isRecordForMode\(booking, 'real'\)/, /isRecordForMode\(student, 'real'\)/, /isRecordForMode\(teacher, 'real'\)/, /isRecordForMode\(owner, 'real'\)/, /isRecordForMode\(pkg, 'real'\)/]
+    ['student/lessonFlow.js', /assertOperationalBooking\(tx, booking, mode = 'real'/, /!isRecordForMode\(booking, mode\)/, /!isRecordForMode\(student, mode\)/, /!isRecordForMode\(teacher, mode\)/, /!isRecordForMode\(owner, mode\)/, /!isRecordForMode\(pkg, mode\)/]
   ];
   for (const [file, ...patterns] of checks) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -55,7 +55,7 @@ test('lesson-flow mode guard remains fail-closed for unclassified records until 
   const files = ['admin/lessonFlow.js', 'teacher/lessonFlow.js', 'student/lessonFlow.js'];
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
-    if (file === 'teacher/lessonFlow.js') {
+    if (file === 'teacher/lessonFlow.js' || file === 'student/lessonFlow.js') {
       assert.match(source, /不属于当前数据模式/, file + ' must fail closed on unclassified and cross-mode records');
     } else {
       assert.match(source, /未明确归属真实数据/, file + ' must fail closed on unclassified records');
@@ -115,7 +115,7 @@ test('teacher and student authenticated workbenches require explicit real identi
 });
 
 
-test('student booking creation and cancellation validate real student, teacher, booking and package links', () => {
+test('student booking creation and cancellation validate the selected mode and linked records', () => {
   const source = fs.readFileSync(path.join(root, 'student/index.js'), 'utf8');
   const create = source.slice(source.indexOf("if (action === 'createBooking')"), source.indexOf("if (action === 'cancelBooking')"));
   const cancel = source.slice(source.indexOf("if (action === 'cancelBooking')"), source.indexOf("if (action === 'confirmLesson')"));
@@ -123,11 +123,12 @@ test('student booking creation and cancellation validate real student, teacher, 
   assert.match(create, /assertStudentForMode\(tx, student\._id, mode\)/);
   assert.match(create, /assertPublicTeacherForMode\(tx, selectedTeacher\._id, mode\)/);
   assert.match(create, /isRecordForMode\(pkg, mode\)/);
-  assert.match(cancel, /isRecordForMode\(b, 'real'\)/);
-  assert.match(cancel, /assertRealStudent\(tx, student\._id\)/);
-  assert.match(cancel, /isRecordForMode\(teacher, 'real'\)/);
-  assert.match(cancel, /isRecordForMode\(ownerRes\.data, 'real'\)/);
-  assert.match(cancel, /isRecordForMode\(p, 'real'\)/);
+  assert.match(cancel, /const mode = isPreviewAdmin \\? previewMode : 'real'/);
+  assert.match(cancel, /canWritePreview/);
+  assert.match(cancel, /isRecordForMode\\(booking, mode\\)/);
+  assert.match(cancel, /assertStudentForMode\\(tx, student\\._id, mode\\)/);
+  assert.match(cancel, /assertTeacherForMode\\(tx, booking\\.teacherId, mode\\)/);
+  assert.match(cancel, /isRecordForMode\\(pkg, mode\\)/);
 });
 
 test('teacher package close, booking response and courtesy submission validate selected-mode linked records', () => {
