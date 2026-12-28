@@ -73,8 +73,8 @@ test('package deletion is soft and operational package filters hide deleted pack
   const student = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/dataIsolation.js'), 'utf8');
   const teacher = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/teacher/dataIsolation.js'), 'utf8');
   assert.match(admin, /action === 'deletePackage'/);
-  assert.match(ledger, /status:\\s*'deleted'/);
-  assert.match(admin, /where\\(\\{\\s*packageId\\s*\\}\\)\\.limit\\(1\\)/);
+  assert.match(ledger, /status:\s*'deleted'/);
+  assert.match(admin, /where\(\{\s*packageId\s*\}\)\.limit\(1\)/);
   assert.match(demo, /row\.status !== 'deleted'/);
   assert.match(student, /pkg\.status !== 'deleted'/);
   assert.match(teacher, /row\.status !== 'deleted'/);
