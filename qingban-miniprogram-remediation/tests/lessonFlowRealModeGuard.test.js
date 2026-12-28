@@ -123,12 +123,12 @@ test('student booking creation and cancellation validate the selected mode and l
   assert.match(create, /assertStudentForMode\(tx, student\._id, mode\)/);
   assert.match(create, /assertPublicTeacherForMode\(tx, selectedTeacher\._id, mode\)/);
   assert.match(create, /isRecordForMode\(pkg, mode\)/);
-  assert.match(cancel, /const mode = isPreviewAdmin \\? previewMode : 'real'/);
+  assert.match(cancel, /const mode = isPreviewAdmin \? previewMode : 'real'/);
   assert.match(cancel, /canWritePreview/);
-  assert.match(cancel, /isRecordForMode\\(booking, mode\\)/);
-  assert.match(cancel, /assertStudentForMode\\(tx, student\\._id, mode\\)/);
-  assert.match(cancel, /assertTeacherForMode\\(tx, booking\\.teacherId, mode\\)/);
-  assert.match(cancel, /isRecordForMode\\(pkg, mode\\)/);
+  assert.match(cancel, /isRecordForMode\(booking, mode\)/);
+  assert.match(cancel, /assertStudentForMode\(tx, student\\._id, mode\)/);
+  assert.match(cancel, /assertTeacherForMode\(tx, booking\\.teacherId, mode\)/);
+  assert.match(cancel, /isRecordForMode\(pkg, mode\)/);
 });
 
 test('teacher package close, booking response and courtesy submission validate selected-mode linked records', () => {
