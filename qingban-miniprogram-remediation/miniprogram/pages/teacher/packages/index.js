@@ -1,10 +1,10 @@
-const { callCloud, ensureRole, isRealAdmin, PKG_STATUS_MAP } = require('../../../utils/api');
+const { callCloud, ensureRole, isRealAdmin, canWriteTeacherActions, PKG_STATUS_MAP } = require('../../../utils/api');
 
 Page({
   data: {
     isRealAdmin: false,
     isDemoPreview: false,
-    canWriteTeacherActions: true,
+    canWriteTeacherActions: false,
     packages: [],
     statusMap: PKG_STATUS_MAP
   },
@@ -13,7 +13,7 @@ Page({
     const adminPreview = isRealAdmin();
     const app = getApp();
     const isDemoPreview = adminPreview && app.globalData.dataMode === 'demo';
-    this.setData({ isRealAdmin: adminPreview, isDemoPreview, canWriteTeacherActions: !adminPreview || isDemoPreview });
+    this.setData({ isRealAdmin: adminPreview, isDemoPreview, canWriteTeacherActions: canWriteTeacherActions() });
     this.loadData();
   },
   async loadData() {
