@@ -29,10 +29,11 @@ test('my teachers combines selected, favorite and package teachers while keeping
   assert.equal(rows[0].canBook,false);
   assert.equal(rows[0].packageCount,1);
   assert.equal(rows[0].packages[0].remainingLessons,4);
-  assert.equal(rows[1].isFavorite,true);
-  assert.equal(rows[1].canBook,true);
-  assert.equal(rows[1].availableSlots[0],'周一 18:00');
-  assert.equal(rows[1].portfolioVideos.length,1);
+  assert.equal(rows[1].isSelected,true);
+  assert.equal(rows[2].isFavorite,true);
+  assert.equal(rows[2].canBook,true);
+  assert.equal(rows[2].availableSlots[0],'周一 18:00');
+  assert.equal(rows[2].portfolioVideos.length,1);
 });
 
 test('my teachers isolates demo students, teachers and packages from real mode',()=>{
