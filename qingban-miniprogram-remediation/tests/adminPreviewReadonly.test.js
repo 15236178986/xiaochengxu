@@ -10,5 +10,6 @@ test('admin cloud calls carry the current preview role and reject admin writes f
   const admin=read('cloudfunctions/admin/index.js');
   assert.match(api,/payload\.previewRole\s*=\s*globalData\.previewRole/);
   assert.match(admin,/event\.previewRole/);
-  assert.match(admin,/dataMode === 'real' && \(event\.previewRole === 'student' \|\| event\.previewRole === 'teacher'\)/);\n  assert.match(admin,/管理员预览只读/);
+  assert.match(admin,/dataMode === 'real' && \(event\.previewRole === 'student' \|\| event\.previewRole === 'teacher'\)/);
+  assert.match(admin,/管理员预览只读/);
 });
