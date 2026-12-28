@@ -4,7 +4,7 @@ const demoData = require('../cloudfunctions/admin/demoData');
 const seedUsers = require('../db-init/users.json');
 const seedOpenid = id => (seedUsers.find(row => row._id === id) || {})._openid || '';
 
-function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
+function fakeDb({ rows = {}, failReads = [], failUpdates = [], failRemoves = [], failReadsAfterRemove = [] } = {}) {
   const removed = [];
   const updated = [];
   return {
@@ -32,7 +32,14 @@ function fakeDb({ rows = {}, failReads = [], failUpdates = [] } = {}) {
               if (failUpdates.includes(`${name}:${id}`)) throw new Error(`update failed: ${name}:${id}`);
               updated.push({ name, id, payload });
             },
-            async remove() { removed.push({ name, id }); }
+            async remove() {
+              if (failRemoves.includes(`${name}:${id}`)) {
+                failReads.push(...failReadsAfterRemove);
+                throw new Error(`remove failed: ${name}:${id}`);
+              }
+              removed.push({ name, id });
+              rows[name] = (rows[name] || []).filter(row => row._id !== id);
+            }
           };
         }
       };
@@ -449,4 +456,61 @@ test('known seed administrator is marked as demo but remains protected from dele
   assert.equal(preview.blocked, false);
   assert.equal(preview.summary.users, 0);
   assert.deepEqual(db.removed, []);
+});
+
+
+function completeDemoCleanupFixture() {
+  const demo = row => ({ ...row, isDemo: true, dataOrigin: 'demo' });
+  return {
+    users: [demo({ _id: 'demo-user', _openid: 'demo-openid', role: 'student' })],
+    teachers: [demo({ _id: 'demo-teacher', userId: 'demo-user' })],
+    packages: [demo({ _id: 'demo-package', studentId: 'demo-user', teacherId: 'demo-teacher' })],
+    bookings: [demo({ _id: 'demo-booking', studentId: 'demo-user', teacherId: 'demo-teacher', packageId: 'demo-package', type: 'formal' })],
+    invite_codes: [demo({ _id: 'demo-code' })],
+    teacher_internal: [demo({ _id: 'demo-internal', teacherId: 'demo-teacher' })],
+    lesson_log_versions: [demo({ _id: 'demo-version', bookingId: 'demo-booking' })]
+  };
+}
+
+test('demo cleanup reports partial deletion and stops after first remove failure', async () => {
+  const db = fakeDb({
+    rows: completeDemoCleanupFixture(),
+    failRemoves: ['teachers:demo-teacher']
+  });
+
+  const result = await demoData.deleteAll(db, 'admin-openid');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.partial, true);
+  assert.deepEqual(result.deleted, {
+    users: 0, teachers: 0, packages: 1, bookings: 1,
+    invite_codes: 1, teacher_internal: 1, lesson_log_versions: 1
+  });
+  assert.deepEqual(result.failed, {
+    collection: 'teachers',
+    id: 'demo-teacher',
+    message: 'remove failed: teachers:demo-teacher'
+  });
+  assert.deepEqual(result.remaining, {
+    users: 1, teachers: 1, packages: 0, bookings: 0,
+    invite_codes: 0, teacher_internal: 0, lesson_log_versions: 0
+  });
+  assert.equal(db.removed.some(item => item.name === 'users' || item.name === 'teachers'), false);
+});
+
+test('demo cleanup reports unknown remaining counts when post-failure rescan fails', async () => {
+  const db = fakeDb({
+    rows: completeDemoCleanupFixture(),
+    failRemoves: ['teachers:demo-teacher'],
+    failReadsAfterRemove: ['users']
+  });
+
+  const result = await demoData.deleteAll(db, 'admin-openid');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.partial, true);
+  assert.equal(result.remaining, null);
+  assert.match(result.remainingError, /read failed: users/);
+  assert.equal(result.failed.collection, 'teachers');
+  assert.equal(db.removed.some(item => item.name === 'users'), false);
 });
