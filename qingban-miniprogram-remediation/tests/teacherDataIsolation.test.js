@@ -154,9 +154,9 @@ test('admin, student, auto-confirm and teacher active writes stamp their selecte
     "action:'auto_release',by:'system',at:now,dataMode:mode",
     "action:'admin_approve',by:admin,at:now,dataMode:mode",
     "action:'admin_reject',by:admin,at:now,reason:String(reason).trim().slice(0,500),dataMode:mode",
-    "action:'admin_void',by:admin,at:now,reason:memo.slice(0,500),formalCreditRestored:restored,dataMode:mode",
-    "action:'admin_correction_created',by:admin,at:now,sourceBookingId:id,reason:memo.slice(0,500),dataMode:mode",
-    "action:'admin_reverse_for_correction',by:admin,at:now,reason:memo.slice(0,500),replacementBookingId:add._id,dataMode:mode",
+    "action:\"admin_void\",by:admin,at:now,reason:memo.slice(0,500),formalCreditRestored:restored,dataMode:mode",
+    "action:\"admin_correction_created\",by:admin,at:now,sourceBookingId:id,reason:memo.slice(0,500),dataMode:mode",
+    "action:\"admin_reverse_for_correction\",by:admin,at:now,reason:memo.slice(0,500),replacementBookingId:add._id,dataMode:mode",
     "action:'admin_recall',by:admin,at:now,reason:String(reason).trim().slice(0,500),dataMode:mode"
   ]) {
     assert.ok(admin.includes(marker), 'admin lesson history marker missing: ' + marker);
