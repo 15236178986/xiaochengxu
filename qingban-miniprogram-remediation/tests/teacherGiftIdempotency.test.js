@@ -213,3 +213,32 @@ test('teacher-gift request id cannot be reused with changed lesson content for t
   assert.equal(state.teachers[0].teacherGiftQuota, 2);
   assert.equal(state.teachers[0].teacherGiftUsed, 1);
 });
+
+
+test('teacher courtesy idempotency refuses to reuse an existing demo or unclassified booking id', async () => {
+  const { state, cloud } = makeHarness();
+  state.bookings.set('tg_request_0004', {
+    _id: 'tg_request_0004',
+    teacherId: 'teacher-1',
+    studentId: 'student-1',
+    subject: '数学',
+    durationHours: 1,
+    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' },
+    isDemo: true,
+    dataOrigin: 'demo'
+  });
+  const teacher = await loadTeacherFunction(cloud);
+  const result = await teacher.main({
+    action: 'createCourtesyLesson',
+    requestId: 'tg_request_0004',
+    studentId: 'student-1',
+    subject: '数学',
+    durationHours: 1,
+    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /未分类或非真实数据/);
+  assert.equal(state.bookings.size, 1);
+  assert.equal(state.teachers[0].teacherGiftQuota, 3);
+  assert.equal(state.versions.length, 0);
+});
