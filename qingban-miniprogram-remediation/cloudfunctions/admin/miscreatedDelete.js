@@ -30,9 +30,12 @@ function assertMiscreatedBookingDeletable({booking,student,teacher,teacherOwner,
   if((Array.isArray(versions)&&versions.length)||booking.lessonLog||Number(booking.lessonLogVersion||0)>0||
      booking.submittedAt||booking.acceptedAt||booking.confirmedAt||booking.completedAt||booking.consumedAt||
      booking.reviewedAt||booking.parentConfirmedAt)throw new Error('该记录已有接单、回执或课程执行痕迹，不能作为误创建记录删除');
-  if(booking.status==='cancelled')return {restoreEntitlement:'none'};
-  if(booking.status!=='pending_teacher')throw new Error('仅允许删除尚未被教师接受的误创建预约记录');
   const history=Array.isArray(booking.operationHistory)?booking.operationHistory:[];
+  if(booking.status==='cancelled'){
+    if(history.some(entry=>!entry||(!INITIAL_BOOKING_ACTIONS.has(entry.action)&&entry.action!=='student_cancel')))throw new Error('该已取消预约仍有其他操作记录，不能作为误创建记录删除');
+    return {restoreEntitlement:'none'};
+  }
+  if(booking.status!=='pending_teacher')throw new Error('仅允许删除尚未被教师接受的误创建预约记录');
   if(history.length>1||(history.length===1&&!INITIAL_BOOKING_ACTIONS.has(history[0].action))) {
     throw new Error('该预约已有后续操作记录，不能作为误创建记录删除');
   }
