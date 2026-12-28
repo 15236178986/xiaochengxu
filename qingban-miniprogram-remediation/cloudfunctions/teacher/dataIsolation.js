@@ -44,7 +44,7 @@ function filterTeacherDataForMode({ teacher, teacherOwner, students = [], packag
   if (!teacher || !ownerMatches || !isRecordForMode(teacher, mode)) throw new Error('identity does not match data mode');
   const modeStudents = students.filter(row => row && row.role === 'student' && isRecordForMode(row, mode));
   const studentIds = new Set(modeStudents.map(row => row._id));
-  const modePackages = packages.filter(row => row && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode));
+  const modePackages = packages.filter(row => row && row.status !== 'deleted' && row.teacherId === teacher._id && studentIds.has(row.studentId) && isRecordForMode(row, mode));
   const packageIds = new Set(modePackages.map(row => row._id));
   const modeBookings = bookings.filter(row => {
     if (!row || row.teacherId !== teacher._id || !studentIds.has(row.studentId) || !isRecordForMode(row, mode)) return false;
