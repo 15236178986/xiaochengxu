@@ -3,6 +3,7 @@
     <text class="admin-back-label">当前为管理员预览视角</text>
     <view class="admin-back-btn" bindtap="onBackToAdmin">返回后台</view>
   </view>
+  <view wx:if="{{isDemoPreview}}" class="tip-box">当前为示例数据预览，预约操作仅影响示例数据。</view>
 
   <view class="card hero-card">
     <view class="hero-top">
@@ -101,7 +102,7 @@
       课前 2 小时及以上取消可退回 1 节正课课时；课前不足 2 小时取消将按爽约规则扣除 1 节正课课时，不自动增加试课次数。
     </view>
 
-    <button class="btn btn-primary cta-btn" wx:if="{{!isRealAdmin}}" loading="{{submitting}}" bindtap="onSubmitBooking">
+    <button class="btn btn-primary cta-btn" wx:if="{{canWriteStudentActions}}" loading="{{submitting}}" bindtap="onSubmitBooking">
       {{bookingType === 'formal' ? '预约正课' : (bookingType === 'management_gift' ? '预约管理赠课' : '预约试课')}}
     </button>
   </view>
