@@ -202,7 +202,7 @@ exports.main = async (event) => {
         const teacher = alreadyFavorite
           ? await assertTeacherForMode(tx, teacherId, mode)
           : await assertPublicTeacherForMode(tx, teacherId, mode);
-        if (!teacher || teacher.status === 'deleted') throw Error('教师资料不存在，不能收藏');
+        if (!teacher || (teacher.status === 'deleted' && !alreadyFavorite)) throw Error('教师资料不存在，不能收藏');
         const next = toggleFavoriteTeacherIds(currentIds, teacherId);
         await tx.collection('users').doc(currentStudent._id).update({
           data:{favoriteTeacherIds:next.favoriteTeacherIds,updatedAt:nowIso}
