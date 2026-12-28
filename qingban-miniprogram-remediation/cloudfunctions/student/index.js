@@ -215,7 +215,8 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
         await assertPublicTeacherForMode(tx,teacherId,mode);
-        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():(current.selectedTeacherId?[current.selectedTeacherId]:[]);
+        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():[];
+        if(current.selectedTeacherId&&!before.includes(current.selectedTeacherId))before.push(current.selectedTeacherId);
         if(before.includes(teacherId))return {selectedTeacherId:current.selectedTeacherId||teacherId,selectedTeacherIds:before,changed:false};
         const after=[...before,teacherId];
         await tx.collection('users').doc(current._id).update({data:{
