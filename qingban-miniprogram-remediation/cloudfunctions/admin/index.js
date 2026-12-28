@@ -7,6 +7,8 @@ const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
 const { assertPackageModeOwnership } = require('./packageModeGuard');
 const { buildTeacherPanelData } = require('./teacherPanelData');
+const { buildDataCenterData } = require('./dataCenter');
+const { buildStudentPanelData } = require('./studentPanelData');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -121,6 +123,77 @@ exports.main = async (event) => {
     if (action === 'previewDeleteDemoData') return await demoData.previewDelete(db, openid);
     if (action === 'tagKnownDemoRecords') { if (event.confirm !== true) return {ok:false,message:'需要确认后才能标记示例数据'}; return await demoData.tagKnownDemoRecords(db, openid); }
     if (action === 'deleteDemoData') { if (event.confirm !== true) return {ok:false,message:'需要明确确认后才能清理示例数据'}; return await demoData.deleteAll(db, openid); }
+
+    if (action === 'getDataCenter') {
+      const [uRes,tRes,tiRes,pRes,bRes,vRes] = await Promise.all([
+        getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+      ]);
+      const scoped = demoData.filterDataForMode({
+        users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
+        packages:pRes.data||[],bookings:bRes.data||[]
+      },dataMode);
+      const bookingIds = new Set(scoped.bookings.map(row=>row._id));
+      const versions = (vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      const data = buildDataCenterData({
+        users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
+        packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
+      });
+      const allowed = new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
+      const pageType = allowed.has(event.pageType) ? event.pageType : 'studentOrders';
+      const query = String(event.query||'').trim().toLowerCase();
+      const filters = event.filters && typeof event.filters==='object' ? event.filters : {};
+      let rows = data[pageType].filter(row=>{
+        if(query && ![row.bookingId,row.studentName,row.teacherName,row.subject,row.status,row.lessonTag].some(value=>String(value||'').toLowerCase().includes(query))) return false;
+        if(filters.status && row.status!==filters.status) return false;
+        if(filters.subject && row.subject!==filters.subject) return false;
+        if(filters.type && row.type!==filters.type) return false;
+        if(filters.startDate && !withinRange(row.scheduledAt||row.createdAt,filters.startDate,'')) return false;
+        if(filters.endDate && !withinRange(row.scheduledAt||row.createdAt,'',filters.endDate)) return false;
+        return true;
+      });
+      rows.sort((a,b)=>new Date(b.scheduledAt||b.updatedAt||b.createdAt||0)-new Date(a.scheduledAt||a.updatedAt||a.createdAt||0));
+      const pageSize=Math.max(1,Math.min(100,Number(event.pageSize)||20));
+      const page=Math.max(1,Number(event.page)||1);
+      const total=rows.length;
+      const pageRows=rows.slice((page-1)*pageSize,page*pageSize);
+      return {ok:true,dataMode,summary:data.summary,categoryStats:data.categoryStats,pageType,page,pageSize,total,totalPages:Math.ceil(total/pageSize),rows:pageRows,studentRows:data.studentRows,teacherRows:data.teacherRows,subjects:[...new Set(scoped.bookings.map(row=>row.subject).filter(Boolean))].sort()};
+    }
+    if (action === 'getStudentPanelData') {
+      const [uRes,tRes,pRes,bRes,vRes] = await Promise.all([
+        getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'packages'),
+        getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+      ]);
+      const scoped = demoData.filterDataForMode({
+        users:uRes.data||[],teachers:tRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]
+      },dataMode);
+      const student = scoped.users.find(row=>row._id===event.studentId&&row.role==='student');
+      if(!student) return {ok:false,message:'学员不存在或不属于当前数据模式'};
+      const bookingIds=new Set(scoped.bookings.map(row=>row._id));
+      const versions=(vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),lessonLogVersions:versions,now:nowIso})};
+    }
+    if (action === 'exportDataCenterXlsx') {
+      const [uRes,tRes,tiRes,pRes,bRes,vRes] = await Promise.all([
+        getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+      ]);
+      const scoped=demoData.filterDataForMode({users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]},dataMode);
+      const bookingIds=new Set(scoped.bookings.map(row=>row._id));
+      const versions=(vRes.data||[]).filter(row=>bookingIds.has(row.bookingId)&&demoData.belongsToMode(row,dataMode));
+      const data=buildDataCenterData({users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso});
+      const allowed=new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
+      const pageType=allowed.has(event.pageType)?event.pageType:'studentOrders';
+      let rows=data[pageType];
+      const query=String(event.query||'').trim().toLowerCase();
+      if(query) rows=rows.filter(row=>[row.bookingId,row.studentName,row.teacherName,row.subject,row.status,row.lessonTag].some(value=>String(value||'').toLowerCase().includes(query)));
+      const XLSX=require('xlsx');
+      const buffer=createWorkbookBuffer(rows.map(row=>({...row,operationHistory:JSON.stringify(row.operationHistory||[]),lessonLogVersions:JSON.stringify(row.lessonLogVersions||[]),rawBooking:undefined})),XLSX);
+      const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
+      const fileName=`青伴课堂_${pageType}_${datePart}.xlsx`;
+      const uploaded=await cloud.uploadFile({cloudPath:`data-center-exports/${Date.now()}-${fileName}`,fileContent:buffer});
+      return {ok:true,fileID:uploaded.fileID,fileName,count:rows.length,pageType,dataMode};
+    }
 
     if (action === 'getDashboard') {
       const { teacherId, studentId, startDate, endDate, subject, lessonTag, status } = event;
