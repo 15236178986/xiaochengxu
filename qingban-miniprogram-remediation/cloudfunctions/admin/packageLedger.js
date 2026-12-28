@@ -35,8 +35,9 @@ function appendHistory(pkg, entry) {
 function buildVoidRemainingUpdate(pkg, by, at, mode) {
   assertMode(mode);
   assertActivePackage(pkg, '作废剩余课时');
+  const remainingBefore = readCount(pkg.remainingLessons, '剩余课时');
+  if (remainingBefore < 1) throw new Error('没有可作废的剩余课时');
   const ledger = getLedger(pkg);
-  if (ledger.remaining < 1) throw new Error('没有可作废的剩余课时');
   const voidedAfter = ledger.voided + ledger.remaining;
   return {
     remainingLessons: 0,
