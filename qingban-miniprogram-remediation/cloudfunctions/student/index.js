@@ -159,7 +159,9 @@ exports.main = async (event) => {
             !adminIds.has(t.userId) &&
             !adminTeacherIds.has(t._id)
           );
-        })).map(teacher=>({...sanitizeTeacher(teacher),isFavorite:(student.favoriteTeacherIds||[]).includes(teacher._id)}));
+        })).map(sanitizeTeacher);
+      const favoriteIds=new Set(Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]);
+      list=list.map(teacher=>({...teacher,isFavorite:favoriteIds.has(teacher._id)}));
       if (subject && subject !== '全部') {
         list = list.filter((t) => (t.subjects || []).includes(subject));
       }
@@ -234,9 +236,12 @@ exports.main = async (event) => {
       const { teacherId } = event;
       const tRes = await db.collection('teachers').doc(teacherId).get();
       const t = tRes.data;
-      const allUsers = await getAllRows(db.collection('users'));
       const mode = isPreviewAdmin ? previewMode : 'real';
       const isFavorite = (student.favoriteTeacherIds || []).includes(teacherId);
+      const ownerRes = (isPreviewAdmin || isFavorite) && t && t.userId
+        ? await db.collection('users').doc(t.userId).get()
+        : {data:null};
+      const allUsers = ownerRes && ownerRes.data ? [ownerRes.data] : [];
       const publicTeacher = isPreviewAdmin
         ? filterPublicTeachersForMode([t], allUsers, previewMode).length > 0
         : await isPublicTeacher(t);
