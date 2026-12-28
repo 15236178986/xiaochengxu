@@ -130,11 +130,12 @@ exports.main = async (event) => {
         getAllRows(db.collection('users'))
       ]);
       const favoriteTeacherIds = Array.isArray(student.favoriteTeacherIds) ? student.favoriteTeacherIds : [];
-      const selectedTeacherId = student.selectedTeacherId || '';
+      const selectedTeacherIds = Array.isArray(student.selectedTeacherIds) ? student.selectedTeacherIds.slice() : [];
+      if(student.selectedTeacherId&&!selectedTeacherIds.includes(student.selectedTeacherId))selectedTeacherIds.push(student.selectedTeacherId);
       let list = filterPublicTeachersForMode(teachers, allUsers, mode).map(teacher => ({
         ...sanitizeTeacher(teacher),
         isFavorite:favoriteTeacherIds.includes(teacher._id),
-        isSelected:selectedTeacherId===teacher._id
+        isSelected:selectedTeacherIds.includes(teacher._id)
       }));
       if (subject && subject !== '全部') list = list.filter(t => (t.subjects || []).includes(subject));
       if (grade && grade !== '全部') list = list.filter(t => (t.grades || []).includes(grade));
@@ -151,7 +152,8 @@ exports.main = async (event) => {
         ok:true,
         teachers:list,
         favoriteTeacherIds,
-        selectedTeacherId,
+        selectedTeacherId:student.selectedTeacherId||'',
+        selectedTeacherIds,
         quota:{
           trialUsedCount:Number(student.trialUsedCount||0),
           trialQuota:Number(student.trialQuota||0),
@@ -175,6 +177,7 @@ exports.main = async (event) => {
         ok:true,
         teachers:myTeachers,
         selectedTeacherId:student.selectedTeacherId||'',
+        selectedTeacherIds:Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds:(student.selectedTeacherId?[student.selectedTeacherId]:[]),
         favoriteTeacherIds:Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]
       };
     }
@@ -212,17 +215,19 @@ exports.main = async (event) => {
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
         await assertPublicTeacherForMode(tx,teacherId,mode);
-        const before=current.selectedTeacherId||'';
-        if(before===teacherId)return {selectedTeacherId:teacherId,changed:false};
+        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():(current.selectedTeacherId?[current.selectedTeacherId]:[]);
+        if(before.includes(teacherId))return {selectedTeacherId:current.selectedTeacherId||teacherId,selectedTeacherIds:before,changed:false};
+        const after=[...before,teacherId];
         await tx.collection('users').doc(current._id).update({data:{
-          selectedTeacherId:teacherId,
+          selectedTeacherIds:after,selectedTeacherId:teacherId,
           operationHistory:[...(current.operationHistory||[]).slice(-99),{
             action:'student_select_teacher',by:openid,at:nowIso,teacherId,
-            selectedTeacherIdBefore:before,selectedTeacherIdAfter:teacherId,dataMode:mode
+            selectedTeacherIdsBefore:before,selectedTeacherIdsAfter:after,
+            selectedTeacherIdBefore:current.selectedTeacherId||'',selectedTeacherIdAfter:teacherId,dataMode:mode
           }],
           updatedAt:nowIso
         }});
-        return {selectedTeacherId:teacherId,changed:true};
+        return {selectedTeacherId:teacherId,selectedTeacherIds:after,changed:true};
       });
       return {ok:true,...result};
     }
@@ -233,17 +238,22 @@ exports.main = async (event) => {
       if(isPreviewAdmin&&(!canWritePreview||mode!=='demo'))return {ok:false,message:'真实数据预览为只读模式'};
       const result=await db.runTransaction(async tx=>{
         const current=await assertStudentForMode(tx,student._id,mode);
-        const before=current.selectedTeacherId||'';
-        if(!before||(teacherId&&teacherId!==before))return {selectedTeacherId:before,changed:false};
+        const before=Array.isArray(current.selectedTeacherIds)?current.selectedTeacherIds.slice():(current.selectedTeacherId?[current.selectedTeacherId]:[]);
+        const target=teacherId||'';
+        const after=target?before.filter(id=>id!==target):[];
+        if(after.length===before.length)return {selectedTeacherId:current.selectedTeacherId||'',selectedTeacherIds:before,changed:false};
+        const oldPrimary=current.selectedTeacherId||'';
+        const nextPrimary=oldPrimary&&after.includes(oldPrimary)?oldPrimary:(after[after.length-1]||'');
         await tx.collection('users').doc(current._id).update({data:{
-          selectedTeacherId:'',
+          selectedTeacherIds:after,selectedTeacherId:nextPrimary,
           operationHistory:[...(current.operationHistory||[]).slice(-99),{
-            action:'student_clear_selected_teacher',by:openid,at:nowIso,teacherId:before,
-            selectedTeacherIdBefore:before,selectedTeacherIdAfter:'',dataMode:mode
+            action:'student_clear_selected_teacher',by:openid,at:nowIso,teacherId:target||oldPrimary,
+            selectedTeacherIdsBefore:before,selectedTeacherIdsAfter:after,
+            selectedTeacherIdBefore:oldPrimary,selectedTeacherIdAfter:nextPrimary,dataMode:mode
           }],
           updatedAt:nowIso
         }});
-        return {selectedTeacherId:'',changed:true};
+        return {selectedTeacherId:nextPrimary,selectedTeacherIds:after,changed:true};
       });
       return {ok:true,...result};
     }
@@ -272,7 +282,7 @@ exports.main = async (event) => {
         ok: true,
         teacher: sanitizeTeacher(t),
         isFavorite:(Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[]).includes(teacherId),
-        isSelected:(student.selectedTeacherId||'')===teacherId,
+        isSelected:(Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds:[]).includes(teacherId)||(student.selectedTeacherId||'')===teacherId,
         activePackages,
         quota: {
           trialUsedCount: Number(student.trialUsedCount || 0),
