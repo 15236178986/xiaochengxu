@@ -46,7 +46,9 @@ function pickContent(entry,fields){
   return JSON.stringify(picked);
 }
 function operationContent(entry={}){
-  return {oldContent:pickContent(entry,OLD_FIELDS),newContent:pickContent(entry,NEW_FIELDS)};
+  const oldFields=Array.from(new Set([...OLD_FIELDS,...Object.keys(entry).filter(key=>key.endsWith('Before'))]));
+  const newFields=Array.from(new Set([...NEW_FIELDS,...Object.keys(entry).filter(key=>key.endsWith('After'))]));
+  return {oldContent:pickContent(entry,oldFields),newContent:pickContent(entry,newFields)};
 }
 function entryMatchesMode(entry,mode){
   if(entry&&entry.dataMode&&entry.dataMode!==mode)return false;
