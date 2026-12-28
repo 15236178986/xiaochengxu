@@ -4,6 +4,7 @@ const db = cloud.database();
 const _ = db.command;
 const flow = require('./lessonFlow');
 const { isDeadlineExpired } = require('./deadlines');
+const { filterAutoConfirmCandidates } = require('./dataIsolation');
 
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
@@ -16,39 +17,6 @@ async function getAllRows(query, pageSize = 100) {
     offset += batch.length;
   }
   return rows;
-}
-
-function isDemoRecord(row) {
-  if (!row || row.isDemo === false || row.dataOrigin === 'real') return false;
-  return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
-}
-
-async function filterOperationalCandidates(rows) {
-  const eligible = [];
-  for (const booking of rows) {
-    if (isDemoRecord(booking) || !booking.studentId || !booking.teacherId) continue;
-    const studentRes = await db.collection('users').doc(booking.studentId).get();
-    const student = studentRes.data;
-    if (!student || isDemoRecord(student) || student.role !== 'student') continue;
-
-    if (booking.teacherId) {
-      const teacherRes = await db.collection('teachers').doc(booking.teacherId).get();
-      const teacher = teacherRes.data;
-      if (!teacher || isDemoRecord(teacher) || !teacher.userId) continue;
-      const ownerRes = await db.collection('users').doc(teacher.userId).get();
-      const owner = ownerRes.data;
-      if (!owner || isDemoRecord(owner) || owner.role !== 'teacher' || owner.teacherId !== teacher._id) continue;
-    }
-
-    if (booking.packageId) {
-      const packageRes = await db.collection('packages').doc(booking.packageId).get();
-      const pkg = packageRes.data;
-      if (!pkg || isDemoRecord(pkg) || pkg.studentId !== booking.studentId) continue;
-      if (booking.teacherId && pkg.teacherId !== booking.teacherId) continue;
-    }
-    eligible.push(booking);
-  }
-  return eligible;
 }
 
 exports.main = async () => {
@@ -72,32 +40,40 @@ exports.main = async () => {
     isDeadlineExpired(row, 'parentDeadlineAt', 172800000, nowMs)
   );
 
-  const [safeReviewRows, safeParentRows, safeLegacyRows] = await Promise.all([
-    filterOperationalCandidates(reviewRows),
-    filterOperationalCandidates(parentRows),
-    filterOperationalCandidates(legacyRows)
+  const [users, teachers, packages] = await Promise.all([
+    getAllRows(db.collection('users')),
+    getAllRows(db.collection('teachers')),
+    getAllRows(db.collection('packages'))
   ]);
+  const relatedData = { users, teachers, packages };
+  const safeReviewRows = filterAutoConfirmCandidates(reviewRows, relatedData);
+  const safeParentRows = filterAutoConfirmCandidates(parentRows, relatedData);
+  const safeLegacyRows = filterAutoConfirmCandidates(legacyRows, relatedData);
 
   let released = 0;
   let completed = 0;
   let failed = 0;
 
-  for (const booking of safeReviewRows) {
-    try {
-      if (await flow.releaseExpired(booking._id, nowIso)) released += 1;
-    } catch (error) {
-      failed += 1;
-      console.error('[autoConfirm] release failed', booking._id, error);
+  for (const mode of ['real', 'demo']) {
+    for (const booking of safeReviewRows[mode]) {
+      try {
+        if (await flow.releaseExpired(booking._id, nowIso, mode)) released += 1;
+      } catch (error) {
+        failed += 1;
+        console.error('[autoConfirm] release failed', booking._id, mode, error);
+      }
     }
   }
 
-  const completionCandidates = [...safeParentRows, ...safeLegacyRows];
-  for (const booking of completionCandidates) {
-    try {
-      if (await flow.complete(booking._id, 'auto', nowIso)) completed += 1;
-    } catch (error) {
-      failed += 1;
-      console.error('[autoConfirm] completion failed', booking._id, error);
+  for (const mode of ['real', 'demo']) {
+    const completionCandidates = [...safeParentRows[mode], ...safeLegacyRows[mode]];
+    for (const booking of completionCandidates) {
+      try {
+        if (await flow.complete(booking._id, 'auto', nowIso, undefined, mode)) completed += 1;
+      } catch (error) {
+        failed += 1;
+        console.error('[autoConfirm] completion failed', booking._id, mode, error);
+      }
     }
   }
 
@@ -109,7 +85,12 @@ exports.main = async () => {
     expiredReviewCandidates: reviewRows.length,
     expiredParentCandidates: parentRows.length,
     expiredLegacyCandidates: legacyRows.length,
-    skippedNonOperational: reviewRows.length + parentRows.length + legacyRows.length - safeReviewRows.length - safeParentRows.length - safeLegacyRows.length,
+    eligibleReal: safeReviewRows.real.length + safeParentRows.real.length + safeLegacyRows.real.length,
+    eligibleDemo: safeReviewRows.demo.length + safeParentRows.demo.length + safeLegacyRows.demo.length,
+    skippedNonOperational: reviewRows.length + parentRows.length + legacyRows.length -
+      safeReviewRows.real.length - safeReviewRows.demo.length -
+      safeParentRows.real.length - safeParentRows.demo.length -
+      safeLegacyRows.real.length - safeLegacyRows.demo.length,
     released,
     completed,
     failed,
