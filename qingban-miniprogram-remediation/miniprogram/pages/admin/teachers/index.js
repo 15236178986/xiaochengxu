@@ -5,8 +5,10 @@ function decorateTeacher(teacher) {
   const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
   const specialties = Array.isArray(teacher.specialties) ? teacher.specialties : [];
   const grades = Array.isArray(teacher.grades) ? teacher.grades : [];
-  const images = Array.isArray(teacher.portfolioImages) ? teacher.portfolioImages : [];
-  const videos = Array.isArray(teacher.portfolioVideos) ? teacher.portfolioVideos : [];
+  const images = Array.isArray(teacher.portfolioImages) && teacher.portfolioImages.length
+    ? teacher.portfolioImages : (teacher.photoUrl ? [{ id:'legacy-photo', url:teacher.photoUrl }] : []);
+  const videos = Array.isArray(teacher.portfolioVideos) && teacher.portfolioVideos.length
+    ? teacher.portfolioVideos : (teacher.videoUrl ? [{ id:'legacy-video', url:teacher.videoUrl }] : []);
   return {
     ...teacher,
     subjectsText: subjects.join(' / '),
