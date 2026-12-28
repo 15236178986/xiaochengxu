@@ -115,6 +115,7 @@ test('student getTeacherDetail returns the public multi-video portfolio and stri
   const result = await handler.main({ action: 'getTeacherDetail', teacherId: 'teacher-1' });
 
   assert.equal(result.ok, true, result.message);
+  assert.equal(result.canBook,true);
   assert.deepEqual(result.teacher.portfolioVideos.map(video => video.id), ['video-1', 'video-2']);
   assert.equal(result.teacher.portfolioImages.length, 1);
   assert.equal(result.activePackages.length, 1);
@@ -177,4 +178,26 @@ test('external replay links are returned only inside the valid window with an ex
   assert.equal(result.ok,true,result.message);
   assert.equal(result.accessType,'external');
   assert.match(result.warning,/第三方平台/);
+});
+
+test('student can view a saved downlisted teacher but cannot book or newly select them',async()=>{
+  const fixture=createDb();
+  fixture.teacher.status='off';
+  fixture.teacher.isListed=false;
+  fixture.student.favoriteTeacherIds=['teacher-1'];
+  const handler=loadStudentHandler(fixture.db,'student-openid');
+  const result=await handler.main({action:'getTeacherDetail',teacherId:'teacher-1'});
+  assert.equal(result.ok,true,result.message);
+  assert.equal(result.canBook,false);
+  assert.equal(result.isFavorite,true);
+});
+
+test('student cannot use teacher detail endpoint to enumerate an unavailable unassociated teacher',async()=>{
+  const fixture=createDb();
+  fixture.teacher.status='voided';
+  fixture.teacher.isListed=false;
+  const handler=loadStudentHandler(fixture.db,'student-openid');
+  const result=await handler.main({action:'getTeacherDetail',teacherId:'teacher-1'});
+  assert.equal(result.ok,false);
+  assert.match(result.message,/没有已收藏、已选择或课时包关联/);
 });
