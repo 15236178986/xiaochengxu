@@ -8,29 +8,29 @@ function isDemoRecord(row) {
   return row.isDemo === true || row.isExample === true || row.isTest === true || row.dataOrigin === 'demo';
 }
 
-async function assertOperationalBooking(tx, booking) {
-  if (!isRecordForMode(booking, 'real')) throw Error('课程记录未明确归属真实数据，已停止学员业务操作');
+async function assertOperationalBooking(tx, booking, mode = 'real') {
+  if (!isRecordForMode(booking, mode)) throw Error('课程记录不属于当前数据模式，已停止学员业务操作');
   if (!booking.studentId || !booking.teacherId) throw Error('课程缺少学员或教师关联，已停止操作');
   const studentRes = await tx.collection('users').doc(booking.studentId).get();
   const student = studentRes.data;
-  if (!student || student.role !== 'student' || !isRecordForMode(student, 'real')) {
-    throw Error('关联学员不存在、未明确归属真实数据或账号类型不正确');
+  if (!student || student.role !== 'student' || !isRecordForMode(student, mode)) {
+    throw Error('关联学员不存在、数据模式不匹配或账号类型不正确');
   }
   const teacherRes = await tx.collection('teachers').doc(booking.teacherId).get();
   const teacher = teacherRes.data;
-  if (!teacher || !teacher.userId || !isRecordForMode(teacher, 'real')) {
-    throw Error('关联教师不存在或未明确归属真实数据');
+  if (!teacher || !teacher.userId || !isRecordForMode(teacher, mode)) {
+    throw Error('关联教师不存在或数据模式不匹配');
   }
   const ownerRes = await tx.collection('users').doc(teacher.userId).get();
   const owner = ownerRes.data;
-  if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || !isRecordForMode(owner, 'real')) {
-    throw Error('关联教师账号不匹配或未明确归属真实数据');
+  if (!owner || owner.role !== 'teacher' || owner.teacherId !== teacher._id || !isRecordForMode(owner, mode)) {
+    throw Error('关联教师账号不匹配或数据模式不匹配');
   }
   if (booking.packageId) {
     const packageRes = await tx.collection('packages').doc(booking.packageId).get();
     const pkg = packageRes.data;
-    if (!pkg || !isRecordForMode(pkg, 'real') || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
-      throw Error('关联课时包不存在、未明确归属真实数据或归属不匹配');
+    if (!pkg || !isRecordForMode(pkg, mode) || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
+      throw Error('关联课时包不存在、数据模式不匹配或归属不匹配');
     }
   } else if (booking.type === 'formal') {
     throw Error('正课记录缺少关联课时包，已停止操作');
@@ -138,13 +138,13 @@ async function releaseExpired(id, now) {
   });
 }
 
-async function complete(id, source, now, studentId) {
+async function complete(id, source, now, studentId, mode = 'real') {
   return db.runTransaction(async tx => {
     const ref = tx.collection('bookings').doc(id);
     const result = await ref.get();
     const booking = result.data;
     if (!booking || !['pending_parent_confirm', 'pending_confirm'].includes(booking.status)) return false;
-    await assertOperationalBooking(tx, booking);
+    await assertOperationalBooking(tx, booking, mode);
     if (source === 'parent' && booking.studentId !== studentId) throw Error('订单不存在或无权操作');
     const deadline = Date.parse(booking.parentDeadlineAt || new Date(Date.parse(booking.releasedAt || booking.submittedAt) + 172800000).toISOString());
     if (source === 'parent' && (!Number.isFinite(deadline) || deadline <= Date.parse(now))) {
@@ -155,7 +155,7 @@ async function complete(id, source, now, studentId) {
       const packageRef = tx.collection('packages').doc(booking.packageId);
       const packageResult = await packageRef.get();
       const pkg = packageResult.data;
-      if (!pkg || isDemoRecord(pkg) || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
+      if (!pkg || !isRecordForMode(pkg, mode) || pkg.studentId !== booking.studentId || pkg.teacherId !== booking.teacherId) {
         throw Error('关联正课课时包不存在或归属不匹配');
       }
       const pendingBefore = Number(pkg.pendingLessons || 0);
@@ -168,7 +168,7 @@ async function complete(id, source, now, studentId) {
         operationHistory: [...(pkg.operationHistory || []), {
           action: source === 'auto' ? 'auto_complete_formal' : 'parent_confirm_formal',
           bookingId: id, by: studentId || 'system', at: now,
-          pendingBefore, pendingAfter, usedBefore, usedAfter
+          pendingBefore, pendingAfter, usedBefore, usedAfter, dataMode: mode
         }],
         updatedAt: now
       }});
@@ -178,7 +178,7 @@ async function complete(id, source, now, studentId) {
       autoConfirmed: source === 'auto',
       operationHistory: [...(booking.operationHistory || []), {
         action: source === 'auto' ? 'auto_complete' : 'parent_confirm',
-        by: studentId || 'system', at: now
+        by: studentId || 'system', at: now, dataMode: mode
       }],
       updatedAt: now
     }});
