@@ -61,11 +61,11 @@
     <view class="video-empty" wx:else>
       <view class="video-empty-icon">▶</view>
       <view class="video-empty-text">老师暂未上传试讲视频</view>
-      <view class="video-empty-sub">可直接预约试课体验课堂风格</view>
+      <view class="video-empty-sub">{{canBook ? '可直接预约试课体验课堂风格' : '该老师当前暂不可预约'}}</view>
     </view>
   </view>
 
-  <view class="card" wx:if="{{teacher.availableSlots && teacher.availableSlots.length > 0}}">
+  <view class="card" wx:if="{{canBook && teacher.availableSlots && teacher.availableSlots.length > 0}}">
     <view class="section-title" style="margin-bottom: 12rpx;">可授课时间参考</view>
     <view class="slot-grid">
       <text wx:for="{{teacher.availableSlots}}" wx:key="*this" data-slot="{{item}}" bindtap="onPickSlot"
