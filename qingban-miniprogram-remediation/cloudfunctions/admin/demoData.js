@@ -291,6 +291,36 @@ async function deleteAll(db, openid) {
     }
   }
 
+  try {
+    const refreshed = await inspectForDeletion(db, openid);
+    const hasRemaining = NAMES.some(name => refreshed.summary[name] > 0);
+    if (hasRemaining || refreshed.blockers.length) {
+      return {
+        ok: false,
+        blocked: refreshed.blockers.length > 0,
+        partial: true,
+        deleted,
+        failed: null,
+        remaining: refreshed.summary,
+        remainingError: null,
+        remainingBlockers: refreshed.blockers,
+        message: '原计划删除已执行完毕，但复查仍发现示例数据或关联阻断；不得报告清理完成。'
+      };
+    }
+  } catch (scanError) {
+    return {
+      ok: false,
+      blocked: false,
+      partial: true,
+      deleted,
+      failed: null,
+      remaining: null,
+      remainingError: scanError && scanError.message ? scanError.message : String(scanError),
+      remainingBlockers: [],
+      message: '原计划删除已执行完毕，但最终复查失败；剩余数据状态未知，不得报告清理完成。'
+    };
+  }
+
   return {
     ok: true,
     blocked: false,
