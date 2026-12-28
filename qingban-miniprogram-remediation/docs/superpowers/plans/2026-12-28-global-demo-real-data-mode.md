@@ -143,3 +143,28 @@
 - CloudBase 认证状态入口本轮仍未在工具目录中出现，因此没有进行云端查询或部署。
 
 **状态：** 自动消课候选隔离与事务层模式校验已通过指定 CI；整个 Task 5/Task 6 仍未完成，不得启用全局模式切换，不得宣称示例/真实模式全链路完成。
+
+
+## Wave 6 增量：三端回执/消课事务拒绝未分类记录（2026-12-28）
+
+**本轮代码提交：** `c950911604426d4d0f1cbdc7aa75581b0d0063d0`  
+**GitHub Actions：** [run 52242991630](https://github.com/15236178986/xiaochengxu/actions/runs/52242991630)
+
+- [x] 管理端 `operationalGuard` 增加 `isExplicitRealRecord`，必须同时满足 `isDemo=false` 与 `dataOrigin=real`。
+- [x] 管理端 `lessonFlow` 的预约、学员、教师档案、教师账号、课时包事务关联全部要求明确真实标记并校验归属。
+- [x] 教师端 `lessonFlow` 使用 `isRecordForMode(record, 'real')`，对上述关联对象执行同样的显式真实标记和归属校验。
+- [x] 学生端 `lessonFlow` 使用本函数部署包内的 `dataIsolation` 模式守卫，对上述关联对象执行同样的显式真实标记和归属校验。
+- [x] 新增 `tests/lessonFlowRealModeGuard.test.js`，覆盖显式真实标记、部分/冲突标记、三端关联对象守卫及未分类记录失败关闭。
+- [x] 更新既有静态测试断言，明确要求新守卫而不再强制旧的“仅排除 demo”检查。
+
+**TDD/验证记录：**
+- 第一次 CI 暴露三处既有静态测试仍依赖旧导入/旧守卫断言；未回避失败，逐一更新为检查新的显式真实模式守卫。
+- GitHub Actions run `52242991630`，提交 `c950911604426d4d0f1cbdc7aa75581b0d0063d0`：Node 测试 `252/252` 通过，0 failed、0 skipped；JavaScript 语法检查通过；JSON/WXML 结构检查通过。
+
+**重要边界：**
+- 这是安全收紧：三端当前 lessonFlow 仍只允许 real 模式；未分类、demo 或冲突标记均拒绝。尚未实现 lessonFlow 的 demo 写入参数、demo 版本/操作记录/课时余额变更。
+- 这可能使尚未完成显式真实标记的数据记录无法继续走回执/消课流程。不能在未盘点并安全迁移存量数据前放宽守卫；本轮没有对真实数据执行迁移。
+- 教师端预约接单/拒绝/改期、学生端预约取消等非 lessonFlow 写路径仍需单独审查和模式化；本轮不能视为三端全部写入已隔离。
+- CloudBase 认证状态入口仍不可用；没有进行环境查询、数据迁移、云函数部署或真机操作。
+
+**状态：** 三端 lessonFlow 的 real-only 事务守卫通过自动化测试；demo 全链路仍未实现。全局模式切换继续保持未开放。
