@@ -35,7 +35,7 @@ test('teacher detail modal has bounded scrolling layout and unique handlers', ()
 
 test('admin lesson booking list filters records linked to demo identities', () => {
   const a = read('cloudfunctions/admin/index.js');
-  has(a, /if \(action === 'listLessonBookings'\)[\s\S]*filterOperationalData/, 'admin lesson list must use shared linked-demo filtering');
+  has(a, /if \(action === 'listLessonBookings'\)[\s\S]*filterDataForMode/, 'admin lesson list must use the selected real/demo data mode filter');
 });
 
 test('student public teacher lookup excludes demo-origin profiles and demo-linked owners', () => {
