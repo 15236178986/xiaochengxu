@@ -275,7 +275,7 @@ async function deleteAll(db, openid) {
         return {
           ok: false,
           blocked: false,
-          partial: true,
+          partial: Object.values(deleted).some(count => count > 0),
           deleted,
           failed: {
             collection: name,
