@@ -55,3 +55,12 @@ test('booking transaction rejects unknown mode and missing required relationship
   assert.throws(() => assertOperationalBookingMode(value, 'staging'), /invalid data mode/i);
   assert.throws(() => assertOperationalBookingMode({ ...value, teacherOwner: null }, 'real'), /teacher/i);
 });
+
+test('demo transaction rejects every unmarked related record instead of inferring demo ownership', () => {
+  for (const key of ['booking', 'student', 'teacher', 'teacherOwner', 'pkg']) {
+    const value = records('demo');
+    delete value[key].isDemo;
+    delete value[key].dataOrigin;
+    assert.throws(() => assertOperationalBookingMode(value, 'demo'), /data mode/i, key);
+  }
+});
