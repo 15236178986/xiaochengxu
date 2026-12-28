@@ -96,6 +96,7 @@
   <view wx:for="{{studentDetail.packages}}" wx:key="_id" class="section-sub">{{item._id}} · {{item.subject}} · 剩余{{item.remainingLessons}} · 待上{{item.pendingLessons}} · 已用{{item.usedLessons}}</view>
   <view class="section-title">投诉/补偿记录：{{studentDetail.stats.complaintCount}}</view>
   <view wx:for="{{studentDetail.complaintRecords}}" wx:key="index" class="section-sub">{{item.type||item.category||'记录'}} · {{item.createdAt||item.at||''}} · {{item.content||item.note||''}}</view>
+  <view wx:if="{{studentDetail.stats.complaintCount===0}}" class="section-sub">当前学员档案暂无投诉记录；现有数据结构未发现独立投诉记录表。</view>
   <button class="btn btn-primary" bindtap="onCloseStudent">关闭</button>
  </view></view>
  <view class="bottom-nav">
