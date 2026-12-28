@@ -90,6 +90,9 @@ exports.main = async (event) => {
     const dataMode = event && event.dataMode !== undefined ? event.dataMode : 'real';
     if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('invalid data mode: expected real or demo');
     const adminUser = await requireAdmin(openid);
+    if (event.previewRole === 'student' || event.previewRole === 'teacher') {
+      return { ok: false, message: '管理员在学生端/教师端预览时为只读模式，禁止执行管理操作。' };
+    }
     const demoModeWriteActions = new Set([
       'auditTeacher', 'recordViolation', 'generateInviteCode',
       'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota',
