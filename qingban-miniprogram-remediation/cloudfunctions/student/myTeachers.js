@@ -10,9 +10,10 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
   });
   const publicIds=new Set(filterPublicTeachersForMode(validTeachers,teacherUsers,mode).map(row=>row._id));
   const favoriteIds=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds.filter(Boolean):[];
-  const selectedId=student.selectedTeacherId||'';
+  const selectedIds=Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds.filter(Boolean):[];
+  if(student.selectedTeacherId&&!selectedIds.includes(student.selectedTeacherId))selectedIds.push(student.selectedTeacherId);
   const packageIds=new Set(scoped.packages.map(pkg=>pkg.teacherId));
-  const teacherIds=new Set([...favoriteIds,selectedId,...packageIds].filter(Boolean));
+  const teacherIds=new Set([...favoriteIds,...selectedIds,...packageIds].filter(Boolean));
   const packagesByTeacher=new Map();
   for(const pkg of scoped.packages){
     if(!packagesByTeacher.has(pkg.teacherId))packagesByTeacher.set(pkg.teacherId,[]);
@@ -33,7 +34,7 @@ function buildMyTeachers({student,teachers=[],teacherUsers=[],packages=[],mode='
     return {
       ...sanitizeTeacher(raw),
       isFavorite:favoriteIds.includes(id),
-      isSelected:selectedId===id,
+      isSelected:selectedIds.includes(id),
       canBook,
       statusLabel,
       packageCount:teacherPackages.length,
