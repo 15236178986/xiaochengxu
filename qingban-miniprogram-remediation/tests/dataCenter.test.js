@@ -65,3 +65,16 @@ test('student summaries include trial, gift, compensation, and package balance r
   assert.equal(student.pendingLessons,1);
   assert.equal(student.usedLessons,1);
 });
+
+test('receipt versions inherit real mode only when legacy-unmarked and reject conflicting markers',()=>{
+  const {filterLessonLogVersionsForMode}=require('../cloudfunctions/admin/dataCenter');
+  const rows=[
+    {_id:'v-real',bookingId:'b1',isDemo:false,dataOrigin:'real'},
+    {_id:'v-demo',bookingId:'b1',isDemo:true,dataOrigin:'demo'},
+    {_id:'v-legacy',bookingId:'b1'},
+    {_id:'v-conflict',bookingId:'b1',isDemo:false,dataOrigin:'real',isExample:true},
+    {_id:'v-other',bookingId:'b2',isDemo:false,dataOrigin:'real'}
+  ];
+  assert.deepEqual(filterLessonLogVersionsForMode(rows,new Set(['b1']),'real').map(x=>x._id),['v-real','v-legacy']);
+  assert.deepEqual(filterLessonLogVersionsForMode(rows,new Set(['b1']),'demo').map(x=>x._id),['v-demo']);
+});
