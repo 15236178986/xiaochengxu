@@ -119,6 +119,17 @@
           <view wx:else class="detail-section">教师数据暂不可用，请关闭后重试。</view>
         </block>
         <block wx:if="{{activePanel === 'management'}}">
+        <view class="detail-section">
+          <view class="section-title">合作状态与生命周期</view>
+          <view class="section-sub">当前状态：{{selected.lifecycleStatusLabel}} · 审核状态：{{auditStatusMap[selected.auditStatus] || selected.auditStatus || '未审核'}}</view>
+          <view class="section-sub">下架只暂停新派单并隐藏公开展示，合作关系保留；作废表示终止合作；删除只用于误创建，且必须没有关联业务记录。</view>
+          <view class="teacher-lifecycle-actions">
+            <button class="btn btn-outline btn-sm" wx:if="{{selected.status !== 'off' && selected.status !== 'voided' && selected.status !== 'deleted' && selected.auditStatus === 'approved' && !selected.dispatchPaused && !selected.isBlacklisted}}" data-action="down" bindtap="onSetTeacherLifecycle">下架</button>
+            <button class="btn btn-outline btn-sm" wx:if="{{selected.status === 'off' && selected.auditStatus === 'approved' && !selected.isBlacklisted}}" data-action="restore" bindtap="onSetTeacherLifecycle">重新上架</button>
+            <button class="btn btn-warning btn-sm" wx:if="{{selected.status !== 'voided' && selected.status !== 'deleted'}}" data-action="void" bindtap="onSetTeacherLifecycle">作废合作</button>
+            <button class="btn btn-danger btn-sm" wx:if="{{selected.status !== 'deleted'}}" data-action="delete" bindtap="onSetTeacherLifecycle">删除误创建教师</button>
+          </view>
+        </view>
         <view class="detail-section"><view class="section-title">内部评估</view><text class="field-label">内部评级（A/B/C/D）</text><input class="input" data-field="gradeInput" value="{{gradeInput}}" bindinput="onInput"/><text class="field-label">内部评分（0-100）</text><input class="input" type="number" data-field="scoreInput" value="{{scoreInput}}" bindinput="onInput"/><text class="field-label">内部试讲评语</text><textarea class="textarea" data-field="evalNoteInput" value="{{evalNoteInput}}" bindinput="onInput"/></view>
         <view class="detail-section gift-quota-card"><view class="detail-section-heading"><view><view class="section-title">赠课额度管理</view><view class="section-sub">当前可发放余额</view></view><view class="gift-balance">{{selected.teacherGiftQuota || 0}} <text>节</text></view></view><text class="field-label">本次发放数量</text><input class="input" type="number" data-field="giftQuotaInput" value="{{giftQuotaInput}}" disabled="{{giftGrantRequestId || giftGranting}}" bindinput="onInput" placeholder="请输入 1–200 节"/><button class="btn btn-primary btn-sm gift-grant-button" loading="{{giftGranting}}" disabled="{{giftGranting}}" bindtap="onGrantTeacherGift">确认发放赠课额度</button><view class="gift-history" wx:if="{{selected.teacherGiftHistory && selected.teacherGiftHistory.length}}"><view class="field-label">最近发放记录</view><view class="gift-history-row" wx:for="{{selected.teacherGiftHistory}}" wx:key="at"><text>{{item.at}}</text><text class="gift-history-delta">{{item.action === 'grant' ? '+' : '-'}}{{item.delta || 1}} 节</text></view></view></view>
         <view class="detail-section"><view class="section-title">审核状态</view><view class="btn-row"><button class="btn btn-primary btn-sm" data-status="approved" bindtap="onAudit">审核通过</button><button class="btn btn-outline btn-sm" data-status="rejected" bindtap="onAudit">暂不通过</button></view></view>
