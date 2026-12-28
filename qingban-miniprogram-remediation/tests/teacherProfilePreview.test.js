@@ -16,7 +16,7 @@ test('admin teacher list opens the selected teacher public profile in read-only 
   assert.match(wxml, /只读预览教师公开展示资料，不允许在教师端预览中修改真实资料。/);
 });
 
-test('teacher profile route is a read-only preview with a separate edit-page entry', () => {
+test('teacher profile preview shows a separate editor only when the selected mode allows editing', () => {
   const js = read('miniprogram/pages/teacher/profile/index.js');
   const wxml = read('miniprogram/pages/teacher/profile/index.wxml');
   assert.match(js, /canEditProfile:false/);
@@ -24,20 +24,20 @@ test('teacher profile route is a read-only preview with a separate edit-page ent
   assert.match(js, /pages\/teacher\/profile-edit\/index/);
   assert.match(wxml, /教师资料预览/);
   assert.match(wxml, /bindtap="onEditProfile"/);
-  assert.match(wxml, /wx:if="\{\{!isRealAdmin\}\}"/);
+  assert.match(wxml, /canEditProfile/);
   assert.doesNotMatch(wxml, /bindinput=/);
   assert.doesNotMatch(wxml, /bindtap="onSave"/);
   assert.doesNotMatch(wxml, /onChoosePortfolioImages/);
   assert.doesNotMatch(wxml, /onAddVideoLink/);
 });
 
-test('teacher updateProfile rejects administrator preview before writing any profile fields', () => {
+test('teacher updateProfile keeps real admin preview read-only while allowing only validated demo preview', () => {
   const source = read('cloudfunctions/teacher/index.js');
   const start = source.indexOf("if (action === 'updateProfile')");
   const end = source.indexOf("if (action === 'listStudents')", start);
   const action = source.slice(start, end);
   assert.match(action, /if \(isPreviewAdmin\)/);
-  assert.match(action, /当前为管理员预览模式，仅支持查看/);
+  assert.match(action, /!canWritePreview/);
   assert.doesNotMatch(action, /previewProfileEdit/);
   assert.doesNotMatch(action, /admin_preview_update_public_profile/);
   assert.doesNotMatch(action, /profileEditHistory/);
