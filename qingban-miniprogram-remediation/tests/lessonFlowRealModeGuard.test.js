@@ -139,4 +139,5 @@ test('teacher package close, booking response and courtesy submission validate r
   assert.match(courtesy, /isRecordForMode\(s, 'real'\)/);
   assert.match(courtesy, /currentStudent\.role !== 'student' \|\| !isRecordForMode\(currentStudent, 'real'\)/);
   assert.match(courtesy, /assertRealTeacher\(tx, teacher\._id\)/);
+  assert.match(courtesy, /isRecordForMode\(existing, 'real'\)/, 'idempotent reuse must reject cross-mode existing booking IDs');
 });
