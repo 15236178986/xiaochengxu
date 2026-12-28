@@ -5,16 +5,18 @@ const real={isDemo:false,dataOrigin:'real'};
 const demo={isDemo:true,dataOrigin:'demo'};
 
 test('my teachers combines selected, favorite and package teachers while keeping teacher capabilities visible',()=>{
-  const student={_id:'s1',role:'student',favoriteTeacherIds:['t1'],selectedTeacherId:'t2',...real};
+  const student={_id:'s1',role:'student',favoriteTeacherIds:['t1'],selectedTeacherIds:['t2','t4'],selectedTeacherId:'t2',...real};
   const teachers=[
     {_id:'t1',userId:'u1',name:'可预约老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,subjects:['数学'],availableSlots:['周一 18:00'],portfolioVideos:[{url:'https://example.com/a.mp4'}],...real},
     {_id:'t2',userId:'u2',name:'已下架老师',auditStatus:'approved',status:'off',isListed:false,isBlacklisted:false,dispatchPaused:false,subjects:['英语'],...real},
-    {_id:'t3',userId:'u3',name:'示例老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,...demo}
+    {_id:'t3',userId:'u3',name:'示例老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,...demo},
+    {_id:'t4',userId:'u4',name:'第二位已选老师',auditStatus:'approved',status:'active',isListed:true,isBlacklisted:false,dispatchPaused:false,...real}
   ];
   const users=[
     {_id:'u1',role:'teacher',teacherId:'t1',...real},
     {_id:'u2',role:'teacher',teacherId:'t2',...real},
-    {_id:'u3',role:'teacher',teacherId:'t3',...demo}
+    {_id:'u3',role:'teacher',teacherId:'t3',...demo},
+    {_id:'u4',role:'teacher',teacherId:'t4',...real}
   ];
   const packages=[
     {_id:'p1',studentId:'s1',teacherId:'t2',subject:'英语',status:'active',remainingLessons:4,pendingLessons:1,...real},
@@ -22,7 +24,7 @@ test('my teachers combines selected, favorite and package teachers while keeping
     {_id:'p3',studentId:'s1',teacherId:'t1',status:'deleted',remainingLessons:0,...real}
   ];
   const rows=buildMyTeachers({student,teachers,teacherUsers:users,packages,mode:'real'});
-  assert.deepEqual(rows.map(row=>row._id),['t2','t1']);
+  assert.deepEqual(rows.map(row=>row._id),['t2','t4','t1']);
   assert.equal(rows[0].isSelected,true);
   assert.equal(rows[0].canBook,false);
   assert.equal(rows[0].packageCount,1);
