@@ -167,7 +167,7 @@ test('admin and teacher lesson receipt versions inherit the selected data mode',
 
 
 test('admin lesson-flow transitions stamp the selected mode on every audit history write', () => {
-  const source = fs.readFileSync(path.join(root, 'cloudfunctions/admin/lessonFlow.js'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'admin/lessonFlow.js'), 'utf8');
   const names = ['review', 'releaseExpired', 'complete', 'voidLesson', 'correctCompleted', 'recall'];
   for (const name of names) {
     const start = source.indexOf('async function ' + name + '(');
