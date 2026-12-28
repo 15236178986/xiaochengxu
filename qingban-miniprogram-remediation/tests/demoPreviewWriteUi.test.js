@@ -123,22 +123,15 @@ function pageInstance(definition) {
 
 test('teacher demo preview can accept bookings and submit teacher-gift records while real preview cannot', async () => {
   const demo = loadTeacherPage('miniprogram/pages/teacher/bookings/index.js', 'demo');
-  const real = loadTeacherPage('miniprogram/pages/teacher/bookings/index.js', 'real');
   try {
-    const demoPage = pageInstance(demo.definition);
-    const realPage = pageInstance(real.definition);
-    demoPage.onShow();
-    realPage.onShow();
-    assert.equal(demoPage.data.canWriteTeacherActions, true);
-    assert.equal(realPage.data.canWriteTeacherActions, false);
-
-    await demoPage.onAccept({ currentTarget: { dataset: { id: 'booking-demo' } } });
-    await realPage.onAccept({ currentTarget: { dataset: { id: 'booking-real' } } });
+    const page = pageInstance(demo.definition);
+    page.onShow();
+    assert.equal(page.data.canWriteTeacherActions, true);
+    await page.onAccept({ currentTarget: { dataset: { id: 'booking-demo' } } });
     assert.equal(demo.calls.some(x => x.payload.action === 'respondBooking'), true);
-    assert.equal(real.calls.some(x => x.payload.action === 'respondBooking'), false);
 
-    demoPage.data = {
-      ...demoPage.data,
+    page.data = {
+      ...page.data,
       logMode: 'courtesy',
       courtesyStudentId: 'student-demo',
       courtesyRequestId: 'request-demo',
@@ -147,37 +140,50 @@ test('teacher demo preview can accept bookings and submit teacher-gift records w
       courtesyHours: 1,
       form: {}
     };
-    realPage.data = { ...realPage.data, logMode: 'courtesy', courtesyStudentId: 'student-real', courtesyRequestId: 'request-real', courseDate: '2026-12-30', form: {} };
-    await demoPage.onSubmitLog();
-    await realPage.onSubmitLog();
+    await page.onSubmitLog();
     assert.equal(demo.calls.some(x => x.payload.action === 'createCourtesyLesson'), true);
-    assert.equal(real.calls.some(x => x.payload.action === 'createCourtesyLesson'), false);
   } finally {
     demo.restore();
+  }
+
+  const real = loadTeacherPage('miniprogram/pages/teacher/bookings/index.js', 'real');
+  try {
+    const page = pageInstance(real.definition);
+    page.onShow();
+    assert.equal(page.data.canWriteTeacherActions, false);
+    await page.onAccept({ currentTarget: { dataset: { id: 'booking-real' } } });
+    page.data = { ...page.data, logMode: 'courtesy', courtesyStudentId: 'student-real', courtesyRequestId: 'request-real', courseDate: '2026-12-30', form: {} };
+    await page.onSubmitLog();
+    assert.equal(real.calls.some(x => ['respondBooking', 'createCourtesyLesson'].includes(x.payload.action)), false);
+  } finally {
     real.restore();
   }
 });
 
 test('teacher demo preview can request package close while real preview remains read-only', async () => {
   const demo = loadTeacherPage('miniprogram/pages/teacher/packages/index.js', 'demo');
-  const real = loadTeacherPage('miniprogram/pages/teacher/packages/index.js', 'real');
   try {
-    const demoPage = pageInstance(demo.definition);
-    const realPage = pageInstance(real.definition);
-    demoPage.onShow();
-    realPage.onShow();
-    assert.equal(demoPage.data.canWriteTeacherActions, true);
-    assert.equal(realPage.data.canWriteTeacherActions, false);
-
-    demoPage.onRequestClose({ currentTarget: { dataset: { id: 'package-demo' } } });
-    realPage.onRequestClose({ currentTarget: { dataset: { id: 'package-real' } } });
+    const page = pageInstance(demo.definition);
+    page.onShow();
+    assert.equal(page.data.canWriteTeacherActions, true);
+    page.onRequestClose({ currentTarget: { dataset: { id: 'package-demo' } } });
     const modal = demo.getModal();
     assert.equal(Boolean(modal), true);
     await modal.success({ confirm: true });
     assert.equal(demo.calls.some(x => x.payload.action === 'requestClosePackage'), true);
-    assert.equal(real.calls.some(x => x.payload.action === 'requestClosePackage'), false);
   } finally {
     demo.restore();
+  }
+
+  const real = loadTeacherPage('miniprogram/pages/teacher/packages/index.js', 'real');
+  try {
+    const page = pageInstance(real.definition);
+    page.onShow();
+    assert.equal(page.data.canWriteTeacherActions, false);
+    page.onRequestClose({ currentTarget: { dataset: { id: 'package-real' } } });
+    assert.equal(real.getModal(), null);
+    assert.equal(real.calls.some(x => x.payload.action === 'requestClosePackage'), false);
+  } finally {
     real.restore();
   }
 });
