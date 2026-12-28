@@ -63,6 +63,7 @@ function createDb() {
     violations: [{ type: 'private' }]
   };
   const users = [student, teacherUser];
+  const teachers = [teacher];
   const packages = [{ _id: 'pkg-1', studentId: student._id, teacherId: teacher._id, status: 'active', isDemo: false, dataOrigin: 'real' }];
 
   function makeQuery(rows) {
@@ -86,15 +87,12 @@ function createDb() {
     command: {},
     collection(name) {
       if (name === 'users') {
-        return {
-          where(criteria) { return makeQuery(users).where(criteria); },
-          doc(id) { return { async get() { return { data: users.find(user => user._id === id) || null }; } }; }
-        };
+        const query=makeQuery(users);
+        return Object.assign(query,{doc(id) { return { async get() { return { data: users.find(user => user._id === id) || null }; } }; }});
       }
       if (name === 'teachers') {
-        return {
-          doc(id) { return { async get() { return { data: id === teacher._id ? teacher : null }; } }; }
-        };
+        const query=makeQuery(teachers);
+        return Object.assign(query,{doc(id) { return { async get() { return { data: id === teacher._id ? teacher : null }; } }; }});
       }
       if (name === 'packages') {
         return makeQuery(packages);
