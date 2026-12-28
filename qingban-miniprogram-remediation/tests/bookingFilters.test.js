@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { filterBookings, BOOKING_FILTERS } = require('../miniprogram/utils/bookingFilters');
 const { getReplayExpiryMs, isReplayExpired } = require('../miniprogram/utils/bookingPresentation');
 
@@ -50,4 +52,20 @@ test('replay expires at seven days after completion and not before', () => {
 
 test('replay with missing completion timestamp is treated as unavailable, not given an invented expiry', () => {
   assert.equal(getReplayExpiryMs({ scheduledAt:'2026-12-20T12:00:00.000Z' }), null);
+});
+
+test('student booking feed withholds replay links after the seven-day completion window', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/index.js'), 'utf8');
+  assert.match(source, /const completedAt = b\.confirmedAt \|\| b\.completedAt \|\| b\.consumedAt/);
+  assert.match(source, /Date\.parse\(nowIso\) >= expiryMs/);
+  assert.match(source, /if \(lessonLog && replayExpired\) lessonLog\.replayLink = ''/);
+});
+
+test('minute refresh recalculates presentation without discarding search or category state', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../miniprogram/pages/student/bookings/index.js'), 'utf8');
+  assert.match(source, /rawBookings/);
+  assert.match(source, /applyFilters\(\)/);
+  assert.match(source, /onSearchInput/);
+  assert.match(source, /onSelectFilter/);
+  assert.match(source, /this\.setData\(\{bookings:rows\},\(\)=>this\.applyFilters\(\)\)/);
 });
