@@ -5,6 +5,13 @@ on:
       - classroom-remediation-20261227
       - classroom-remediation-audit-20261227
       - delivery-integration-20261228
+name: Qingban Remediation CI
+on:
+  push:
+    branches:
+      - classroom-remediation-20261227
+      - classroom-remediation-audit-20261227
+      - delivery-integration-20261228
       - qb-pr13-my-bookings-search-replay-20261228
     paths:
       - qingban-miniprogram-remediation/**
@@ -13,6 +20,7 @@ on:
     branches:
       - main
       - qb-pr4-wave9-global-mode-ui-20261228
+      - qb-pr13-my-bookings-search-replay-20261228
       - qb-pr13-my-bookings-search-replay-20261228
     paths:
       - qingban-miniprogram-remediation/**
