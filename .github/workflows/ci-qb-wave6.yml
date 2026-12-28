@@ -6,11 +6,13 @@ on:
       - qb-pr4-wave5-data-mode-core-20261228
       - qb-pr4-wave7-data-mode-audit-20261228
       - qb-pr4-wave8-demo-cleanup-partial-failure-20261228
+      - qb-pr19-safe-miscreated-delete-20261228
   push:
     branches:
       - qb-pr4-wave6-autoconfirm-mode-20261228
       - qb-pr4-wave8-demo-cleanup-partial-failure-20261228
       - qb-pr4-wave9-global-mode-ui-20261228
+      - qb-pr20-student-my-teachers-20261228
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qb-wave6.yml
