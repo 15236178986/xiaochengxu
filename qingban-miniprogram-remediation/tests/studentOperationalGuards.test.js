@@ -84,8 +84,12 @@ test('student teacher discovery and detail exclude demo or mismatched teacher ow
   assert.match(isolation, /const usersById = indexById\(users\)/, 'public teacher filter must index linked owner accounts');
   assert.match(isolation, /owner\.role === 'teacher'/, 'teacher owner must have the teacher role');
   assert.match(isolation, /owner\.teacherId === teacher\._id/, 'teacher profile must match its owner account');
-  assert.match(detail, /\.filter\(pkg => isRecordForMode\(pkg, 'real'\)\)/,
-    'teacher detail must not expose directly marked demo packages');
+  assert.match(detail, /const scoped = filterStudentDataForMode\(/,
+    'teacher detail must use the shared mode-scoped relationship filter');
+  assert.match(detail, /activePackages:teacherPackages\.filter\(pkg=>pkg\.status==='active'\)/,
+    'teacher detail must expose only active packages from the scoped relationship result');
+  assert.match(isolation, /const modePackages = packages\.filter\(/,
+    'the shared filter must exclude packages outside the selected mode');
 });
 
 
