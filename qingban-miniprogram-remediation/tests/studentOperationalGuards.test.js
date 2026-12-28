@@ -23,16 +23,16 @@ test('formal booking cannot reserve a demo or mismatched package', () => {
   const source = read('cloudfunctions/student/index.js');
   const create = block(source, "if (action === 'createBooking')", "if (action === 'cancelBooking')");
   assert.match(create, /isRecordForMode\(pkg, 'real'\)/, 'formal booking must reject demo and unclassified packages');
-  assert.match(create, /pkg\.studentId\s*!==\s*student\._id/, 'package must belong to the authenticated student');
-  assert.match(create, /pkg\.teacherId\s*!==\s*teacher\._id/, 'package must belong to the selected teacher');
+  assert.match(create, /pkg\.studentId\s*!==\s*currentStudent\._id/, 'package must belong to the authenticated student');
+  assert.match(create, /pkg\.teacherId\s*!==\s*currentTeacher\._id/, 'package must belong to the selected teacher');
 });
 
 test('student cancellation rejects demo bookings and invalid linked packages', () => {
   const source = read('cloudfunctions/student/index.js');
   const cancel = block(source, "if (action === 'cancelBooking')", "if (action === 'confirmLesson')");
-  assert.match(cancel, /isDemoRecord\(b\)/, 'student cancellation must reject demo bookings');
-  assert.match(cancel, /isDemoRecord\(p\)/, 'student cancellation must reject demo packages');
-  assert.match(cancel, /p\.studentId\s*!==\s*student\._id/, 'linked package student must match');
+  assert.match(cancel, /isRecordForMode\(b, 'real'\)/, 'student cancellation must reject demo and unclassified bookings');
+  assert.match(cancel, /isRecordForMode\(p, 'real'\)/, 'student cancellation must reject demo and unclassified packages');
+  assert.match(cancel, /p\.studentId\s*!==\s*currentStudent\._id/, 'linked package student must match');
   assert.match(cancel, /p\.teacherId\s*!==\s*b\.teacherId/, 'linked package teacher must match');
 });
 
