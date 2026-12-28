@@ -3,6 +3,7 @@ const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 const { getReplayExpiryMs } = require('./replayExpiry');
+const { getReplayWindow } = require('./replayAccess');
 const { buildMyTeachers, addSelectedTeacherId, removeSelectedTeacherId, toggleFavoriteTeacherId } = require('./myTeachers');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -316,24 +317,68 @@ exports.main = async (event) => {
         ok: true,
         bookings: operationalBookings.map(b => {
           const { operationHistory, reviewedBy, voidedBy, recalledBy, ...safe } = b;
-          const expiryMs = getReplayExpiryMs(b);
-          const hasReplay = Boolean(b.lessonLog && b.lessonLog.replayLink);
-          const isCompleted = ['completed', 'reversed'].includes(b.status);
-          const replayExpiryUnknown = hasReplay && isCompleted && expiryMs === null;
-          const replayExpired = hasReplay && isCompleted &&
-            (expiryMs === null || Date.parse(nowIso) >= expiryMs);
-          let lessonLog = ['pending_review', 'revision_required'].includes(b.status)
+          const replayWindow = getReplayWindow(b,nowIso);
+          const hasReplay = Boolean(b.lessonLog && b.lessonLog.replayLink) &&
+            !['pending_review','revision_required'].includes(b.status);
+          let lessonLog = ['pending_review','revision_required'].includes(b.status)
             ? null
             : (b.lessonLog ? { ...b.lessonLog } : b.lessonLog);
-          if (lessonLog && replayExpired) lessonLog.replayLink = '';
+          if (lessonLog) {
+            lessonLog.replayLink = '';
+            if (!hasReplay || replayWindow.expired || replayWindow.unknown) lessonLog.replayCode = '';
+          }
           return {
             ...safe,
             lessonLog,
-            replayExpiryAt: expiryMs === null ? '' : new Date(expiryMs).toISOString(),
-            replayExpired,
-            replayExpiryUnknown
+            hasReplay,
+            replayExpiryAt: hasReplay ? replayWindow.expiryAt : '',
+            replayExpired: hasReplay && replayWindow.expired,
+            replayExpiryUnknown: hasReplay && replayWindow.unknown
           };
         })
+      };
+    }
+
+    if (action === 'getReplayAccess') {
+      const { bookingId } = event;
+      if (!bookingId) return {ok:false,message:'缺少课程记录ID'};
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const bookingRes = await db.collection('bookings').doc(bookingId).get();
+      const booking = bookingRes && bookingRes.data;
+      if (!booking || booking.studentId !== student._id) return {ok:false,message:'课程记录不存在或无权查看'};
+      const [teachers,teacherUsers,packages] = await Promise.all([
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users').where({role:'teacher'})),
+        getAllRows(db.collection('packages').where({studentId:student._id}))
+      ]);
+      const allowed = isPreviewAdmin
+        ? filterStudentDataForMode({student,packages,bookings:[booking],teachers,teacherUsers,mode}).bookings.length>0
+        : filterStudentOperationalBookings([booking],student._id,teachers,teacherUsers,packages).length>0;
+      if (!allowed) return {ok:false,message:'课程记录不属于当前数据模式或无法通过业务关联校验'};
+      if (['pending_review','revision_required'].includes(booking.status)) {
+        return {ok:false,message:'回执尚未审核通过，暂不能获取回放'};
+      }
+      const link=String(booking.lessonLog&&booking.lessonLog.replayLink||'').trim();
+      if (!link) return {ok:false,message:'该课程没有回放链接'};
+      const replayWindow=getReplayWindow(booking,nowIso);
+      if (replayWindow.unknown) return {ok:false,message:'缺少课程完成时间，无法验证回放有效期'};
+      if (replayWindow.expired) return {ok:false,message:'回放已超过课程完成后7天的有效期'};
+      if (link.startsWith('cloud://')) {
+        try {
+          const remainingSeconds=Math.max(1,Math.floor((replayWindow.expiryMs-Date.parse(nowIso))/1000));
+          const maxAge=Math.max(1,Math.min(86400,remainingSeconds));
+          const temp=await cloud.getTempFileURL({fileList:[{fileID:link,maxAge}]});
+          const file=temp&&Array.isArray(temp.fileList)?temp.fileList[0]:null;
+          if (!file || !file.tempFileURL) return {ok:false,message:'云回放链接暂时无法生成，请联系管理员'};
+          return {ok:true,url:file.tempFileURL,accessType:'cloud',expiresAt:replayWindow.expiryAt,tempUrlMaxAge:maxAge};
+        } catch(error) {
+          return {ok:false,message:'云回放链接生成失败，请稍后重试'};
+        }
+      }
+      if (!/^https?:\/\//i.test(link)) return {ok:false,message:'回放链接格式无效'};
+      return {
+        ok:true,url:link,accessType:'external',expiresAt:replayWindow.expiryAt,
+        warning:'外部链接复制后由第三方平台控制有效期；系统只能限制小程序内再次获取。'
       };
     }
 
