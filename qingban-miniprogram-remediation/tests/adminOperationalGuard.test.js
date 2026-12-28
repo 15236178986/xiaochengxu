@@ -85,6 +85,7 @@ test('admin lesson workflow reuses the shared real-data marker precedence', () =
   const fs = require('node:fs');
   const path = require('node:path');
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/admin/lessonFlow.js'), 'utf8');
-  assert.match(source, /const \{ isDemoRecord \} = require\('\.\/operationalGuard'\)/);
+  assert.match(source, /const \{ isDemoRecord, isExplicitRealRecord \} = require\('\.\/operationalGuard'\)/);
+  assert.match(source, /isExplicitRealRecord\(booking\)/);
   assert.doesNotMatch(source, /function isDemoRecord\(/);
 });
