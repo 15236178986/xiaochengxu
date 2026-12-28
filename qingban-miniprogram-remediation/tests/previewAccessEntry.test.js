@@ -114,7 +114,8 @@ const realStudentOwner = { _id: 'student-real', role: 'student', name: 'Real stu
 const realTeacherOwnerForLists = { _id: 'teacher-user-real', role: 'teacher', teacherId: 'teacher-real', isDemo: false, dataOrigin: 'real' };
 const demoPackage = { _id: 'package-demo', studentId: 'student-demo', teacherId: 'teacher-demo', status: 'active', isDemo: true, dataOrigin: 'demo' };
 const realPackage = { _id: 'package-real', studentId: 'student-real', teacherId: 'teacher-real', status: 'active', isDemo: false, dataOrigin: 'real' };
-const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };\nconst demoBooking2 = { _id: 'booking-demo-2', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'confirmed', isDemo: true, dataOrigin: 'demo' };
+const demoBooking = { _id: 'booking-demo', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+const demoBooking2 = { _id: 'booking-demo-2', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'confirmed', isDemo: true, dataOrigin: 'demo' };
 const realBooking = { _id: 'booking-real', studentId: 'student-real', teacherId: 'teacher-real', packageId: 'package-real', type: 'formal', status: 'pending_teacher', isDemo: false, dataOrigin: 'real' };
 
 test('student demo preview lists only demo teachers', async () => {
