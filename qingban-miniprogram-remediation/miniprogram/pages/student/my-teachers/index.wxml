@@ -61,9 +61,10 @@
     <button class="btn primary-button" bindtap="goNav" data-url="/pages/student/index/index">前往老师广场</button>
   </view>
 
-  <view class="bottom-nav">
+  <view class="bottom-nav student-bottom-nav">
     <view class="nav-item" data-url="/pages/student/index/index" bindtap="goNav">老师广场</view>
     <view class="nav-item active" data-url="/pages/student/my-teachers/index" bindtap="goNav">我的老师</view>
+    <view class="nav-item" data-url="/pages/student/packages/index" bindtap="goNav">我的课时包</view>
     <view class="nav-item" data-url="/pages/student/bookings/index" bindtap="goNav">我的预约</view>
   </view>
 </view>
