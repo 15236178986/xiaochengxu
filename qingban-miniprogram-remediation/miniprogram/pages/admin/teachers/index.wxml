@@ -35,15 +35,20 @@
         <text class="tag" wx:if="{{item.photoUrl}}">已传形象照</text>
         <text class="tag" wx:if="{{item.videoUrl}}">已填试讲</text>
       </view>
+      <view class="teacher-panel-actions">
+        <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="management" catchtap="onOpenTeacherPanel">管理</button>
+        <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="data" catchtap="onOpenTeacherPanel">数据</button>
+        <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-panel="profile" catchtap="onOpenTeacherPanel">资料</button>
+      </view>
     </view>
   </block>
   <view class="card empty-box" wx:else>当前筛选条件下暂无老师</view>
 
   <view class="modal-mask teacher-detail-mask" wx:if="{{detailModalVisible && selected}}" catchtap="onCloseDetails">
     <view class="modal-sheet teacher-detail-sheet" catchtap="noop">
-      <view class="detail-header"><view><view class="section-title">教师详情</view><view class="section-sub">{{selected.name}} · {{selected.schoolTag}}</view></view><text class="detail-close" bindtap="onCloseDetails">关闭</text></view>
+      <view class="detail-header"><view><view class="section-title">{{activePanel === 'management' ? '教师管理' : (activePanel === 'data' ? '教师数据' : '教师资料')}}</view><view class="section-sub">{{selected.name}} · {{selected.schoolTag}}</view></view><text class="detail-close" bindtap="onCloseDetails">关闭</text></view>
       <scroll-view class="teacher-detail-scroll" scroll-y="true">
-        <view class="detail-section">
+        <view class="detail-section" wx:if="{{activePanel === 'profile'}}">
           <view class="section-title">公开展示资料</view>
           <view class="section-sub">院校背景：{{selected.schoolTag || '未填写'}}</view>
           <view class="section-sub">最高学历：{{selected.education || '未填写'}} · 学位：{{selected.degree || '未填写'}}</view>
@@ -54,13 +59,71 @@
           <view class="section-sub">可授科目：{{selected.publicSubjectsText}}</view>
           <view class="section-sub">覆盖年级：{{selected.gradesText}}</view>
           <view class="section-sub">形象图片：{{selected.portfolioImageCount}} 张 · 授课视频：{{selected.portfolioVideoCount}} 条</view>
+          <view class="teacher-profile-images" wx:if="{{selected.portfolioImages && selected.portfolioImages.length}}">
+            <image wx:for="{{selected.portfolioImages}}" wx:key="id" src="{{item.displayUrl || item.url}}" mode="aspectFill" />
+          </view>
+          <view class="teacher-profile-videos" wx:if="{{selected.portfolioVideos && selected.portfolioVideos.length}}">
+            <view class="teacher-profile-video" wx:for="{{selected.portfolioVideos}}" wx:key="id">
+              <view class="section-sub">{{item.title || '授课视频'}} · {{item.description || item.linkLabel || '外部分享链接'}}</view>
+              <button class="btn btn-outline btn-sm" data-text="{{item.url}} 提取码:{{item.code}}" bindtap="onCopyProfileVideo">复制视频链接</button>
+            </view>
+          </view>
           <button class="btn btn-primary btn-sm" style="margin-top:16rpx;width:100%;" bindtap="onPreviewPublicProfile">预览教师展示资料</button>
           <view class="section-sub" style="margin-top:8rpx;">只读预览教师公开展示资料，不允许在教师端预览中修改真实资料。</view>
         </view>
+                <block wx:if="{{activePanel === 'data'}}">
+          <view wx:if="{{teacherPanelLoading}}" class="detail-section">正在读取教师数据…</view>
+          <block wx:elif="{{teacherPanelData}}">
+            <view class="detail-section">
+              <view class="section-title">业务汇总</view>
+              <view class="teacher-data-grid">
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.totalBookings}}</text><text>预约总数</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.completedBookings}}</text><text>已完成</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.pendingBookings}}</text><text>待处理</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.noShowBookings}}</text><text>爽约</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.formalBookings}}</text><text>正课</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.trialBookings}}</text><text>试听</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.studentCount}}</text><text>服务学员</text></view>
+                <view class="teacher-data-cell"><text>{{teacherPanelData.stats.activePackages}}</text><text>进行中课时包</text></view>
+              </view>
+            </view>
+            <view class="detail-section">
+              <view class="section-title">课时汇总</view>
+              <view class="section-sub">总 {{teacherPanelData.stats.totalLessons}} · 剩余 {{teacherPanelData.stats.remainingLessons}} · 待确认 {{teacherPanelData.stats.pendingLessons}} · 已消 {{teacherPanelData.stats.usedLessons}} · 爽约 {{teacherPanelData.stats.noShowLessons}} · 已作废 {{teacherPanelData.stats.voidedLessons}}</view>
+            </view>
+            <view class="detail-section">
+              <view class="section-title">课时包明细（{{teacherPanelData.packages.length}}）</view>
+              <view class="teacher-data-row" wx:for="{{teacherPanelData.packages}}" wx:key="_id">
+                <view class="teacher-data-row-title">{{item.studentName}} · {{item.subject}}（{{item.status}}）</view>
+                <view class="section-sub">总 {{item.totalLessons}} · 剩余 {{item.remainingLessons}} · 待确认 {{item.pendingLessons}} · 已消 {{item.usedLessons}} · 爽约 {{item.noShowLessons}} · 已作废 {{item.voidedLessons}}</view>
+              </view>
+              <view class="section-sub" wx:if="{{!teacherPanelData.packages.length}}">暂无课时包</view>
+            </view>
+            <view class="detail-section">
+              <view class="section-title">学员列表（{{teacherPanelData.students.length}}）</view>
+              <view class="teacher-data-row" wx:for="{{teacherPanelData.students}}" wx:key="_id">
+                <view class="teacher-data-row-title">{{item.name}} · {{item.grade || '年级未填写'}}</view>
+                <view class="section-sub">预约 {{item.bookingCount}} 次 · 课时包 {{item.packageCount}} 个 · {{item.status}}</view>
+              </view>
+              <view class="section-sub" wx:if="{{!teacherPanelData.students.length}}">暂无关联学员</view>
+            </view>
+            <view class="detail-section">
+              <view class="section-title">最近课程记录（最多30条）</view>
+              <view class="teacher-data-row" wx:for="{{teacherPanelData.recentBookings}}" wx:key="_id">
+                <view class="teacher-data-row-title">{{item.studentName}} · {{item.subject}} · {{item.lessonTag}}</view>
+                <view class="section-sub">{{item.scheduledAt}} · {{item.status}}</view>
+              </view>
+              <view class="section-sub" wx:if="{{!teacherPanelData.recentBookings.length}}">暂无课程记录</view>
+            </view>
+          </block>
+          <view wx:else class="detail-section">教师数据暂不可用，请关闭后重试。</view>
+        </block>
+        <block wx:if="{{activePanel === 'management'}}">
         <view class="detail-section"><view class="section-title">内部评估</view><text class="field-label">内部评级（A/B/C/D）</text><input class="input" data-field="gradeInput" value="{{gradeInput}}" bindinput="onInput"/><text class="field-label">内部评分（0-100）</text><input class="input" type="number" data-field="scoreInput" value="{{scoreInput}}" bindinput="onInput"/><text class="field-label">内部试讲评语</text><textarea class="textarea" data-field="evalNoteInput" value="{{evalNoteInput}}" bindinput="onInput"/></view>
         <view class="detail-section gift-quota-card"><view class="detail-section-heading"><view><view class="section-title">赠课额度管理</view><view class="section-sub">当前可发放余额</view></view><view class="gift-balance">{{selected.teacherGiftQuota || 0}} <text>节</text></view></view><text class="field-label">本次发放数量</text><input class="input" type="number" data-field="giftQuotaInput" value="{{giftQuotaInput}}" disabled="{{giftGrantRequestId || giftGranting}}" bindinput="onInput" placeholder="请输入 1–200 节"/><button class="btn btn-primary btn-sm gift-grant-button" loading="{{giftGranting}}" disabled="{{giftGranting}}" bindtap="onGrantTeacherGift">确认发放赠课额度</button><view class="gift-history" wx:if="{{selected.teacherGiftHistory && selected.teacherGiftHistory.length}}"><view class="field-label">最近发放记录</view><view class="gift-history-row" wx:for="{{selected.teacherGiftHistory}}" wx:key="at"><text>{{item.at}}</text><text class="gift-history-delta">{{item.action === 'grant' ? '+' : '-'}}{{item.delta || 1}} 节</text></view></view></view>
         <view class="detail-section"><view class="section-title">审核状态</view><view class="btn-row"><button class="btn btn-primary btn-sm" data-status="approved" bindtap="onAudit">审核通过</button><button class="btn btn-outline btn-sm" data-status="rejected" bindtap="onAudit">暂不通过</button></view></view>
         <view class="detail-section"><view class="section-title">违约与放鸽子处置 <text class="section-sub">（仅后台可见）</text></view><input class="input" data-field="vioMemo" value="{{vioMemo}}" bindinput="onInput" placeholder="违约说明/备注"/><view class="btn-row"><button class="btn btn-danger btn-sm" data-type="trial_no_show" bindtap="onViolation">记试课放鸽子</button><button class="btn btn-danger btn-sm" data-type="formal_no_show" bindtap="onViolation">记正课放鸽子</button></view><view class="section-sub" wx:if="{{selected.internal && (selected.internal.internalMemo || selected.internal.settlementMemo)}}">内部异常备注：{{selected.internal.internalMemo || selected.internal.settlementMemo}}</view></view>
+        </block>
       </scroll-view>
     </view>
   </view>
