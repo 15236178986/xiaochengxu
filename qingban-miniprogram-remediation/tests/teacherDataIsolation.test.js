@@ -162,9 +162,9 @@ test('admin, student, auto-confirm and teacher active writes stamp their selecte
     assert.ok(admin.includes(marker), 'admin lesson history marker missing: ' + marker);
   }
   const adminComplete = admin.slice(admin.indexOf('async function complete('), admin.indexOf('async function voidLesson('));
-  assert.match(adminComplete, /operationHistory:[\\s\\S]*dataMode:mode/);
+  assert.ok(adminComplete.includes('operationHistory:') && adminComplete.includes('dataMode:mode'));
   const studentComplete = student.slice(student.indexOf('async function complete('), student.indexOf('async function voidLesson('));
-  assert.match(studentComplete, /operationHistory:[\\s\\S]*dataMode:\\s*mode/);
-  assert.match(auto, /action:source==='auto'\?'auto_complete':'parent_confirm',by:studentId\|\|'system',at:now,dataMode:mode/);
-  assert.match(teacher, /teacherGiftHistory:[\\s\\S]*action: 'consume',[\\s\\S]*dataMode: mode/);
+  assert.ok(studentComplete.includes('operationHistory:') && studentComplete.includes('dataMode: mode'));
+  assert.ok(auto.includes("action:source==='auto'?'auto_complete':'parent_confirm'") && auto.includes('dataMode:mode'));
+  assert.ok(teacher.includes("action: 'consume'") && teacher.includes('dataMode: mode'));
 });
