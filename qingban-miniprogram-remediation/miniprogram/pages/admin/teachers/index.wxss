@@ -141,3 +141,6 @@
 .teacher-profile-video{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12rpx;padding:12rpx 0;border-bottom:1rpx solid #E2E8F0;}
 .teacher-profile-video .section-sub{flex:1;min-width:0;}
 .teacher-profile-videos{margin-top:12rpx;}
+
+.teacher-lifecycle-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:12rpx;margin-top:14rpx;}
+.teacher-lifecycle-actions button{margin:0;}
