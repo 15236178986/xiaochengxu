@@ -312,16 +312,17 @@ exports.main = async (event) => {
     }
 
     if (action === 'requestClosePackage') {
-      if (isPreviewAdmin) return {ok:false,message:'当前为管理员预览模式，仅支持查看'};
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) return {ok:false,message:'当前为管理员预览模式，仅支持查看'};
       const {packageId}=event;
       await db.runTransaction(async tx=>{
         const ref=tx.collection('packages').doc(packageId),res=await ref.get(),pkg=res.data;
-        const currentTeacher = await assertRealTeacher(tx, teacher._id);
-        if(!pkg || !isRecordForMode(pkg, 'real') || pkg.teacherId!==currentTeacher._id) throw Error('课时包不存在、未明确归属真实数据或无权操作');
-        await assertRealStudent(tx, pkg.studentId);
+        const currentTeacher = await assertTeacherForMode(tx, teacher._id, mode, teacherOwner && teacherOwner._id);
+        if(!pkg || !isRecordForMode(pkg, mode) || pkg.teacherId!==currentTeacher._id) throw Error('课时包不存在、数据模式不匹配或无权操作');
+        await assertStudentForMode(tx, pkg.studentId, mode);
         if(pkg.status!=='active') throw Error('该课时包已提交结单或已完结');
         if(Number(pkg.remainingLessons||0)!==0||Number(pkg.pendingLessons||0)!==0) throw Error('仅当剩余未消课与待确认消课均为 0 时才可提交结单');
-        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:teacher._id,at:nowIso,fromStatus:pkg.status}],updatedAt:nowIso}});
+        await ref.update({data:{status:'pending_close',closeRequestedAt:nowIso,operationHistory:[...(pkg.operationHistory||[]),{action:'teacher_request_close',by:currentTeacher._id,at:nowIso,fromStatus:pkg.status}],updatedAt:nowIso}});
       });
       return {ok:true,message:'已提交结单申请，等待管理员确认结单'};
     }
