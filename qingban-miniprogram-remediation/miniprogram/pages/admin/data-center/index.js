@@ -6,16 +6,20 @@ const TABS=[
  {key:'teacherCourses',label:'教师课程'}
 ];
 Page({
- data:{tabs:TABS,pageType:'studentOrders',dataMode:'real',summary:{},categoryStats:{},currentStats:{},rows:[],studentRows:[],teacherRows:[],query:'',page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,exporting:false,showDetail:false,detail:null,studentDetail:null,showStudentDetail:false},
+ data:{tabs:TABS,pageType:'studentOrders',dataMode:'real',summary:{},categoryStats:{},currentStats:{},rows:[],studentRows:[],teacherRows:[],query:'',page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,requestSeq:0,exporting:false,showDetail:false,detail:null,studentDetail:null,showStudentDetail:false},
  onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.loadData(true);},
  async loadData(reset){
-  if(this.data.loading||this.data.loadingMore)return;
+  if(!reset&&(this.data.loading||this.data.loadingMore))return;
   const page=reset?1:this.data.page+1;
-  this.setData(reset?{loading:true}:{loadingMore:true});
-  const result=await callCloud('admin',{action:'getDataCenter',pageType:this.data.pageType,page,pageSize:this.data.pageSize,query:this.data.query});
+  const pageType=this.data.pageType;
+  const query=this.data.query;
+  const requestSeq=(this.data.requestSeq||0)+1;
+  this.setData({requestSeq,...(reset?{loading:true,loadingMore:false}:{loadingMore:true})});
+  const result=await callCloud('admin',{action:'getDataCenter',pageType,page,pageSize:this.data.pageSize,query});
+  if(requestSeq!==this.data.requestSeq||pageType!==this.data.pageType||query!==this.data.query)return;
   if(result.ok){
    this.setData({
-    dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},currentStats:(result.categoryStats&&result.categoryStats[this.data.pageType])||{},
+    dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},currentStats:(result.categoryStats&&result.categoryStats[pageType])||{},
     rows:reset?(result.rows||[]):this.data.rows.concat(result.rows||[]),
     studentRows:result.studentRows||[],teacherRows:result.teacherRows||[],
     page:result.page||page,total:result.total||0,totalPages:result.totalPages||0
