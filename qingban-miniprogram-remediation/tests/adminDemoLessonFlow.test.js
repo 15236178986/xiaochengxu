@@ -14,12 +14,15 @@ test('admin lesson mutations pass the selected mode into the transaction layer',
 
 test('admin demo lesson review, recall, void and correction are no longer blocked by the demo write deny list', () => {
   const source = fs.readFileSync(path.join(root, 'admin/index.js'), 'utf8');
-  const start = source.indexOf('demoModeWriteActions = new Set([');
+  const start = source.indexOf('demoModeRestrictedActions = new Set([');
   const end = source.indexOf(']);', start);
-  assert.ok(start >= 0 && end > start, 'demo write deny list exists');
-  const denyList = source.slice(start, end);
-  for (const action of ['reviewLessonLog', 'recallLessonLog', 'voidLessonLog', 'correctCompletedLesson']) {
-    assert.equal(denyList.includes(action), false, action + ' is enabled only after transaction isolation');
+  assert.ok(start >= 0 && end > start, 'demo global/account restriction list exists');
+  const restricted = source.slice(start, end);
+  for (const action of ['generateInviteCode', 'resetUserBinding', 'updateConfig']) {
+    assert.equal(restricted.includes(action), true, action + ' remains blocked in demo mode');
+  }
+  for (const action of ['auditTeacher', 'recordViolation', 'adjustStudentQuota', 'adjustTeacherGiftQuota', 'adjustManagementGiftQuota', 'reviewLessonLog', 'recallLessonLog', 'voidLessonLog', 'correctCompletedLesson']) {
+    assert.equal(restricted.includes(action), false, action + ' is available only through mode-aware validation');
   }
 });
 
