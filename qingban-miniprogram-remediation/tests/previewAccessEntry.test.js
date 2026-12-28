@@ -382,3 +382,45 @@ test('teacher demo preview refuses to accept a demo booking linked to a real pac
   assert.equal(result.ok, false);
   assert.equal(booking.status, 'pending_teacher');
 });
+
+
+test('teacher demo preview can reschedule a demo booking without touching real records', async () => {
+  const booking = { _id: 'booking-demo-reschedule', studentId: 'student-demo', teacherId: 'teacher-demo', packageId: 'package-demo', type: 'formal', status: 'confirmed', scheduledAt: '2026-12-29T10:00:00.000Z', isDemo: true, dataOrigin: 'demo' };
+  const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner], packages: [{ ...demoPackage }], bookings: [booking] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reschedule', newScheduledAt: '2026-12-30T10:00:00.000Z'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(booking.scheduledAt, '2026-12-30T10:00:00.000Z');
+});
+
+test('teacher demo preview rejection restores trial quota only on the demo student', async () => {
+  const student = { ...demoStudentOwner, trialUsedCount: 1, trialQuota: 0, trialQuotaHistory: [] };
+  const realStudentCopy = { ...realStudentOwner, trialUsedCount: 1, trialQuota: 0, trialQuotaHistory: [] };
+  const booking = { _id: 'booking-demo-trial', studentId: student._id, teacherId: 'teacher-demo', type: 'trial', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+  const documents = { teachers: [demoTeacher], users: [student, realStudentCopy, demoTeacherOwner], bookings: [booking] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reject', rejectionReason: '示例试课拒绝'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(student.trialUsedCount, 0);
+  assert.equal(student.trialQuota, 1);
+  assert.equal(realStudentCopy.trialUsedCount, 1);
+  assert.equal(realStudentCopy.trialQuota, 0);
+});
+
+test('teacher demo preview rejection restores management gift quota only on the demo student', async () => {
+  const student = { ...demoStudentOwner, managementGiftQuota: 0, managementGiftHistory: [] };
+  const realStudentCopy = { ...realStudentOwner, managementGiftQuota: 0, managementGiftHistory: [] };
+  const booking = { _id: 'booking-demo-management-gift', studentId: student._id, teacherId: 'teacher-demo', type: 'management_gift', status: 'pending_teacher', isDemo: true, dataOrigin: 'demo' };
+  const documents = { teachers: [demoTeacher], users: [student, realStudentCopy, demoTeacherOwner], bookings: [booking] };
+  const result = await invokeCloudFunction('teacher', {
+    action: 'respondBooking', previewTeacherId: 'teacher-demo', dataMode: 'demo',
+    bookingId: booking._id, decision: 'reject', rejectionReason: '示例管理赠课拒绝'
+  }, documents);
+  assert.equal(result.ok, true);
+  assert.equal(student.managementGiftQuota, 1);
+  assert.equal(realStudentCopy.managementGiftQuota, 0);
+});
