@@ -36,27 +36,27 @@ test('filterBookings searches teacher, subject and lesson type fields case-insen
   assert.deepEqual(filterBookings(rows, 'all', 'wang').map(row => row._id), []);
 });
 
-test('replay expiry is based on actual completion time, not scheduled appointment time', () => {
-  const completedAt = '2026-12-20T12:00:00.000Z';
-  const booking = { scheduledAt:'2026-12-18T12:00:00.000Z', confirmedAt:completedAt };
-  assert.equal(getReplayExpiryMs(booking), Date.parse(completedAt) + 7 * 86400000);
+test('replay expiry is based on scheduled lesson end, not parent confirmation time', () => {
+  const booking = { scheduledAt:'2026-12-18T12:00:00.000Z', durationHours:2, confirmedAt:'2026-12-20T12:00:00.000Z' };
+  assert.equal(getReplayExpiryMs(booking), Date.parse('2026-12-18T14:00:00.000Z') + 7 * 86400000);
 });
 
-test('replay expires at seven days after completion and not before', () => {
-  const booking = { confirmedAt:'2026-12-20T12:00:00.000Z' };
-  const expiry = Date.parse('2026-12-27T12:00:00.000Z');
+test('replay expires seven days after scheduled lesson end and not before', () => {
+  const booking = { scheduledAt:'2026-12-20T12:00:00.000Z', durationHours:1, confirmedAt:'2026-12-23T12:00:00.000Z' };
+  const expiry = Date.parse('2026-12-27T13:00:00.000Z');
   assert.equal(isReplayExpired(booking, expiry - 1), false);
   assert.equal(isReplayExpired(booking, expiry), true);
   assert.equal(isReplayExpired(booking, expiry + 1), true);
 });
 
-test('replay with missing completion timestamp is treated as unavailable, not given an invented expiry', () => {
-  assert.equal(getReplayExpiryMs({ scheduledAt:'2026-12-20T12:00:00.000Z' }), null);
+test('replay with missing scheduled lesson time is treated as unavailable, not given an invented expiry', () => {
+  assert.equal(getReplayExpiryMs({ confirmedAt:'2026-12-20T12:00:00.000Z' }), null);
 });
 
 test('student booking feed withholds replay links after the seven-day completion window', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/student/index.js'), 'utf8');
-  assert.match(source, /const completedAt = b\.confirmedAt \|\| b\.completedAt \|\| b\.consumedAt/);
+  assert.match(source, /const expiryMs = getReplayExpiryMs\(b\);/);
+  assert.match(source, /require\('\.\/replayExpiry'\)/);
   assert.match(source, /Date\.parse\(nowIso\) >= expiryMs/);
   assert.match(source, /if \(lessonLog && replayExpired\) lessonLog\.replayLink = ''/);
 });
