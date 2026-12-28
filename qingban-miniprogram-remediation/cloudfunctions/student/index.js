@@ -1,7 +1,7 @@
 const cloud = require('wx-server-sdk');
 const lessonFlow = require("./lessonFlow");
 const { sanitizeTeacher } = require('./teacherProfileSerializer');
-const { filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
+const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -18,7 +18,7 @@ async function requireStudent(openid, previewStudentId, dataMode) {
   if (!openid) throw new Error('未获取到微信身份信息，请重新进入小程序后再试');
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   const user = res.data && res.data[0];
-  if (!user || isDemoRecord(user) || (user.role !== 'student' && user.role !== 'admin')) {
+  if (!user || !isRecordForMode(user, 'real') || (user.role !== 'student' && user.role !== 'admin')) {
     throw new Error('无权限：示例账号不可进入真实学员业务流程');
   }
   if (user.role === 'admin') {
@@ -32,11 +32,11 @@ async function requireStudent(openid, previewStudentId, dataMode) {
 }
 
 function isPublicTeacher(t) {
-  if (!t || isDemoRecord(t) || t.isAdmin) return false;
+  if (!t || !isRecordForMode(t, 'real') || t.isAdmin) return false;
   if (!t.userId) return false;
   return db.collection('users').doc(t.userId).get().then(result => {
     const owner = result.data;
-    return Boolean(owner && !isDemoRecord(owner) && owner.role === 'teacher' && owner.teacherId === t._id);
+    return Boolean(owner && isRecordForMode(owner, 'real') && owner.role === 'teacher' && owner.teacherId === t._id);
   }).catch(() => false);
 }
 async function getAllRows(query, pageSize = 100) {
@@ -74,11 +74,11 @@ exports.main = async (event) => {
         : teachers.filter(t => {
           const owner = usersById.get(t.userId);
           return Boolean(
-            !isDemoRecord(t) &&
+            isRecordForMode(t, 'real') &&
             !t.isAdmin &&
             !demoUserIds.has(t.userId) &&
             owner &&
-            !isDemoRecord(owner) &&
+            isRecordForMode(owner, 'real') &&
             owner.role === 'teacher' &&
             owner.teacherId === t._id &&
             !adminIds.has(t.userId) &&
@@ -133,7 +133,7 @@ exports.main = async (event) => {
           teacherUsers: await getAllRows(db.collection('users').where({ role: 'teacher' })),
           mode: previewMode
         }).packages.filter(pkg => pkg.status === 'active')
-        : rawActivePackages.filter(pkg => !isDemoRecord(pkg));
+        : rawActivePackages.filter(pkg => isRecordForMode(pkg, 'real'));
       return {
         ok: true,
         teacher: sanitizeTeacher(t),
