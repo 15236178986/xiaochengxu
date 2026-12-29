@@ -1,11 +1,11 @@
 <view class="page-wrap">
  <view wx:if="{{teacher}}" class="card">
   <view class="section-title">老师资料卡 · {{teacher.name}}</view>
-  <view class="section-sub">{{teacher.schoolTag||'院校未填写'}} · {{(teacher.subjects||[]).join(' / ')}}</view>
-  <view class="section-sub">学历：{{teacher.education||'未填写'}} · 学位：{{teacher.degree||'未填写'}} · 年级：{{(teacher.grades||[]).join(' / ')||'未填写'}}</view>
+  <view class="section-sub">{{teacher.schoolTag||'院校未填写'}} · {{teacher.subjectsText}}</view>
+  <view class="section-sub">学历：{{teacher.education||'未填写'}} · 学位：{{teacher.degree||'未填写'}} · 年级：{{teacher.gradesText}}</view>
   <view class="section-sub">教学经历：{{teacher.teachingExperience||'未填写'}}</view>
   <view class="section-sub">教学风格：{{teacher.bio||'未填写'}}</view>
-  <view class="section-sub">教学特长：{{(teacher.specialties||[]).join(' / ')||'未填写'}}</view>
+  <view class="section-sub">教学特长：{{teacher.specialtiesText}}</view>
   <view class="section-title">形象照片</view>
   <view wx:if="{{teacher.portfolioImages.length}}" class="media-grid"><image wx:for="{{teacher.portfolioImages}}" wx:key="id" src="{{item.displayUrl||item.url}}" mode="aspectFill"/></view>
   <view wx:else class="empty-state">未上传形象照片</view>
