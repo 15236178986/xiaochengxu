@@ -19,7 +19,8 @@ exports.main = async (event = {}) => {
         ok: true,
         version: h.APP_VERSION,
         dataMode,
-        isRealAdmin: caller.isRealAdmin,
+        isRealAdmin: caller.isRealAdmin === true || caller.operatorIsRealAdmin === true,
+        isAdminPreview: caller.isAdminPreview === true,
         role: caller.role,
         name: caller.name,
         loginAllowed: h.isAccountLoginAllowed(caller),
@@ -28,7 +29,9 @@ exports.main = async (event = {}) => {
     }
 
     if (action === 'switchView') {
-      h.assertRealAdmin(caller);
+      if (caller.operatorIsRealAdmin !== true || !h.isAccountLoginAllowed(caller)) {
+        return { ok: false, code: 'FORBIDDEN', error: '仅有效真实管理员可切换三端视角' };
+      }
       const targetRole = [h.ROLES.ADMIN, h.ROLES.TEACHER, h.ROLES.STUDENT].includes(event.viewRole)
         ? event.viewRole
         : h.ROLES.ADMIN;
