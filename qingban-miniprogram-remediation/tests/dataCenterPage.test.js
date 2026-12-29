@@ -54,3 +54,16 @@ test('data center exposes only guarded soft-delete controls for miscreated stude
   assert.match(admin,/action === 'deleteMiscreatedStudent'/);
   assert.match(admin,/数据库保留原记录和操作历史/);
 });
+
+test('data center is reachable from the admin dashboard and reports load failures instead of hanging',()=>{
+  const app=JSON.parse(read('miniprogram/app.json'));
+  const dashboard=read('miniprogram/pages/admin/dashboard/index.wxml');
+  const dashboardJs=read('miniprogram/pages/admin/dashboard/index.js');
+  const page=read('miniprogram/pages/admin/data-center/index.js');
+  assert.ok(app.pages.includes('pages/admin/data-center/index'));
+  assert.match(dashboard,/data-url="\/pages\/admin\/data-center\/index" bindtap="goNav"/);
+  assert.match(dashboardJs,/goNav\(e\)\{wx\.reLaunch\(\{url:e\.currentTarget\.dataset\.url\}\);\}/);
+  assert.match(page,/action:'getDataCenter'/);
+  assert.match(page,/数据中心暂时无法打开/);
+  assert.match(page,/finally\{/);
+});
