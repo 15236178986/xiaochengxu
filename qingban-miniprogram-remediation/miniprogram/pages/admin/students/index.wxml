@@ -1,0 +1,44 @@
+<view class="page-wrap student-admin-page">
+ <view class="card">
+  <view class="row-between"><view class="section-title">学生管理</view><view class="section-sub">{{dataMode==='demo'?'示例数据':'真实数据'}} · {{total}} 人</view></view>
+  <input class="input" value="{{query}}" placeholder="搜索姓名、手机号、年级或编号" bindinput="onSearchInput" confirm-type="search" bindconfirm="onSearch"/>
+  <view class="row filters">
+   <view class="filter-chip {{status==='all'?'active':''}}" data-status="all" bindtap="onSelectStatus">全部</view>
+   <view class="filter-chip {{status==='active'?'active':''}}" data-status="active" bindtap="onSelectStatus">正常</view>
+   <view class="filter-chip {{status==='disabled'?'active':''}}" data-status="disabled" bindtap="onSelectStatus">停用</view>
+  </view>
+ </view>
+ <view wx:if="{{loading}}" class="card empty-box">正在读取学员…</view>
+ <view wx:elif="{{rows.length===0}}" class="card empty-box">当前条件没有学员</view>
+ <view wx:for="{{rows}}" wx:key="_id" class="card student-row">
+  <view class="row-between"><view class="section-title">{{item.name}}</view><view class="status-tag">{{item.status==='disabled'?'已停用':'正常'}}</view></view>
+  <view class="section-sub">{{item.grade||'未填写年级'}} · {{item.phone||'未填写手机号'}} · {{item._id}}</view>
+  <view class="student-stats">试课 {{item.trialUsedCount}}/{{item.trialUsedCount+item.trialQuota}} · 补偿额度 {{item.compTrialQuota}} · 正课余额 {{item.remainingLessons}} · 管理赠课 {{item.managementGiftQuota}}</view>
+  <view class="student-stats">关联老师 {{item.selectedTeacherCount+item.favoriteTeacherCount}} · 预约 {{item.bookingCount}} · 课程 {{item.courseCount}} · 投诉待处理 {{item.pendingComplaintCount}} · 待确认消课 {{item.pendingConfirmCount}}</view>
+  <view class="section-sub">账号有效期：{{item.validUntil||'未设置'}} · 最近预约状态：{{item.recentStatus}}</view>
+  <button class="btn btn-primary btn-sm" data-id="{{item._id}}" bindtap="onOpenManager">管理学员</button>
+ </view>
+ <view wx:if="{{loadingMore}}" class="empty-box">正在加载下一页…</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">学生管理</view></view>
+ <view wx:if="{{showManager}}" class="modal-mask" bindtap="onCloseManager">
+  <view class="modal-card student-manager-modal" catchtap="noop">
+   <view class="row-between"><view class="section-title">{{detail.student.name}} · 学员管理</view><view class="section-sub">{{detail.student.status}}</view></view>
+   <view class="student-stats">订单 {{detail.stats.bookingCount}} · 课程 {{detail.stats.courseCount}} · 试课 {{detail.stats.trialCount}} · 赠课 {{detail.stats.giftCount}} · 补偿 {{detail.stats.compensationCount}} · 投诉 {{detail.stats.complaintCount}}</view>
+   <view class="student-stats">正课余额 {{detail.stats.remainingLessons}} · 待上 {{detail.stats.pendingLessons}} · 已用 {{detail.stats.usedLessons}}</view>
+   <view class="section-title">独立详情页面</view>
+   <view class="row panel-actions">
+    <button class="btn btn-outline btn-sm" data-page="profile" bindtap="onOpenPanel">学生资料卡</button>
+    <button class="btn btn-outline btn-sm" data-page="courses" bindtap="onOpenPanel">课程与课时记录</button>
+    <button class="btn btn-outline btn-sm" data-page="bookings" bindtap="onOpenPanel">约课与投诉记录</button>
+   </view>
+   <view class="section-title">额度管理</view>
+   <view class="row panel-actions">
+    <button class="btn btn-outline btn-sm" data-action="trial" loading="{{busy}}" disabled="{{busy}}" bindtap="onQuotaAction">追加试课 +1</button>
+    <button class="btn btn-outline btn-sm" data-action="compensation" loading="{{busy}}" disabled="{{busy}}" bindtap="onQuotaAction">补偿试课 +1</button>
+    <button class="btn btn-outline btn-sm" data-action="gift" loading="{{busy}}" disabled="{{busy}}" bindtap="onQuotaAction">管理赠课 +1</button>
+   </view>
+   <button class="btn btn-danger btn-sm" loading="{{busy}}" disabled="{{busy}}" bindtap="onDeleteMiscreated">删除误创建学员</button>
+   <button class="btn btn-outline" bindtap="onCloseManager">关闭</button>
+  </view>
+ </view>
+</view>
