@@ -126,6 +126,15 @@
         </block>
         <block wx:if="{{activePanel === 'management'}}">
         <view class="detail-section">
+          <view class="section-title">独立三级详情页</view>
+          <view class="row">
+            <button class="btn btn-outline btn-sm" data-type="profile" bindtap="onNavigateTeacherDetail">老师资料卡</button>
+            <button class="btn btn-outline btn-sm" data-type="courses" bindtap="onNavigateTeacherDetail">课程数据</button>
+            <button class="btn btn-outline btn-sm" data-type="receipts" bindtap="onNavigateTeacherDetail">回执管理</button>
+          </view>
+          <view class="section-sub" wx:if="{{teacherPanelData && teacherPanelData.stats.pendingBookings}}">待回执/待处理 {{teacherPanelData.stats.pendingBookings}} 条</view>
+        </view>
+        <view class="detail-section">
           <view class="section-title">教师账号登录状态与有效期</view>
           <view class="section-sub">账号状态：{{selected.accountStatus||'active'}} · 有效期至：{{selected.accountValidUntil||'未设置'}}</view>
           <picker mode="date" value="{{accountValidUntil}}" bindchange="onAccountValidUntilChange"><view class="input">续期截止日期：{{accountValidUntil||'请选择日期'}}</view></picker>
