@@ -5,6 +5,7 @@ const _ = db.command;
 const flow = require('./lessonFlow');
 const { isDeadlineExpired } = require('./deadlines');
 const { filterAutoConfirmCandidates } = require('./dataIsolation');
+const { isExpiredAccount, buildExpiredAccountTransition } = require('./accountExpiry');
 
 async function getAllRows(query, pageSize = 100) {
   const rows = [];
@@ -19,6 +20,27 @@ async function getAllRows(query, pageSize = 100) {
   return rows;
 }
 
+async function applyExpiredAccount(user,nowIso){
+ return db.runTransaction(async tx=>{
+  const userRef=tx.collection('users').doc(user._id);
+  const currentRes=await userRef.get();const current=currentRes&&currentRes.data;
+  if(!isExpiredAccount(current,Date.parse(nowIso)))return {applied:false};
+  if(current.role==='teacher'){
+   if(!current.teacherId)throw new Error('教师账号缺少教师档案关联');
+   const teacherRes=await tx.collection('teachers').doc(current.teacherId).get();
+   const teacher=teacherRes&&teacherRes.data;
+   if(!teacher||teacher.userId!==current._id||teacher.isDemo!==false||teacher.dataOrigin!=='real')throw new Error('教师账号与教师档案归属不一致');
+  }
+  const relatedId=current.role==='student'?current._id:current.teacherId;
+  const where=current.role==='student'?{studentId:relatedId}:{teacherId:relatedId};
+  const [packages,bookings]=await Promise.all([getAllRows(tx.collection('packages').where(where)),getAllRows(tx.collection('bookings').where(where))]);
+  const plan=buildExpiredAccountTransition({user:current,packages,bookings,at:nowIso});
+  await userRef.update({data:plan.userPatch});
+  for(const item of plan.packageUpdates)await tx.collection('packages').doc(item.id).update({data:item.data});
+  for(const item of plan.bookingUpdates)await tx.collection('bookings').doc(item.id).update({data:item.data});
+  return {applied:true,frozenPackages:plan.packageUpdates.length,cancelledBookings:plan.bookingUpdates.length};
+ });
+}
 exports.main = async () => {
   const nowIso = new Date().toISOString();
   const nowMs = Date.parse(nowIso);
@@ -46,6 +68,14 @@ exports.main = async () => {
     getAllRows(db.collection('packages'))
   ]);
   const relatedData = { users, teachers, packages };
+  const expiredAccounts=users.filter(user=>isExpiredAccount(user,nowMs));
+  let expiredAccountsDisabled=0,expiredAccountFailures=0,expiredPackagesFrozen=0,expiredBookingsCancelled=0;
+  for(const user of expiredAccounts){
+    try{
+      const result=await applyExpiredAccount(user,nowIso);
+      if(result.applied){expiredAccountsDisabled+=1;expiredPackagesFrozen+=result.frozenPackages;expiredBookingsCancelled+=result.cancelledBookings;}
+    }catch(error){expiredAccountFailures+=1;console.error('[autoConfirm] account expiry failed',user._id,error);}
+  }
   const safeReviewRows = filterAutoConfirmCandidates(reviewRows, relatedData);
   const safeParentRows = filterAutoConfirmCandidates(parentRows, relatedData);
   const safeLegacyRows = filterAutoConfirmCandidates(legacyRows, relatedData);
@@ -94,6 +124,11 @@ exports.main = async () => {
     released,
     completed,
     failed,
+    expiredAccountsScanned:expiredAccounts.length,
+    expiredAccountsDisabled,
+    expiredAccountFailures,
+    expiredPackagesFrozen,
+    expiredBookingsCancelled,
     executedAt: nowIso
   };
 };
