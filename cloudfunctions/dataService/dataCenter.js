@@ -28,7 +28,7 @@ function filterRealRecords(records) {
 }
 
 function isCourseRecord(booking) {
-  if (!booking || booking.isDeleted === true || booking.dataMode !== 'real') return false;
+  if (!booking || booking.isDeleted === true) return false;
   if (COURSE_STATUSES.has(booking.status)) return true;
   return booking.classFinished === true || Boolean(booking.lessonLog) ||
     Number(booking.lessonLogVersion || 0) > 0;
