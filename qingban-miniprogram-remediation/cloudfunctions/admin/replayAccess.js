@@ -16,11 +16,8 @@ function getRecordedLessonCompletedAt(record){
 }
 function getLessonCompletedAt(record){
   const booking=record||{};
-  for(const value of [booking.lessonCompletedAt,booking.submittedAt,booking.completedAt]){
-    const ms=parseMs(value);
-    if(ms!==null)return new Date(ms).toISOString();
-  }
-  return '';
+  const ms=parseMs(booking.receiptSentAt||booking.submittedAt);
+  return ms===null?'':new Date(ms).toISOString();
 }
 function getReplayWindow(record,nowValue){
   const completedAt=getLessonCompletedAt(record);
