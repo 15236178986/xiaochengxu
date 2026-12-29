@@ -34,6 +34,7 @@ Page({
  onClearSearch(){this.setData({query:''},()=>this.loadData(true));},
  onReachBottom(){if(this.data.page<this.data.totalPages)this.loadData(false);},
  onOpenOperationLog(){wx.navigateTo({url:'/pages/admin/operation-log/index'});},
+ onOpenComplaints(){wx.navigateTo({url:'/pages/admin/complaints/index'});},
  onOpenTeacherPanel(e){const id=e.currentTarget.dataset.id;const panel=e.currentTarget.dataset.panel||'management';wx.navigateTo({url:'/pages/admin/teachers/index?teacherId='+encodeURIComponent(id)+'&panel='+encodeURIComponent(panel)});},
  onOpenDetail(e){const id=e.currentTarget.dataset.id;const row=this.data.rows.find(x=>x.bookingId===id);if(!row)return;this.setData({detail:row,showDetail:true});},
  onDeleteBooking(e){
