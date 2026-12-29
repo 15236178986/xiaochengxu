@@ -1,5 +1,6 @@
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database();
 const { isDemoRecord, isRecordForMode } = require('./dataIsolation');
+const { normalizeLessonReceipt } = require('./receiptValidation');
 
 async function assertOperationalBooking(tx, booking, mode = 'real', expectedTeacherOwnerId) {
   if (!isRecordForMode(booking, mode)) throw Error('课程记录不属于当前数据模式，已停止教师业务操作');
@@ -48,13 +49,9 @@ async function submit(id, tid, log, now, mode = 'real', expectedTeacherOwnerId) 
     if (!booking || booking.teacherId !== tid) throw Error('订单不存在或无权操作');
     await assertOperationalBooking(tx, booking, mode, expectedTeacherOwnerId);
     if (!['confirmed', 'revision_required'].includes(booking.status)) throw Error('当前状态不允许提交回执');
-    if (!log || !String(log.knowledgePoints || '').trim() || !String(log.replayLink || '').trim()) {
-      throw Error('请填写知识点与回放链接');
-    }
-    const link = String(log.replayLink).trim();
-    if (link.length > 600 || !(link.indexOf('https://') === 0 || link.indexOf('http://') === 0 || link.indexOf('cloud://') === 0)) {
-      throw Error('回放链接必须是有效的HTTPS或云存储链接');
-    }
+    const normalizedLog=normalizeLessonReceipt(log);
+    const link = String(normalizedLog.replayLink).trim();
+    if (link.length > 600) throw Error('回放链接长度超出限制');
     const version = Number(booking.lessonLogVersion || 0) + 1;
     if (!booking.lessonLogVersion && booking.lessonLog) {
       await tx.collection('lesson_log_versions').add({
@@ -63,7 +60,7 @@ async function submit(id, tid, log, now, mode = 'real', expectedTeacherOwnerId) 
     }
     const reviewDeadlineAt = new Date(Date.parse(now) + 86400000).toISOString();
     await tx.collection('lesson_log_versions').add({
-      data: { ...modeMarker, bookingId: id, version, lessonLog: log, submittedAt: now, submittedBy: tid, previousStatus: booking.status, createdAt: now }
+      data: { ...modeMarker, bookingId: id, version, lessonLog: normalizedLog, submittedAt: now, submittedBy: tid, previousStatus: booking.status, createdAt: now }
     });
     await ref.update({
       data: {
