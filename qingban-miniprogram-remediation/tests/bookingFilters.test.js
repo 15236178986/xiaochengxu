@@ -36,7 +36,7 @@ test('filterBookings searches teacher, subject and lesson type fields case-insen
   assert.deepEqual(filterBookings(rows, 'all', 'wang').map(row => row._id), []);
 });
 
-test('replay expiry starts from actual lesson completion, not scheduled end or parent confirmation', () => {
+test('replay expiry starts from receipt submission time, not lesson completion or parent confirmation', () => {
   const booking = {
     scheduledAt:'2026-12-18T12:00:00.000Z',
     durationHours:2,
@@ -44,12 +44,12 @@ test('replay expiry starts from actual lesson completion, not scheduled end or p
     submittedAt:'2026-12-20T10:05:00.000Z',
     confirmedAt:'2026-12-23T12:00:00.000Z'
   };
-  assert.equal(getReplayExpiryMs(booking), Date.parse('2026-12-27T10:00:00.000Z'));
+  assert.equal(getReplayExpiryMs(booking), Date.parse('2026-12-27T10:05:00.000Z'));
 });
 
-test('replay expires exactly seven days after lesson completion', () => {
-  const booking = { lessonCompletedAt:'2026-12-20T12:00:00.000Z', confirmedAt:'2026-12-23T12:00:00.000Z' };
-  const expiry = Date.parse('2026-12-27T12:00:00.000Z');
+test('replay expires exactly seven days after receipt submission', () => {
+  const booking = { lessonCompletedAt:'2026-12-20T12:00:00.000Z', submittedAt:'2026-12-20T12:05:00.000Z', confirmedAt:'2026-12-23T12:00:00.000Z' };
+  const expiry = Date.parse('2026-12-27T12:05:00.000Z');
   assert.equal(isReplayExpired(booking, expiry - 1), false);
   assert.equal(isReplayExpired(booking, expiry), true);
   assert.equal(isReplayExpired(booking, expiry + 1), true);
