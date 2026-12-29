@@ -586,11 +586,50 @@ async function resolveCallerContext(cloud, db, event = {}) {
   if (!result.data || result.data.length === 0) return guest;
 
   const account = result.data[0];
+  const isRealAdmin = account.role === ROLES.ADMIN && account.isRealAdmin === true;
+  if (isRealAdmin && !isAccountLoginAllowed(account)) {
+    return Object.assign({}, account, { isRealAdmin: true, operatorIsRealAdmin: true });
+  }
+
+  const requestedView = event.viewRole;
+  if (isRealAdmin && (requestedView === ROLES.TEACHER || requestedView === ROLES.STUDENT)) {
+    const requestedMode = event.dataMode === DATA_MODES.REAL ? DATA_MODES.REAL : DATA_MODES.DEMO;
+    const previewResult = await db.collection('accounts')
+      .where({
+        role: requestedView,
+        dataMode: requestedMode,
+        status: 'active',
+        isDeleted: false
+      })
+      .limit(1)
+      .get();
+    if (!previewResult.data || previewResult.data.length === 0) {
+      throw createError('PREVIEW_ACCOUNT_NOT_FOUND', '当前数据模式没有可用于预览的' + (requestedView === ROLES.TEACHER ? '教师' : '学生') + '账号');
+    }
+    const previewAccount = previewResult.data[0];
+    if (!isAccountLoginAllowed(previewAccount)) {
+      throw createError('PREVIEW_ACCOUNT_DISABLED', '当前预览账号不可用');
+    }
+    return {
+      accountId: previewAccount.accountId,
+      name: previewAccount.name,
+      role: previewAccount.role,
+      isRealAdmin: false,
+      operatorIsRealAdmin: true,
+      isAdminPreview: true,
+      realAdminAccountId: account.accountId,
+      boundDataMode: requestedMode,
+      status: previewAccount.status,
+      expiresAt: previewAccount.expiresAt || null
+    };
+  }
+
   return {
     accountId: account.accountId,
     name: account.name,
     role: account.role,
-    isRealAdmin: account.role === ROLES.ADMIN && account.isRealAdmin === true,
+    isRealAdmin,
+    operatorIsRealAdmin: isRealAdmin,
     boundDataMode: account.dataMode || DATA_MODES.REAL,
     status: account.status,
     expiresAt: account.expiresAt || null
