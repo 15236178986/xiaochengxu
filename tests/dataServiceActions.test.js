@@ -97,7 +97,7 @@ test('forged client administrator identity is rejected outside test mode', async
 });
 
 test('category and operation-log exports upload real XLSX files and return file IDs', async () => {
-  const XLSX = require('xlsx');
+  const XLSX = require('../cloudfunctions/dataService/node_modules/xlsx');
   const uploads = [];
   const cloud = {
     getWXContext: () => ({ OPENID: '' }),
