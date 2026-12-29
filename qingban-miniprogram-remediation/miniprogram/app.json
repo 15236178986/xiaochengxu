@@ -18,6 +18,10 @@
     "pages/admin/examples/index",
     "pages/admin/bookings/index",
     "pages/admin/data-center/index",
+    "pages/admin/students/index",
+    "pages/admin/students/profile/index",
+    "pages/admin/students/courses/index",
+    "pages/admin/students/bookings/index",
     "pages/admin/operation-log/index",
     "pages/admin/complaints/index"
   ],
