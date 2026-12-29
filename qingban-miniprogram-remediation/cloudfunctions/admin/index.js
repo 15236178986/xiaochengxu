@@ -487,6 +487,8 @@ exports.main = async (event) => {
         subjects: [...new Set(realBookings.map(b => b.subject).filter(Boolean))].sort(),
         teachers: teachers.filter((t) => !t.isAdmin && Boolean(t.userId) && t.status !== 'deleted').map((t) => ({
           ...t,
+          accountStatus:(allUsers.find(user=>user._id===t.userId)||{}).status||'active',
+          accountValidUntil:(allUsers.find(user=>user._id===t.userId)||{}).validUntil||'',
           teacherGiftQuota: Number(t.teacherGiftQuota || 0),
           teacherGiftHistory: Array.isArray(t.teacherGiftHistory) ? t.teacherGiftHistory : [],
           internal: internals.find((i) => i.teacherId === t._id) || null
@@ -497,7 +499,7 @@ exports.main = async (event) => {
           grade: s.grade || '',
           trialUsedCount: Number(s.trialUsedCount || 0),
           trialQuota: Number(s.trialQuota || 0), compTrialQuota: Number(s.compTrialQuota || 0), managementGiftQuota: Number(s.managementGiftQuota || 0),
-          status: s.status || 'active'
+          status: s.status || 'active', validUntil:s.validUntil||'', phone:s.phone||'', updatedAt:s.updatedAt||s.createdAt||''
         })),
         codes: realCodes,
         packages,
