@@ -11,7 +11,7 @@ const {
   buildTeacherRows,
   filterRealRecords
 } = require('./dataCenter');
-const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
+const { createDataCenterWorkbookBuffer, createOperationLogWorkbookBuffer } = require('./dataCenterExport');
 
 const INVENTORY_COLLECTIONS = [
   'accounts', 'students', 'teachers', 'lessonPackages',
@@ -201,6 +201,21 @@ function createDataServiceHandler({ cloud, db, XLSX }) {
           return { ok: false, code: 'UPLOAD_FAILED', message: 'Excel已生成，但文件上传未返回fileID' };
         }
         return { ok: true, dataMode: 'real', fileID: uploaded.fileID, fileName: `${pageType}-${stamp}.xlsx`, rowCount: rows.length };
+      }
+
+
+      if (action === 'exportOperationLogsXlsx') {
+        if (!XLSX) return { ok: false, code: 'XLSX_UNAVAILABLE', message: 'Excel导出组件未加载' };
+        const snapshot = await loadDataCenterSnapshot(db);
+        const logs = buildOperationLogRows(snapshot, event.query);
+        const buffer = createOperationLogWorkbookBuffer(logs, XLSX);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const cloudPath = `exports/operation-logs/operation-logs-${stamp}.xlsx`;
+        const uploaded = await cloud.uploadFile({ cloudPath, fileContent: buffer });
+        if (!uploaded || !uploaded.fileID) {
+          return { ok: false, code: 'UPLOAD_FAILED', message: '操作记录Excel已生成，但文件上传未返回fileID' };
+        }
+        return { ok: true, dataMode: 'real', fileID: uploaded.fileID, fileName: `operation-logs-${stamp}.xlsx`, rowCount: logs.length };
       }
 
       return { ok: false, code: 'UNKNOWN_ACTION', message: `未知操作：${action}` };
