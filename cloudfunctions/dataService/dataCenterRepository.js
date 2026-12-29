@@ -1,14 +1,16 @@
 'use strict';
 
-async function fetchAllRealRecords(db, collectionName, {
+async function fetchAllModeRecords(db, collectionName, {
   batchSize = 500,
-  filterDeleted = true
+  filterDeleted = true,
+  dataMode = 'real'
 } = {}) {
   const safeBatchSize = Math.min(1000, Math.max(1, Math.floor(Number(batchSize) || 500)));
   const rows = [];
   let lastId = '';
   while (true) {
-    const where = { dataMode: 'real' };
+    if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('无效的数据模式');
+    const where = { dataMode };
     if (filterDeleted) where.isDeleted = false;
     if (lastId) where._id = db.command.gt(lastId);
     const result = await db.collection(collectionName)
@@ -56,21 +58,28 @@ async function fetchAllRecords(db, collectionName, {
   return rows;
 }
 
+async function fetchAllRealRecords(db, collectionName, options = {}) {
+  return fetchAllModeRecords(db, collectionName, Object.assign({}, options, { dataMode: 'real' }));
+}
+
 async function loadDataCenterSnapshot(db, options = {}) {
+  const dataMode = options.dataMode === 'demo' ? 'demo' : 'real';
+  const readMode = (collectionName, extra = {}) => fetchAllModeRecords(db, collectionName, Object.assign({}, options, extra, { dataMode }));
   const [students, teachers, packages, bookings, receipts, operationHistory, complaints] = await Promise.all([
-    fetchAllRealRecords(db, 'students', options),
-    fetchAllRealRecords(db, 'teachers', options),
-    fetchAllRealRecords(db, 'lessonPackages', options),
-    fetchAllRealRecords(db, 'bookings', options),
-    fetchAllRealRecords(db, 'receipts', options),
-    fetchAllRealRecords(db, 'operationHistory', Object.assign({}, options, { filterDeleted: false })),
-    fetchAllRealRecords(db, 'complaints', options)
+    readMode('students'),
+    readMode('teachers'),
+    readMode('lessonPackages'),
+    readMode('bookings'),
+    readMode('receipts'),
+    readMode('operationHistory', { filterDeleted: false }),
+    readMode('complaints')
   ]);
   return { students, teachers, packages, bookings, receipts, operationHistory, complaints };
 }
 
 module.exports = {
   fetchAllRecords,
+  fetchAllModeRecords,
   fetchAllRealRecords,
   loadDataCenterSnapshot
 };
