@@ -32,6 +32,8 @@ Page({
       { key: 'off', label: '已下架' }
     ],
     activeFilter: 'all',
+    workspace:'normal',
+    workspaceTabs:[{key:'normal',label:'正常老师'},{key:'audit',label:'审核工作台'}],
     searchText: '',
     teachers: [],
     filteredTeachers: [],
@@ -82,6 +84,8 @@ Page({
     const kw = String(this.data.searchText || '').trim().toLowerCase();
     const filterKey = this.data.activeFilter;
     const filtered = (this.data.teachers || []).filter((t) => {
+      if(this.data.workspace==='normal' && t.auditStatus!=='approved')return false;
+      if(this.data.workspace==='audit' && !['pending','rejected'].includes(t.auditStatus||'pending'))return false;
       if (filterKey !== 'all') {
         const st = t.auditStatus || 'pending';
         if (filterKey === 'off') {
@@ -108,6 +112,7 @@ Page({
   onClearSearch() {
     this.setData({ searchText: '' }, () => this.applyFilter());
   },
+  onSelectWorkspace(e){this.setData({workspace:e.currentTarget.dataset.key,activeFilter:'all'},()=>this.applyFilter());},
   onSelectFilter(e) {
     this.setData({ activeFilter: e.currentTarget.dataset.key }, () => this.applyFilter());
   },
