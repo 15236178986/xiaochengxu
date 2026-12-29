@@ -51,3 +51,20 @@ test('XLSX export keeps formula-like user text as plain text', () => {
   assert.equal(sheet[cell].t, 's');
   assert.ok(String(sheet[cell].v).startsWith("'="));
 });
+
+test('operation log export includes before/after snapshots and excludes reason-note columns', () => {
+  const { OPERATION_LOG_HEADERS, createOperationLogWorkbookBuffer } = require('../cloudfunctions/dataService/dataCenterExport');
+  const buffer = createOperationLogWorkbookBuffer([{
+    logId: 'l1', actorName: '管理员', actorRole: 'admin',
+    action: 'package_void', targetType: 'lessonPackage', targetId: 'p1',
+    beforeSummary: { remainingLessons: 4 }, afterSummary: { remainingLessons: 0 },
+    createdAt: 1000
+  }], XLSX);
+  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  const values = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+  assert.deepEqual(values[0], OPERATION_LOG_HEADERS);
+  assert.ok(!OPERATION_LOG_HEADERS.includes('原因备注'));
+  assert.equal(values[1][0], 'l1');
+  assert.ok(String(values[1][6]).includes('remainingLessons'));
+  assert.ok(String(values[1][7]).includes('remainingLessons'));
+});
