@@ -15,7 +15,7 @@ Page({
     resolveCloudMedia(teacher.portfolioImages||[],['url']),
     resolveCloudMedia(teacher.portfolioVideos||[],['coverUrl'])
    ]);
-   this.setData({teacher:{...teacher,portfolioImages:images,portfolioVideos:videos}});
+   this.setData({teacher:{...teacher,portfolioImages:images,portfolioVideos:videos,subjectsText:(teacher.subjects||[]).join(' / '),gradesText:(teacher.grades||[]).join(' / ')||'未填写',specialtiesText:(teacher.specialties||[]).join(' / ')||'未填写'}});
   }catch(error){wx.showModal({title:'教师资料读取失败',content:error.message||'请稍后重试',showCancel:false});}
   this.setData({loading:false});
  },
