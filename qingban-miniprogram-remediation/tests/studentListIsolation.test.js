@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   filterStudentOperationalPackages,
-  filterStudentOperationalBookings
+  filterStudentOperationalBookings,
+  filterPublicTeachersForMode
 } = require('../cloudfunctions/student/dataIsolation');
 
 const users = [
@@ -42,4 +43,19 @@ test('student package list excludes demo packages and invalid teacher ownership'
 test('student booking list excludes demo-linked teacher and package records', () => {
   const result = filterStudentOperationalBookings(bookings, 'student-1', teachers, users, packages);
   assert.deepEqual(result.map(row => row._id), ['booking-real', 'booking-trial']);
+});
+
+test('public teacher selection excludes disabled and expired teacher login accounts',()=>{
+ const now=Date.parse('2026-12-29T12:00:00.000Z');
+ const teachers=[
+  {_id:'active',userId:'u1',isDemo:false,dataOrigin:'real',status:'active',auditStatus:'approved'},
+  {_id:'disabled',userId:'u2',isDemo:false,dataOrigin:'real',status:'active',auditStatus:'approved'},
+  {_id:'expired',userId:'u3',isDemo:false,dataOrigin:'real',status:'active',auditStatus:'approved'}
+ ];
+ const owners=[
+  {_id:'u1',role:'teacher',teacherId:'active',isDemo:false,dataOrigin:'real',status:'active'},
+  {_id:'u2',role:'teacher',teacherId:'disabled',isDemo:false,dataOrigin:'real',status:'disabled'},
+  {_id:'u3',role:'teacher',teacherId:'expired',isDemo:false,dataOrigin:'real',status:'active',validUntil:'2026-12-28'}
+ ];
+ assert.deepEqual(filterPublicTeachersForMode(teachers,owners,'real',now).map(row=>row._id),['active']);
 });
