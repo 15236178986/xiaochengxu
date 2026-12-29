@@ -8,7 +8,7 @@ const db = cloud.database();
 
 exports.main = async (event = {}) => {
   const { action } = event;
-  const caller = event.__testCaller || { role: h.ROLES.ADMIN, isRealAdmin: true, accountId: 'adm_demo_001', name: '管理员' };
+  const caller = await h.resolveCallerContext(cloud, db, event);
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
