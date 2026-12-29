@@ -19,3 +19,16 @@ test('automatic expiry transition preserves completed lesson workflows and freez
  assert.equal(result.bookingUpdates.length,1);
  assert.equal(result.bookingUpdates[0].id,'b1');
 });
+
+test('demo account expiry is isolated from real records and processed in demo mode',()=>{
+ const now=Date.parse('2026-12-29T12:00:00.000Z');
+ const user={_id:'sd',role:'student',isDemo:true,dataOrigin:'demo',validUntil:'2026-12-28'};
+ assert.equal(isExpiredAccount(user,now,'demo'),true);
+ assert.equal(isExpiredAccount(user,now,'real'),false);
+ const plan=buildExpiredAccountTransition({user,mode:'demo',at:'2026-12-29T12:00:00.000Z',
+  packages:[{_id:'pd',isDemo:true,dataOrigin:'demo',remainingLessons:2},{_id:'pr',isDemo:false,dataOrigin:'real',remainingLessons:9}],
+  bookings:[{_id:'bd',isDemo:true,dataOrigin:'demo',status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z'},
+   {_id:'br',isDemo:false,dataOrigin:'real',status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z'}]});
+ assert.deepEqual(plan.packageUpdates.map(row=>row.id),['pd']);
+ assert.deepEqual(plan.bookingUpdates.map(row=>row.id),['bd']);
+});
