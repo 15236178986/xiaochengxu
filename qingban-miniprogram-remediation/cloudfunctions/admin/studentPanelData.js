@@ -97,7 +97,7 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
     availableTeachers,
     packages:studentPackages.map(row=>({
       _id:row._id,teacherId:row.teacherId,teacherName:row.teacherName||'',
-      subject:row.subject||'',status:row.status||'',
+      subject:row.subject||'',status:row.status||'',accountFrozen:Boolean(row.accountFrozen),frozenAt:row.frozenAt||'',
       totalLessons:Number(row.totalLessons||0),remainingLessons:Number(row.remainingLessons||0),
       pendingLessons:Number(row.pendingLessons||0),usedLessons:Number(row.usedLessons||0),
       noShowLessons:Number(row.noShowLessons||0),voidedLessons:Number(row.voidedLessons||0),
