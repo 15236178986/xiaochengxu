@@ -694,7 +694,7 @@ exports.main = async (event) => {
         if (action === 'generateInviteCode') {
       const { role, presetName, presetGrade, presetTrialQuota, note } = event;
       const validUntil=String(event.validUntil||'').trim();
-      const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
+      const expiry=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
       if(!Number.isFinite(expiry)||expiry<=now.getTime())return {ok:false,message:'请设置有效的未来邀请码截止日期'};
       const initialTrialQuota = role === 'student' ? Number(presetTrialQuota ?? 1) : 0;
       if(!['student','teacher'].includes(role))return {ok:false,message:'邀请码仅支持学员或教师身份'};
@@ -729,7 +729,7 @@ exports.main = async (event) => {
         const old=oldRes&&oldRes.data;
         if(!old||!demoData.belongsToMode(old,dataMode)||old.status!=='unused')throw Error('仅当前数据模式下尚未使用的邀请码可以作废重发');
         const validUntil=String(event.validUntil||old.validUntil||'').trim();
-        const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
+        const expiry=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
         if(!Number.isFinite(expiry)||expiry<=now.getTime())throw Error('请设置有效的未来邀请码截止日期');
         const prefix=old.role==='teacher'?'TCH':'STU';
         const code=makeCode(prefix);
