@@ -384,7 +384,7 @@ exports.main = async (event) => {
       const buffer=XLSX.write(workbook,{type:'buffer',bookType:'xlsx',cellDates:false});
       const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
       const uploaded=await cloud.uploadFile({cloudPath:'data-classification-audits/'+Date.now()+'-青伴课堂_数据分类核查_'+datePart+'.xlsx',fileContent:buffer});
-      return {ok:true,fileID:uploaded.fileID,count:rows.length,summary:overview.summary};
+      return {ok:true,fileID:uploaded.fileID,count:overview.anomalies.length,summary:overview.summary};
     }
 
     if (action === 'getOperationLogOverview') {
