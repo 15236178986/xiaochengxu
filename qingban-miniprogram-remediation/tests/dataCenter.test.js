@@ -91,3 +91,18 @@ test('receipt versions are isolated by mode and legacy unmarked versions inherit
   assert.deepEqual(filterLessonLogVersionsForMode(rows,ids,'real').map(x=>x._id),['v-real','v-legacy']);
   assert.deepEqual(filterLessonLogVersionsForMode(rows,ids,'demo').map(x=>x._id),['v-demo']);
 });
+
+
+test('data center includes independently stored complaints in student summaries',()=>{
+  const result=buildDataCenterData({
+    users:[{_id:'s1',role:'student',name:'学员甲'}],
+    teachers:[{_id:'t1',name:'教师甲'}],
+    packages:[],
+    bookings:[{_id:'b1',studentId:'s1',teacherId:'t1',status:'completed',type:'formal'}],
+    complaints:[{_id:'c1',studentId:'s1',teacherId:'t1',bookingId:'b1',problemType:'课堂质量',description:'具体问题',status:'pending',isDemo:false,dataOrigin:'real'}],
+    lessonLogVersions:[],now:'2026-12-29T12:00:00.000Z'
+  });
+  assert.equal(result.studentRows[0].complaintCount,1);
+  assert.equal(result.studentRows[0].complaintRecords[0]._id,'c1');
+  assert.equal(result.summary.complaintCount,1);
+});
