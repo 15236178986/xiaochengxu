@@ -4,6 +4,7 @@ const { sanitizeTeacher } = require('./teacherProfileSerializer');
 const { isRecordForMode, filterStudentOperationalPackages, filterStudentOperationalBookings, resolveStudentPreviewAccess, filterStudentDataForMode, filterPublicTeachersForMode } = require('./dataIsolation');
 const { getReplayWindow } = require('./replayAccess');
 const { buildMyTeachers, addSelectedTeacherId, removeSelectedTeacherId, toggleFavoriteTeacherId } = require('./myTeachers');
+const { buildComplaintRecord } = require('./complaintFlow');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -350,6 +351,37 @@ exports.main = async (event) => {
           };
         })
       };
+    }
+
+    if (action === 'createComplaint') {
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      if (isPreviewAdmin && (!canWritePreview || mode !== 'demo')) {
+        return { ok:false, message:'真实数据预览为只读模式，不能代学员提交投诉' };
+      }
+      const { bookingId, problemType, description } = event;
+      if (!bookingId) return { ok:false, message:'请选择具体约课记录' };
+      const result = await db.runTransaction(async tx => {
+        const current = await assertStudentForMode(tx, student._id, mode);
+        const bookingResult = await tx.collection('bookings').doc(bookingId).get();
+        const booking = bookingResult && bookingResult.data;
+        if (!booking || booking.studentId !== current._id || !isRecordForMode(booking, mode)) {
+          throw new Error('约课记录不存在、不属于当前学员或数据模式不匹配');
+        }
+        const teacher = await assertTeacherForMode(tx, booking.teacherId, mode);
+        const record = buildComplaintRecord({
+          student: current, booking, teacher, problemType, description,
+          mode, operatorId: current._id, now: nowIso
+        });
+        const added = await tx.collection('complaints').add({ data: record });
+        return { complaintId: added && added._id || '', complaint: record };
+      });
+      return { ok:true, ...result, message:'投诉已提交，管理员将按记录核查' };
+    }
+
+    if (action === 'listMyComplaints') {
+      const mode = isPreviewAdmin ? previewMode : 'real';
+      const rows = await getAllRows(db.collection('complaints').where({ studentId: student._id }));
+      return { ok:true, complaints: rows.filter(row => isRecordForMode(row, mode)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))) };
     }
 
     if (action === 'getReplayAccess') {
