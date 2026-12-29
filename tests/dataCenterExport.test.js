@@ -45,7 +45,7 @@ test('XLSX export keeps formula-like user text as plain text', () => {
   const buffer = createDataCenterWorkbookBuffer('studentOrders', [malicious], XLSX);
   const workbook = XLSX.read(buffer, { type: 'buffer', cellFormula: true });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const studentNameColumn = CATEGORY_HEADERS.studentOrders.indexOf('学员');
+  const studentNameColumn = CATEGORY_HEADERS.studentOrders.indexOf('学生姓名');
   const cell = XLSX.utils.encode_cell({ r: 1, c: studentNameColumn });
   assert.equal(sheet[cell].f, undefined);
   assert.equal(sheet[cell].t, 's');
