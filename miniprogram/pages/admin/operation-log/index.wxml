@@ -1,0 +1,30 @@
+<view class="page-wrap operation-log-page">
+  <view class="card">
+    <view class="section-title">独立操作记录总览</view>
+    <view class="muted">仅展示真实业务数据中已留存的操作历史。历史没有保存的变更前/后值显示“未记录”，不根据当前状态推断。</view>
+    <view class="search-row">
+      <input class="search-input" value="{{query}}" placeholder="搜索操作人、对象编号、对象类型或操作类型" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearch"/>
+      <button class="btn-ghost small-button" bindtap="onSearch">搜索</button>
+      <button class="btn-ghost small-button" bindtap="onClearSearch">清空</button>
+    </view>
+    <view class="list-toolbar">
+      <view class="muted">共 {{total}} 条 · 第 {{page}}/{{totalPages || 1}} 页</view>
+      <button class="btn-primary small-button" loading="{{exporting}}" disabled="{{exporting}}" bindtap="onExport">导出Excel</button>
+    </view>
+  </view>
+  <view wx:if="{{loading && rows.length === 0}}" class="empty-state">正在读取操作记录…</view>
+  <view wx:elif="{{rows.length === 0}}" class="empty-state">暂无真实业务操作记录</view>
+  <view wx:for="{{rows}}" wx:key="logId" class="card operation-log-record">
+    <view class="record-heading">{{item.action || '未记录操作类型'}}</view>
+    <view class="record-line">对象：{{item.targetType || '未记录'}} · 编号：{{item.targetId || '未记录'}}</view>
+    <view class="record-line">操作人：{{item.actorName || '未记录'}} · 角色：{{item.actorRole || '未记录'}}</view>
+    <view class="record-line">时间：{{item.createdAt || '未记录'}} · 记录编号：{{item.logId}}</view>
+    <view class="snapshot-title">变更前</view>
+    <view class="snapshot-content">{{item.beforeSummary || '未记录'}}</view>
+    <view class="snapshot-title">变更后</view>
+    <view class="snapshot-content">{{item.afterSummary || '未记录'}}</view>
+  </view>
+  <view wx:if="{{loadingMore}}" class="empty-state">正在加载下一页…</view>
+  <view wx:elif="{{rows.length > 0 && page >= totalPages}}" class="empty-state">已显示全部操作记录</view>
+</view>
+<view-switcher />
