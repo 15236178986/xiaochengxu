@@ -28,11 +28,11 @@ test('replay expires exactly seven days after receipt submission and unknown dat
 });
 
 test('admin and student cloud functions use the same replay expiry rules',()=>{
-  const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',confirmedAt:'2026-12-25T11:00:00.000Z'};
+  const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',submittedAt:'2026-12-20T11:05:00.000Z',confirmedAt:'2026-12-25T11:00:00.000Z'};
   assert.deepEqual(adminReplay.getReplayWindow(booking,'2026-12-27T11:00:00.000Z'),getReplayWindow(booking,'2026-12-27T11:00:00.000Z'));
 });
 
-test('booking presentation starts the seven-day window at lesson completion and distinguishes unknown from expired',()=>{
+test('booking presentation starts the seven-day window at receipt submission and distinguishes unknown from expired',()=>{
   const presentation=require('../miniprogram/utils/bookingPresentation');
   const booking={lessonCompletedAt:'2026-12-20T11:00:00.000Z',submittedAt:'2026-12-20T11:05:00.000Z',confirmedAt:'2026-12-24T11:00:00.000Z'};
   assert.equal(presentation.getReplayExpiryMs(booking),Date.parse('2026-12-27T11:05:00.000Z'));
