@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const XLSX = require('xlsx');
+const XLSX = require('../cloudfunctions/dataService/node_modules/xlsx');
 const { CATEGORY_HEADERS, createDataCenterWorkbookBuffer } = require('../cloudfunctions/dataService/dataCenterExport');
 
 const row = {
