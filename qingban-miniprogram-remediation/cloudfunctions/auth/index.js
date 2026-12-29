@@ -1,8 +1,38 @@
 const cloud = require('wx-server-sdk');
 const { isRealAdminUser, isLoginAllowed, getAccountAccessState, parseValidUntil } = require('./accessPolicy');
+const { buildExpiredAccountTransition } = require('./accountExpiry');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
+async function getAllRows(db,collectionName,where={}){
+ let query=db.collection(collectionName);
+ if(Object.keys(where).length)query=query.where(where);
+ const rows=[];let offset=0;
+ while(true){const res=await query.skip(offset).limit(100).get();const batch=res.data||[];rows.push(...batch);if(batch.length<100)break;offset+=batch.length;}
+ return rows;
+}
+async function applyExpiredAccountTransition(user,at){
+ return db.runTransaction(async tx=>{
+  const userRef=tx.collection('users').doc(user._id);
+  const currentRes=await userRef.get();const current=currentRes&&currentRes.data;
+  if(!current||current.isDemo!==false||current.dataOrigin!=='real'||!['student','teacher'].includes(current.role))return {applied:false};
+  if(current.status==='disabled'||current.status==='deleted')return {applied:false};
+  if(current.role==='teacher'){
+   if(!current.teacherId)throw new Error('教师账号缺少教师档案关联，无法自动冻结');
+   const teacherRes=await tx.collection('teachers').doc(current.teacherId).get();
+   const teacher=teacherRes&&teacherRes.data;
+   if(!teacher||teacher.userId!==current._id||teacher.isDemo!==false||teacher.dataOrigin!=='real')throw new Error('教师账号与教师档案归属不一致，无法自动冻结');
+  }
+  const relatedId=current.role==='student'?current._id:current.teacherId;
+  const where=current.role==='student'?{studentId:relatedId}:{teacherId:relatedId};
+  const [packages,bookings]=await Promise.all([getAllRows(tx,'packages',where),getAllRows(tx,'bookings',where)]);
+  const plan=buildExpiredAccountTransition({user:current,packages,bookings,by:'system_expiry',at});
+  await userRef.update({data:plan.userPatch});
+  for(const item of plan.packageUpdates)await tx.collection('packages').doc(item.id).update({data:item.data});
+  for(const item of plan.bookingUpdates)await tx.collection('bookings').doc(item.id).update({data:item.data});
+  return {applied:true,frozenPackages:plan.packageUpdates.length,cancelledBookings:plan.bookingUpdates.length};
+ });
+}
 async function getUserByOpenid(openid) {
   const res = await db.collection('users').where({ _openid: openid }).limit(1).get();
   return res.data && res.data.length > 0 ? res.data[0] : null;
@@ -25,7 +55,11 @@ exports.main = async (event) => {
       }
       const accessState=getAccountAccessState(user,now);
       if (!accessState.allowed && ['disabled','expired','invalid_expiry'].includes(accessState.reason)) {
-        const message=accessState.reason==='expired'?'账号有效期已到，请联系管理员续期。':accessState.reason==='invalid_expiry'?'账号有效期配置异常，请联系管理员核对。':'账号已停用，请联系管理员恢复。';
+        if(accessState.reason==='expired'){
+          try{await applyExpiredAccountTransition(user,now);}
+          catch(expiryError){console.error('[auth] automatic expiry transition failed',expiryError);}
+        }
+        const message=accessState.reason==='expired'?'账号有效期已到，已停止登录；剩余课时及未开始预约已按规则冻结/取消，请联系管理员续期。':accessState.reason==='invalid_expiry'?'账号有效期配置异常，请联系管理员核对。':'账号已停用，请联系管理员恢复。';
         return {ok:false,bound:false,message,accountAccess:accessState.reason};
       }
       if (!isLoginAllowed(user,now)) {
