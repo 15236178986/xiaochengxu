@@ -30,6 +30,7 @@ test('admin complaint page is registered and supports list, search, processing a
   assert.match(admin,/action === 'listComplaints'/);
   assert.match(admin,/action === 'updateComplaint'/);
   assert.match(admin,/action === 'exportComplaintsXlsx'/);
+  assert.match(admin,/buildComplaintWorkbookBuffer\(rows,require\('xlsx'\)\)/);
 });
 
 test('complaint records are included in student data center details and operation log',()=>{
