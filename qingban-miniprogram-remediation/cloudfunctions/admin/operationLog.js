@@ -30,7 +30,9 @@ const ACTION_LABELS={
   student_cancel:'取消预约',
   student_no_show:'记录爽约',
   teacher_request_close:'教师申请课时包结单',
-  grant:'发放赠课额度'
+  grant:'发放赠课额度',
+  student_submit_complaint:'学生提交投诉',
+  admin_update_complaint:'管理员更新投诉处理状态'
 };
 const OLD_FIELDS=['before','previousValue','fromStatus','previousStatus','totalBefore','remainingBefore','pendingBefore','usedBefore','noShowBefore','voidedBefore','usedLessonsBefore'];
 const NEW_FIELDS=['after','newValue','toStatus','status','auditStatus','totalAfter','remainingAfter','pendingAfter','usedAfter','noShowAfter','voidedAfter','usedLessonsAfter'];
@@ -98,6 +100,7 @@ function objectMeta(collection,row){
   if(collection==='bookings')return {objectType:'预约/课程',objectName:[row.studentName,row.teacherName,row.subject].filter(Boolean).join(' / ')||row._id};
   if(collection==='codes')return {objectType:'邀请码',objectName:row.code||row._id};
   if(collection==='internals')return {objectType:'教师内部档案',objectName:row.teacherId||row._id};
+  if(collection==='complaints')return {objectType:'投诉记录',objectName:[row.studentName,row.teacherName,row.problemType].filter(Boolean).join(' / ')||row._id};
   return {objectType:collection,objectName:row.name||row._id};
 }
 function buildOperationLog({users=[],teachers=[],packages=[],bookings=[],codes=[],internals=[],admin=null,mode='real'}={}){
@@ -110,7 +113,8 @@ function buildOperationLog({users=[],teachers=[],packages=[],bookings=[],codes=[
     {collection:'packages',rows:packages,fields:['operationHistory']},
     {collection:'bookings',rows:bookings,fields:['operationHistory']},
     {collection:'codes',rows:codes,fields:['operationHistory']},
-    {collection:'internals',rows:internals,fields:['operationHistory']}
+    {collection:'internals',rows:internals,fields:['operationHistory']},
+    {collection:'complaints',rows:complaints,fields:['operationHistory']}
   ];
   for(const source of sourceDefs){
     for(const parent of source.rows||[]){
