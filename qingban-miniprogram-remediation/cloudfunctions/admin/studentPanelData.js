@@ -52,6 +52,8 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
   const legacyComplaints=Array.isArray(student.complaintRecords)?student.complaintRecords:
     (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
   const complaintRecords=[...legacyComplaints,...(Array.isArray(complaints)?complaints.filter(row=>row&&row.studentId===student._id):[])];
+  const pendingComplaintCount=complaintRecords.filter(row=>!['resolved','closed','rejected'].includes(row.status)).length;
+  const pendingConfirmCount=bookingRecords.filter(row=>['pending_parent_confirm','pending_confirm'].includes(row.status)).length;
   const accountOperationHistory = [
     ['operationHistory',student.operationHistory],
     ['trialQuotaHistory',student.trialQuotaHistory],
@@ -76,6 +78,8 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
       giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
       compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
       complaintCount:complaintRecords.length,
+      pendingComplaintCount,
+      pendingConfirmCount,
       favoriteTeacherCount:favoriteTeacherIds.length,
       selectedTeacherCount:selectedTeacherIds.length,
       packageCount:studentPackages.length,
