@@ -126,6 +126,15 @@
         </block>
         <block wx:if="{{activePanel === 'management'}}">
         <view class="detail-section">
+          <view class="section-title">教师账号登录状态与有效期</view>
+          <view class="section-sub">账号状态：{{selected.accountStatus||'active'}} · 有效期至：{{selected.accountValidUntil||'未设置'}}</view>
+          <picker mode="date" value="{{accountValidUntil}}" bindchange="onAccountValidUntilChange"><view class="input">续期截止日期：{{accountValidUntil||'请选择日期'}}</view></picker>
+          <view class="row">
+            <button wx:if="{{selected.accountStatus!=='disabled'}}" class="btn btn-warning btn-sm" data-action="disable" bindtap="onSetTeacherAccountAccess">停用登录</button>
+            <button wx:if="{{selected.accountStatus==='disabled'}}" class="btn btn-primary btn-sm" data-action="renew" bindtap="onSetTeacherAccountAccess">恢复登录并续期</button>
+          </view>
+        </view>
+        <view class="detail-section">
           <view class="section-title">合作状态与生命周期</view>
           <view class="section-sub">当前状态：{{selected.lifecycleStatusLabel}} · 审核状态：{{auditStatusMap[selected.auditStatus] || selected.auditStatus || '未审核'}}</view>
           <view class="section-sub">下架只暂停新派单并隐藏公开展示，合作关系保留；作废表示终止合作；删除只用于误创建，且必须没有关联业务记录。</view>
