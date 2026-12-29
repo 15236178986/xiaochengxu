@@ -44,6 +44,9 @@ exports.main = async (event = {}) => {
     }
 
     if (action === 'issueInviteCode') {
+      if (!['teacher', 'student'].includes(event.targetRole)) {
+        return { ok: false, code: 'INVALID_TARGET_ROLE', error: '邀请码只能发放给教师或学生' };
+      }
       h.assertCanIssueOrRedeemInvite({
         actor: caller,
         targetAccountId: event.targetAccountId,
