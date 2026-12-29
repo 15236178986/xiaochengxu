@@ -1,0 +1,32 @@
+<view class="page-wrap">
+ <view class="card">
+  <view class="section-title">数据分类与异常排查</view>
+  <view class="section-sub">只读核查全部业务集合的显式数据模式标记；不会自动修改、补标或删除任何记录。</view>
+  <view class="stats-grid">
+   <view class="stat-box">全部 {{summary.total||0}}</view>
+   <view class="stat-box">真实 {{summary.real||0}}</view>
+   <view class="stat-box">示例 {{summary.demo||0}}</view>
+   <view class="stat-box warning">未分类 {{summary.unclassified||0}}</view>
+   <view class="stat-box warning">标记冲突 {{summary.conflict||0}}</view>
+  </view>
+  <view class="section-sub">核查时间：{{checkedAt}}</view>
+  <view class="row actions"><button class="btn btn-outline btn-sm" bindtap="load" loading="{{loading}}">重新核查</button><button class="btn btn-primary btn-sm" bindtap="onExport" loading="{{exporting}}">导出异常清单 XLSX</button></view>
+ </view>
+ <view class="card"><view class="section-title">各集合分类统计</view>
+  <view wx:for="{{collections}}" wx:key="name" class="data-row">
+   <view class="row-between"><view class="row-title">{{item.name}}</view><view class="section-sub">总计 {{item.total}}</view></view>
+   <view class="section-sub">真实 {{item.real}} · 示例 {{item.demo}} · 未分类 {{item.unclassified}} · 冲突 {{item.conflict}}</view>
+  </view>
+ </view>
+ <view class="card"><view class="section-title">待人工核查记录（{{anomalies.length}}）</view>
+  <view wx:if="{{anomalies.length===0}}" class="empty-state">未发现未分类或标记冲突记录</view>
+  <view wx:for="{{anomalies}}" wx:key="collection+id" class="data-row">
+   <view class="row-between"><view class="row-title">{{item.collection}} · {{item.name||item.id}}</view><view class="status-tag">{{item.mode==='conflict'?'标记冲突':'未分类'}}</view></view>
+   <view class="section-sub">记录ID：{{item.id}}</view>
+   <view class="section-sub">原因：{{item.reason}}</view>
+   <view class="section-sub">isDemo：{{item.isDemo}} · dataOrigin：{{item.dataOrigin}}</view>
+   <view class="section-sub">创建时间：{{item.createdAt||'未记录'}}</view>
+  </view>
+ </view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">数据分类核查</view></view>
+</view>
