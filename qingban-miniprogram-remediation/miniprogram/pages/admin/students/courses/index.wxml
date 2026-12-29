@@ -1,0 +1,14 @@
+<view class="page-wrap">
+ <view wx:if="{{detail}}" class="card"><view class="section-title">课程与课时记录</view>
+ <view class="section-sub">正课余额 {{detail.stats.remainingLessons}} · 待上 {{detail.stats.pendingLessons}} · 已用 {{detail.stats.usedLessons}}</view>
+ <view class="section-title">课时包</view><view wx:for="{{detail.packages}}" wx:key="_id" class="data-row">
+  <view class="row-between"><view>{{item.teacherName}} · {{item.subject}}</view><view class="status-tag">{{item.status}}</view></view>
+  <view class="section-sub">总课时 {{item.totalLessons}} · 剩余 {{item.remainingLessons}} · 待上 {{item.pendingLessons}} · 已用 {{item.usedLessons}} · 作废 {{item.voidedLessons}}</view>
+  <view wx:for="{{item.operationHistory}}" wx:key="index" class="section-sub">{{item.action}} · {{item.at}} · {{item.totalBefore||0}} → {{item.totalAfter||0}}</view>
+ </view>
+ <view class="section-title">课程记录</view><view wx:for="{{detail.courseRecords}}" wx:key="bookingId" class="data-row">{{item.subject}} · {{item.status}} · {{item.scheduledAt}}</view>
+ <view class="section-title">试课 / 赠课 / 补偿记录</view>
+ <view class="section-sub">试课 {{detail.trialRecords.length}} 条 · 赠课 {{detail.giftRecords.length}} 条 · 补偿 {{detail.compensationRecords.length}} 条</view>
+ </view><view wx:elif="{{loading}}" class="card empty-box">正在读取…</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">课程与课时记录</view></view>
+</view>
