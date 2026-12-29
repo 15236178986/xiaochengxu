@@ -22,9 +22,14 @@ const CATEGORIES = Object.freeze({
   teacherCourses: { subjectField: 'teacherId', coursesOnly: true }
 });
 
-function filterRealRecords(records) {
+function filterRecordsForMode(records, dataMode = 'real') {
+  if (dataMode !== 'real' && dataMode !== 'demo') throw new Error('无效的数据模式');
   if (!Array.isArray(records)) return [];
-  return records.filter(row => row && row.dataMode === 'real' && row.isDeleted !== true);
+  return records.filter(row => row && row.dataMode === dataMode && row.isDeleted !== true);
+}
+
+function filterRealRecords(records) {
+  return filterRecordsForMode(records, 'real');
 }
 
 function isCourseRecord(booking) {
@@ -164,6 +169,7 @@ function buildDataCenterRows({
 }
 
 function buildDataCenterSummary({
+  dataMode = 'real',
   bookings = [],
   students = [],
   teachers = [],
@@ -172,13 +178,13 @@ function buildDataCenterSummary({
   operationHistory = [],
   complaints = []
 } = {}) {
-  const realBookings = filterRealRecords(bookings);
-  const realStudents = filterRealRecords(students);
-  const realTeachers = filterRealRecords(teachers);
-  const realPackages = filterRealRecords(packages);
-  const realReceipts = filterRealRecords(receipts);
-  const realHistory = filterRealRecords(operationHistory);
-  const realComplaints = filterRealRecords(complaints);
+  const realBookings = filterRecordsForMode(bookings, dataMode);
+  const realStudents = filterRecordsForMode(students, dataMode);
+  const realTeachers = filterRecordsForMode(teachers, dataMode);
+  const realPackages = filterRecordsForMode(packages, dataMode);
+  const realReceipts = filterRecordsForMode(receipts, dataMode);
+  const realHistory = filterRecordsForMode(operationHistory, dataMode);
+  const realComplaints = filterRecordsForMode(complaints, dataMode);
   const studentOrders = realBookings.filter(row => Boolean(row.studentId));
   const teacherOrders = realBookings.filter(row => Boolean(row.teacherId));
   const studentCourses = studentOrders.filter(isCourseRecord);
@@ -299,10 +305,10 @@ function buildTeacherRows({ teachers = [], bookings = [], packages = [] } = {}) 
 }
 
 
-function buildCategoryStats({ bookings = [], operationHistory = [], receipts = [] } = {}) {
-  const realBookings = filterRealRecords(bookings);
-  const realHistory = filterRealRecords(operationHistory);
-  const realReceipts = filterRealRecords(receipts);
+function buildCategoryStats({ dataMode = 'real', bookings = [], operationHistory = [], receipts = [] } = {}) {
+  const realBookings = filterRecordsForMode(bookings, dataMode);
+  const realHistory = filterRecordsForMode(operationHistory, dataMode);
+  const realReceipts = filterRecordsForMode(receipts, dataMode);
   const categories = {
     studentOrders: realBookings.filter(row => Boolean(row.studentId)),
     teacherOrders: realBookings.filter(row => Boolean(row.teacherId)),
@@ -328,6 +334,7 @@ function buildCategoryStats({ bookings = [], operationHistory = [], receipts = [
 }
 
 module.exports = {
+  filterRecordsForMode,
   buildCategoryStats,
   buildStudentRows,
   buildTeacherRows,
