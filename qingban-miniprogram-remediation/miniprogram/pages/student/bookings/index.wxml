@@ -45,7 +45,7 @@
     <picker range="{{complaintProblemTypes}}" value="0" bindchange="onComplaintTypeChange">
       <view class="input">问题类型：{{complaintProblemType}}</view>
     </picker>
-    <textarea class="input" value="{{complaintDescription}}" maxlength="1000" placeholder="请描述具体问题（最多1000字）" bindinput="onComplaintDescriptionInput" auto-height="true"></textarea>
+    <textarea class="input" value="{{complaintDescription}}" maxlength="1000" placeholder="请描述具体问题（最多1000字）" bindinput="onComplaintDescriptionInput" auto-height="true"/>
     <view class="row">
       <button class="btn btn-outline" disabled="{{complaintSubmitting}}" bindtap="onCloseComplaint">取消</button>
       <button class="btn btn-primary" loading="{{complaintSubmitting}}" disabled="{{complaintSubmitting}}" bindtap="onSubmitComplaint">提交投诉</button>
