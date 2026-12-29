@@ -9,7 +9,7 @@ test('teacher receipt requires all class information and feedback fields and nor
  assert.equal(result.linkLabel,'腾讯会议回放');
 });
 test('teacher receipt rejects missing fields and empty performance tags',()=>{
- for(const field of ['knowledgePoints','performanceNote','weakPoints','homework','nextPlan','replayLink']){
+ for(const field of ['dateDuration','knowledgePoints','performanceNote','weakPoints','homework','nextPlan','replayLink']){
   const copy={...complete,[field]:''};
   assert.throws(()=>normalizeLessonReceipt(copy),/必填项/);
  }
