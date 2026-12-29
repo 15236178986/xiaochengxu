@@ -8,6 +8,7 @@ function buildAccountAccessTransition({user,packages=[],bookings=[],action,valid
   if(!validModeRecord(user,mode))throw new Error('目标账号不属于当前数据模式');
   if(user.status==='deleted')throw new Error('已删除账号不能停用或续期');
   if(!['disable','renew'].includes(action))throw new Error('不支持的账号操作');
+  if(action==='disable'&&user.status==='disabled')throw new Error('账号已经停用');
   if(action==='renew'){
     const ts=Date.parse(String(validUntil||''));
     if(!Number.isFinite(ts)||ts<=Date.parse(at))throw new Error('续期日期必须是有效的未来时间');
