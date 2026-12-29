@@ -131,7 +131,7 @@ exports.main = async () => {
     released,
     completed,
     failed,
-    expiredAccountsScanned:expiredAccounts.length,
+    expiredAccountsScanned:expiredAccounts,
     expiredAccountsDisabled,
     expiredAccountFailures,
     expiredPackagesFrozen,
