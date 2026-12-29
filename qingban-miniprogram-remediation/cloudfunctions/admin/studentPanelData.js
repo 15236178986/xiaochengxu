@@ -43,6 +43,10 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
   const teacherIds=Array.from(new Set([...favoriteTeacherIds,...selectedTeacherIds]));
   const teachersById=new Map((Array.isArray(teachers)?teachers:[]).filter(Boolean).map(row=>[row._id,row]));
   const ownersById=new Map((Array.isArray(teacherUsers)?teacherUsers:[]).filter(Boolean).map(row=>[row._id,row]));
+  const availableTeachers=(Array.isArray(teachers)?teachers:[]).filter(teacher=>{
+    const owner=teacher&&ownersById.get(teacher.userId);
+    return Boolean(teacher&&owner&&owner.role==='teacher'&&owner.teacherId===teacher._id&&teacher.status!=='deleted');
+  }).map(teacher=>({_id:teacher._id,name:teacher.name||'',subjects:Array.isArray(teacher.subjects)?teacher.subjects:[],status:teacher.status||'active'}));
   const teacherRelations=teacherIds.map(teacherId=>{
     const teacher=teachersById.get(teacherId);
     const owner=teacher&&ownersById.get(teacher.userId);
@@ -90,6 +94,7 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
       voidedLessons:sum('voidedLessons')
     },
     teacherRelations,
+    availableTeachers,
     packages:studentPackages.map(row=>({
       _id:row._id,teacherId:row.teacherId,teacherName:row.teacherName||'',
       subject:row.subject||'',status:row.status||'',
