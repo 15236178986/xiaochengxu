@@ -16,7 +16,7 @@ test('admin data page wires all four categories to detail, student/teacher recor
     assert.ok(js.includes("key: '" + key + "'"));
   }
   assert.ok(app.pages.includes('pages/admin/data/index'));
-  for (const label of ['学生订单', '教师订单', '学生课程', '教师课程']) assert.ok(wxml.includes(label));
+  for (const label of ['学生订单', '教师订单', '学生课程', '教师课程']) assert.ok(js.includes("label: '" + label + "'"));
   assert.ok(js.includes("action: 'getDataCenter'"));
   assert.ok(js.includes("action: 'getBookingDetail'"));
   assert.ok(js.includes("action: 'getStudentPanelData'"));
