@@ -2,6 +2,8 @@
 
 const cloud = require('wx-server-sdk');
 const h = require('./helpers');
+const crypto = require('crypto');
+const { buildRegistrationRecords } = require('./registration');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -114,14 +116,78 @@ exports.main = async (event = {}) => {
     if (action === 'redeemInviteCode') {
       h.assertCanIssueOrRedeemInvite({ actor: caller, action: 'redeem' });
       const code = String(event.code || '').trim();
-      const res = await db.collection('inviteCodes').where(h.buildDataModeQuery({ code }, dataMode)).limit(1).get();
-      if (!res.data || res.data.length === 0) return { ok: false, error: '邀请码不存在' };
-      const invite = res.data[0];
-      if (!h.isInviteCodeValid(invite)) return { ok: false, error: '邀请码已过期或已作废' };
-      await db.collection('inviteCodes').doc(invite._id).update({
-        data: { status: 'used', redeemedBy: caller.accountId, redeemedAt: Date.now() }
+      if (!code) return { ok: false, code: 'INVITE_CODE_REQUIRED', error: '请输入邀请码' };
+      const context = cloud.getWXContext();
+      const openid = context && context.OPENID ? String(context.OPENID) : '';
+      if (!openid) return { ok: false, code: 'OPENID_REQUIRED', error: '无法取得当前微信身份，请重新进入小程序' };
+      if (typeof db.runTransaction !== 'function') {
+        return { ok: false, code: 'TRANSACTION_UNAVAILABLE', error: '当前云数据库不支持安全核销事务，未执行注册' };
+      }
+
+      const now = Date.now();
+      const suffix = crypto.randomBytes(4).toString('hex');
+      const rolePrefix = event.targetRole === 'teacher' ? 'tch' : 'stu';
+      const accountId = rolePrefix + '_' + now.toString(36) + '_' + suffix;
+      const result = await db.runTransaction(async transaction => {
+        const existing = await transaction.collection('accounts')
+          .where({ openidHash: openid, isDeleted: false }).limit(1).get();
+        if (existing.data && existing.data.length) {
+          return { ok: false, code: 'ACCOUNT_ALREADY_BOUND', error: '当前微信已绑定账号，请勿重复注册' };
+        }
+
+        const inviteResult = await transaction.collection('inviteCodes')
+          .where({ code, status: 'active', isDeleted: false }).limit(1).get();
+        if (!inviteResult.data || inviteResult.data.length === 0) {
+          return { ok: false, code: 'INVITE_NOT_FOUND', error: '邀请码不存在或已被使用' };
+        }
+        const invite = inviteResult.data[0];
+        if (!h.isInviteCodeValid(invite)) {
+          return { ok: false, code: 'INVITE_EXPIRED', error: '邀请码已过期或已作废' };
+        }
+
+        const records = buildRegistrationRecords({
+          invite,
+          openid,
+          name: event.name,
+          phone: event.phone,
+          gradeLevel: event.gradeLevel,
+          school: event.school,
+          subjects: event.subjects,
+          accountId,
+          now
+        });
+        await transaction.collection('accounts').add({ data: records.account });
+        await transaction.collection(records.profileCollection).add({ data: records.profile });
+        await transaction.collection('inviteCodes').doc(invite._id).update({
+          data: { status: 'used', redeemedBy: accountId, redeemedAt: now, updatedAt: now }
+        });
+        await transaction.collection('operationHistory').add({
+          data: h.buildOperationLog({
+            actor: {
+              accountId,
+              name: records.account.name,
+              role: records.account.role,
+              isRealAdmin: false
+            },
+            action: 'invite_redeem',
+            targetType: 'account',
+            targetId: accountId,
+            dataMode: records.account.dataMode,
+            after: { role: records.account.role, inviteCode: code }
+          })
+        });
+        return {
+          ok: true,
+          data: {
+            accountId,
+            role: records.account.role,
+            name: records.account.name,
+            dataMode: records.account.dataMode,
+            profileCollection: records.profileCollection
+          }
+        };
       });
-      return { ok: true, data: { targetRole: invite.targetRole, code } };
+      return result;
     }
 
     return { ok: false, error: `未知操作: ${action}` };
