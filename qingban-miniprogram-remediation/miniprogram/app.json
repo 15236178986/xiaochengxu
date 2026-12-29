@@ -23,7 +23,10 @@
     "pages/admin/students/courses/index",
     "pages/admin/students/bookings/index",
     "pages/admin/operation-log/index",
-    "pages/admin/complaints/index"
+    "pages/admin/complaints/index",
+    "pages/admin/teachers/profile/index",
+    "pages/admin/teachers/courses/index",
+    "pages/admin/teachers/receipts/index"
   ],
   "window": {
     "navigationBarTitleText": "青伴课堂",
