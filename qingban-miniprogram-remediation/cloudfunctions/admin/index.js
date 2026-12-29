@@ -5,6 +5,7 @@ const { isExplicitRealRecord, assertOperationalStudent, assertOperationalTeacher
 const { createWorkbookBuffer } = require("./exportXlsx");
 const { getAllRows } = require('./paginatedRows');
 const { buildVoidRemainingUpdate, buildAdjustRemainingUpdate, buildSoftDeleteUpdate } = require('./packageLedger');
+const { assertNoActivePackageDuplicate, assertPackageCanReceiveRenewal } = require('./packageAssignment');
 const { assertPackageModeOwnership } = require('./packageModeGuard');
 const { buildTeacherPanelData } = require('./teacherPanelData');
 const { buildDataCenterData, filterLessonLogVersionsForMode } = require('./dataCenter');
@@ -845,7 +846,8 @@ exports.main = async (event) => {
       if (packageId) {
         await db.runTransaction(async tx => {
           const { ref, pkg } = await assertPackageInMode(tx, packageId);
-          if (pkg.status !== 'active') throw Error('仅进行中的正课课时包可以续课');
+          const selectedStudent=await assertStudentInMode(tx,pkg.studentId);
+          assertPackageCanReceiveRenewal(pkg,selectedStudent.student);
           const totalBefore=Number(pkg.totalLessons||0),remainingBefore=Number(pkg.remainingLessons||0);
           const totalAfter=totalBefore+qty,remainingAfter=remainingBefore+qty;
           await ref.update({data:{
@@ -867,6 +869,7 @@ exports.main = async (event) => {
         if(!student||student.role!=='student'||!demoData.belongsToMode(student,dataMode)) {
           throw Error('所选学员不存在或不属于当前数据模式');
         }
+        if(student.status==='disabled'||student.status==='deleted')throw Error('学员账号已停用，不能新建正课课时包');
         if(!teacher||!teacher.userId||!demoData.belongsToMode(teacher,dataMode)) {
           throw Error('所选教师不存在或不属于当前数据模式');
         }
@@ -875,10 +878,13 @@ exports.main = async (event) => {
         if(!owner||owner.role!=='teacher'||owner.teacherId!==teacher._id||!demoData.belongsToMode(owner,dataMode)) {
           throw Error('教师账号关联不匹配或不属于当前数据模式');
         }
+        const normalizedSubject=String(subject||'数学').trim();
+        const existingPackages=await tx.collection('packages').where({studentId,teacherId,subject:normalizedSubject,status:'active'}).limit(100).get();
+        assertNoActivePackageDuplicate(existingPackages.data||[],{studentId,teacherId,subject:normalizedSubject,mode:dataMode,belongsToMode:demoData.belongsToMode});
         await tx.collection('packages').add({data:{
           ...(dataMode==='demo'?{isDemo:true,dataOrigin:'demo'}:{isDemo:false,dataOrigin:'real'}),
           studentId,studentName:student.name,teacherId,teacherName:teacher.name,
-          subject:subject||'数学',totalLessons:qty,usedLessons:0,pendingLessons:0,
+          subject:normalizedSubject,totalLessons:qty,usedLessons:0,pendingLessons:0,
           noShowLessons:0,voidedLessons:0,remainingLessons:qty,status:'active',
           closeRequestedAt:'',closedAt:'',
           operationHistory:[{action:'admin_assign',by:openid,at:nowIso,delta:qty,totalBefore:0,totalAfter:qty,remainingBefore:0,remainingAfter:qty,usedBefore:0,usedAfter:0,dataMode}],
