@@ -38,6 +38,7 @@
    6. `bookings`
    7. `app_config`
    8. `lesson_log_versions`（回执历史版本；只允许云函数访问，不导入示例数据）
+   9. `complaints`（独立投诉登记表；只允许云函数访问）
 3. 选中有对应 JSON 示例的集合 → 点击 **「导入」** → 文件类型选 **JSON** → 选择 `db-init/` 下同名文件（例如 `users.json` 导入 `users` 集合）；`lesson_log_versions` 只创建空集合，不导入数据。
    - 冲突处理模式选 **Insert** 即可。
 4. 集合权限建议：
