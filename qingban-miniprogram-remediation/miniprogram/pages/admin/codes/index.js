@@ -4,12 +4,13 @@ Page({
   data: {
     isRealAdmin: false,
     roleMap: { student: '学员', teacher: '老师', admin: '管理员' },
-    codeStatusMap: { unused: '未使用', used: '已使用' },
+    codeStatusMap: { unused: '未使用', used: '已使用', revoked:'已作废', expired:'已过期' },
     codes: [],
     students: [],
     role: 'student',
     presetName: '',
     presetTrialQuota: '1',
+    validUntil: '',
     trialAddCount: '1'
   },
   onShow() {
@@ -32,12 +33,24 @@ Page({
   onInput(e) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
   },
+  onExpiryChange(e){this.setData({validUntil:e.detail.value||''});},
+  async onReissue(e){
+    const item=e.currentTarget.dataset.item;
+    if(!item)return;
+    const modal=await wx.showModal({title:'作废并重发邀请码',content:'原邀请码将立即作废，系统生成一个新邀请码；未核销的旧码不能再使用。'});
+    if(!modal.confirm)return;
+    const result=await callCloud('admin',{action:'reissueInviteCode',codeId:item._id,validUntil:this.data.validUntil||item.validUntil});
+    if(result.ok){wx.setClipboardData({data:result.code});wx.showModal({title:'已作废并重发',content:result.code,showCancel:false});this.loadData();}
+    else wx.showModal({title:'重发失败',content:result.message||'请稍后重试',showCancel:false});
+  },
   async onGenerate() {
+    if(!this.data.validUntil)return wx.showToast({title:'请设置邀请码有效期',icon:'none'});
     const res = await callCloud('admin', {
       action: 'generateInviteCode',
       role: this.data.role,
       presetName: this.data.presetName,
-      presetTrialQuota: Number(this.data.presetTrialQuota || 1)
+      presetTrialQuota: Number(this.data.presetTrialQuota || 1),
+      validUntil:this.data.validUntil
     });
     if (res.ok) {
       wx.setClipboardData({ data: res.code });
