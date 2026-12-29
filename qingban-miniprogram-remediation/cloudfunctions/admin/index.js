@@ -17,6 +17,7 @@ const { createOperationLogWorkbookBuffer } = require('./operationLogExport');
 const { assertMiscreatedStudentDeletable, assertMiscreatedBookingDeletable } = require('./miscreatedDelete');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
+const { buildAccountAccessTransition } = require('./accountLifecycle');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -531,6 +532,37 @@ exports.main = async (event) => {
         delete:'误创建教师资料已软删除，数据库记录和操作历史保留'
       };
       return { ok:true, message:messages[lifecycleAction] || '教师状态已更新' };
+    }
+
+    if (action === 'setAccountAccess') {
+      const targetUserId=String(event.userId||'').trim();
+      const accessAction=String(event.accessAction||'');
+      if(!targetUserId)return {ok:false,message:'缺少目标账号ID'};
+      const result=await db.runTransaction(async tx=>{
+        const userRef=tx.collection('users').doc(targetUserId);
+        const userRes=await userRef.get();
+        const user=userRes&&userRes.data;
+        if(!user||!['student','teacher'].includes(user.role))throw Error('目标学员或教师账号不存在');
+        if(!demoData.belongsToMode(user,dataMode))throw Error('目标账号不属于当前数据模式');
+        let relatedId=targetUserId;
+        if(user.role==='teacher'){
+          if(!user.teacherId)throw Error('教师账号缺少教师档案关联');
+          const teacherRes=await tx.collection('teachers').doc(user.teacherId).get();
+          const teacher=teacherRes&&teacherRes.data;
+          assertTeacherModeOwnership({teacher,owner:user},dataMode);
+          relatedId=user.teacherId;
+        }
+        const [packageRes,bookingRes]=await Promise.all([
+          getAllRows(tx,'packages',user.role==='student'?{studentId:relatedId}:{teacherId:relatedId}),
+          getAllRows(tx,'bookings',user.role==='student'?{studentId:relatedId}:{teacherId:relatedId})
+        ]);
+        const plan=buildAccountAccessTransition({user,packages:packageRes.data||[],bookings:bookingRes.data||[],action:accessAction,validUntil:event.validUntil||'',by:openid,at:nowIso,mode:dataMode});
+        await userRef.update({data:plan.userPatch});
+        for(const item of plan.packageUpdates)await tx.collection('packages').doc(item.id).update({data:item.data});
+        for(const item of plan.bookingUpdates)await tx.collection('bookings').doc(item.id).update({data:item.data});
+        return {frozenPackages:plan.packageUpdates.length,cancelledBookings:plan.bookingUpdates.length,status:plan.userPatch.status,validUntil:plan.userPatch.validUntil||user.validUntil||''};
+      });
+      return {ok:true,...result,message:accessAction==='disable'?'账号已停用，剩余正课课时已冻结，未开始的预约已取消；已完成课程继续原流程。':'账号已恢复登录并续期，已冻结的剩余课时已恢复。'};
     }
 
     if (action === 'getTeacherPanelData') {
