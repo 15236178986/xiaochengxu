@@ -23,7 +23,7 @@ test('demo identities cannot enter real account login', () => {
 
 test('auth login and legacy binding reset use the shared administrator access policy', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/auth/index.js'), 'utf8');
-  assert.match(source, /isLoginAllowed\(user\)/, 'login must block demo identities');
+  assert.match(source, /isLoginAllowed\(user,\s*now\)/, 'login must apply disabled and expiry policy using the current timestamp');
   assert.match(source, /isRealAdminUser\(user\)/, 'login must not grant admin preview to a demo admin');
   assert.match(source, /isRealAdminUser\(caller\)/, 'legacy binding reset must require a real admin');
 });
