@@ -6,35 +6,9 @@ const h = require('./helpers');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
-async function getCallerContext(event) {
-  const { OPENID } = cloud.getWXContext();
-  const res = await db.collection('accounts').where({ openidHash: OPENID || '', isDeleted: false }).limit(1).get();
-  if (res.data && res.data.length > 0) {
-    const acc = res.data[0];
-    return {
-      accountId: acc.accountId,
-      name: acc.name,
-      role: acc.role,
-      isRealAdmin: acc.role === h.ROLES.ADMIN && acc.isRealAdmin === true,
-      boundDataMode: acc.dataMode || h.DATA_MODES.REAL,
-      status: acc.status,
-      expiresAt: acc.expiresAt
-    };
-  }
-  return event && event.__testCaller ? event.__testCaller : {
-    accountId: 'guest',
-    name: '访客',
-    role: h.ROLES.STUDENT,
-    isRealAdmin: false,
-    boundDataMode: h.DATA_MODES.REAL,
-    status: 'active',
-    expiresAt: null
-  };
-}
-
 exports.main = async (event = {}) => {
   const { action } = event;
-  const caller = await getCallerContext(event);
+  const caller = await h.resolveCallerContext(cloud, db, event);
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
