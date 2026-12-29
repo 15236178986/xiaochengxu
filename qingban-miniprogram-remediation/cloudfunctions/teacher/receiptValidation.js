@@ -1,5 +1,6 @@
 const {normalizeExternalLink,extractShareCode,detectProvider}=require('./linkProviders');
 const REQUIRED_FIELDS=[
+ ['dateDuration','上课日期与时长'],
  ['knowledgePoints','课堂信息/本节知识点'],
  ['performanceNote','课堂反馈补充说明'],
  ['weakPoints','学生薄弱点'],
