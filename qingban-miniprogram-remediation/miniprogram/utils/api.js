@@ -9,7 +9,7 @@ function callCloud(name, data) {
   );
 
   if (verifiedAdmin) {
-    payload.dataMode = globalData.dataMode === 'demo' ? 'demo' : 'real';
+    payload.dataMode = payload.dataMode === 'demo' ? 'demo' : (payload.dataMode === 'real' ? 'real' : (globalData.dataMode === 'demo' ? 'demo' : 'real'));
     payload.previewRole = globalData.previewRole || '';
     if (name === 'teacher' && globalData.previewRole === 'teacher') {
       payload.previewTeacherId = globalData.previewTeacherId || '';
