@@ -922,7 +922,7 @@
 
     root.innerHTML = `
       <div class="modal-backdrop" data-action="close-modal-backdrop">
-        <div class="modal-sheet" onclick="event.stopPropagation()">
+        <div class="modal-sheet">
           <div class="modal-handle"></div>
           ${body}
         </div>
@@ -999,7 +999,7 @@
       state.dataMode = state.dataMode === "demo" ? "real" : "demo";
       showToast(state.dataMode === "demo" ? "已切回演示数据" : "已进入真实数据隔离保护视图");
       render();
-    } else if (action === "close-modal" || action === "close-modal-backdrop") {
+    } else if (action === "close-modal" || (action === "close-modal-backdrop" && e.target === el)) {
       state.modal = null;
       renderModal();
     } else if (action === "open-teacher-drawer") {
