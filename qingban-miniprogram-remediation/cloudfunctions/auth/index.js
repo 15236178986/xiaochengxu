@@ -1,5 +1,5 @@
 const cloud = require('wx-server-sdk');
-const { isRealAdminUser, isLoginAllowed, getAccountAccessState } = require('./accessPolicy');
+const { isRealAdminUser, isLoginAllowed, getAccountAccessState, parseValidUntil } = require('./accessPolicy');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
@@ -73,6 +73,8 @@ exports.main = async (event) => {
         if (!codeRes.data || !codeRes.data.length) throw new Error('邀请码不存在');
         const codeDoc = codeRes.data[0];
         if (codeDoc.status !== 'unused') throw new Error('邀请码已失效');
+        const inviteExpiry=parseValidUntil(codeDoc.validUntil);
+        if(inviteExpiry===null||Number.isNaN(inviteExpiry)||inviteExpiry<=Date.now())throw new Error('邀请码已过期或有效期配置无效，请联系管理员重新发放');
         const role = codeDoc.role;
         if (!['student', 'teacher'].includes(role)) throw new Error('邀请码角色无效');
         const finalName = inputName || codeDoc.presetName || (role === 'teacher' ? '新入驻老师' : '新学员');
