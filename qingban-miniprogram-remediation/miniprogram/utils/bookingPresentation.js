@@ -3,7 +3,7 @@ const HOUR=3600000, DAY=86400000;
 function validMs(value){if(!value)return null;const n=Date.parse(value);return Number.isFinite(n)?n:null;}
 function formatDateTime(value){const ms=validMs(value);if(ms===null)return '';const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 function getHistoryTime(record,action){const rows=Array.isArray(record&&record.operationHistory)?record.operationHistory:[];const row=rows.find(x=>x&&x.action===action&&x.at);return row?row.at:'';}
-function getLessonCompletedAt(record){const b=record||{};return validMs(b.lessonCompletedAt||b.receiptSentAt||b.submittedAt);}
+function getLessonCompletedAt(record){const b=record||{};return validMs(b.receiptSentAt||b.submittedAt);}
 function getReplayExpiryMs(record){const completedAt=getLessonCompletedAt(record);return completedAt===null?null:completedAt+7*DAY;}
 function formatDuration(ms){const total=Math.max(0,Math.floor(Math.abs(ms)/60000));const days=Math.floor(total/1440),hours=Math.floor(total%1440/60),minutes=total%60;return (days?days+'天':'')+hours+'小时'+minutes+'分';}
 function getClassCountdownText(status,scheduled,duration,nowMs){if(scheduled===null)return '';const end=scheduled+duration*HOUR;if(status==='confirmed'||status==='pending_teacher'){if(nowMs<scheduled)return '距开课'+formatDuration(scheduled-nowMs);if(nowMs<end)return '课程进行中，预计结束'+formatDuration(end-nowMs);}if(status==='awaiting_receipt')return '已过课'+formatDuration(nowMs-end)+'，等待老师提交回执';return '';}
