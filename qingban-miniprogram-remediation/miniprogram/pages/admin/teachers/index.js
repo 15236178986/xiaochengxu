@@ -159,6 +159,13 @@ Page({
       await this.loadData();
     }catch(error){wx.showModal({title:'操作失败',content:error.message||'请稍后重试',showCancel:false});}
   },
+  onNavigateTeacherDetail(e){
+    const id=this.data.selected&&this.data.selected._id;
+    const type=e.currentTarget.dataset.type;
+    const routes={profile:'/pages/admin/teachers/profile/index',courses:'/pages/admin/teachers/courses/index',receipts:'/pages/admin/teachers/receipts/index'};
+    if(!id||!routes[type])return;
+    wx.navigateTo({url:routes[type]+'?teacherId='+encodeURIComponent(id)});
+  },
   async loadTeacherProfileMedia(teacher) {
     const images = Array.isArray(teacher.portfolioImages) && teacher.portfolioImages.length
       ? teacher.portfolioImages
