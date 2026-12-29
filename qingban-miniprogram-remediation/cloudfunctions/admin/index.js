@@ -489,6 +489,7 @@ exports.main = async (event) => {
           ...t,
           accountStatus:(allUsers.find(user=>user._id===t.userId)||{}).status||'active',
           accountValidUntil:(allUsers.find(user=>user._id===t.userId)||{}).validUntil||'',
+          pendingReceiptCount:allBookings.filter(row=>row.teacherId===t._id&&['pending_review','revision_required'].includes(row.status)).length,
           teacherGiftQuota: Number(t.teacherGiftQuota || 0),
           teacherGiftHistory: Array.isArray(t.teacherGiftHistory) ? t.teacherGiftHistory : [],
           internal: internals.find((i) => i.teacherId === t._id) || null
