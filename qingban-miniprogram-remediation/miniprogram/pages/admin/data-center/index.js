@@ -15,18 +15,23 @@ Page({
   const query=this.data.query;
   const requestSeq=(this.data.requestSeq||0)+1;
   this.setData({requestSeq,...(reset?{loading:true,loadingMore:false}:{loadingMore:true})});
-  const result=await callCloud('admin',{action:'getDataCenter',pageType,page,pageSize:this.data.pageSize,query});
-  if(requestSeq!==this.data.requestSeq)return;
-  if(pageType!==this.data.pageType||query!==this.data.query){this.setData({loading:false,loadingMore:false});return;}
-  if(result.ok){
-   this.setData({
-    dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},currentStats:(result.categoryStats&&result.categoryStats[pageType])||{},
-    rows:reset?(result.rows||[]):this.data.rows.concat(result.rows||[]),
-    studentRows:result.studentRows||[],teacherRows:result.teacherRows||[],
-    page:result.page||page,total:result.total||0,totalPages:result.totalPages||0
-   });
-  }else wx.showToast({title:result.message||'数据读取失败',icon:'none'});
-  this.setData({loading:false,loadingMore:false});
+  try{
+   const result=await callCloud('admin',{action:'getDataCenter',pageType,page,pageSize:this.data.pageSize,query});
+   if(requestSeq!==this.data.requestSeq)return;
+   if(pageType!==this.data.pageType||query!==this.data.query)return;
+   if(result.ok){
+    this.setData({
+     dataMode:result.dataMode,summary:result.summary||{},categoryStats:result.categoryStats||{},currentStats:(result.categoryStats&&result.categoryStats[pageType])||{},
+     rows:reset?(result.rows||[]):this.data.rows.concat(result.rows||[]),
+     studentRows:result.studentRows||[],teacherRows:result.teacherRows||[],
+     page:result.page||page,total:result.total||0,totalPages:result.totalPages||0
+    });
+   }else wx.showModal({title:'数据中心读取失败',content:result.message||'请检查云函数和数据集合配置',showCancel:false});
+  }catch(error){
+   if(requestSeq===this.data.requestSeq)wx.showModal({title:'数据中心暂时无法打开',content:error.message||'读取数据失败，请检查网络、云函数和数据集合配置',showCancel:false});
+  }finally{
+   if(requestSeq===this.data.requestSeq)this.setData({loading:false,loadingMore:false});
+  }
  },
  onSelectTab(e){const pageType=e.currentTarget.dataset.key;if(!TABS.some(x=>x.key===pageType))return;this.setData({pageType},()=>this.loadData(true));},
  onSearchInput(e){this.setData({query:e.detail.value});},
@@ -62,7 +67,14 @@ Page({
   }});
  },
  onCloseDetail(){this.setData({showDetail:false,detail:null});},
- async onOpenStudent(e){const studentId=e.currentTarget.dataset.id;const result=await callCloud('admin',{action:'getStudentPanelData',studentId});if(!result.ok)return wx.showToast({title:result.message||'学员详情读取失败',icon:'none'});this.setData({studentDetail:result,showStudentDetail:true});},
+ async onOpenStudent(e){
+  const studentId=e.currentTarget.dataset.id;
+  try{
+   const result=await callCloud('admin',{action:'getStudentPanelData',studentId});
+   if(!result.ok)return wx.showModal({title:'学员详情读取失败',content:result.message||'请稍后重试',showCancel:false});
+   this.setData({studentDetail:result,showStudentDetail:true});
+  }catch(error){wx.showModal({title:'学员详情读取失败',content:error.message||'请检查网络和云函数配置',showCancel:false});}
+ },
  onCloseStudent(){this.setData({studentDetail:null,showStudentDetail:false});},
  async onExport(){
   if(this.data.exporting)return;this.setData({exporting:true});
