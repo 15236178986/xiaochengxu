@@ -1,7 +1,8 @@
 const { getParentDeadlineMs } = require('../../../utils/parentDeadline');
 const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=require('../../../utils/api');
 Page({data:{isRealAdmin:false,bookings:[],statusMap:STATUS_MAP,typeMap:TYPE_MAP,reviewReason:'',correctingId:'',correctedLessonLog:{},correctionReason:'',showDetail:false,detailBooking:null},
- onLoad(options){if(options&&options.bookingId)this.pendingBookingId=options.bookingId;},
+ onLoad(options){if(options&&options.bookingId)this.pendingBookingId=options.bookingId;this.dataModeOverride=options&&options.dataMode==='real'?'real':null;},
+ callAdmin(payload){const mode=this.dataModeOverride||(getApp().globalData.dataMode==='demo'?'demo':'real');return callCloud('admin',{...payload,dataMode:mode});},
  onShow(){if(!ensureRole('admin'))return;this.setData({isRealAdmin:isRealAdmin()});this.loadData().then(()=>{if(this.pendingBookingId){const id=this.pendingBookingId;this.pendingBookingId=null;if(this.data.bookings.some(row=>row._id===id))this.onOpenDetail({currentTarget:{dataset:{id}}});}});},
  async loadData(){const r=await callCloud('admin',{action:'listLessonBookings'});if(r.ok){const now=Date.now();this.setData({bookings:(r.bookings||[]).map(b=>{const rd=new Date(b.reviewDeadlineAt||new Date(new Date(b.submittedAt).getTime()+86400000)).getTime(),pd=getParentDeadlineMs(b);return{...b,displayTime:formatDateTime(b.scheduledAt),reviewRemainingText:b.status==='pending_review'?this.remaining(rd-now):'',parentRemainingText:['pending_parent_confirm','pending_confirm'].includes(b.status)?this.remaining(pd===null?NaN:pd-now):''};})});}},
  remaining(ms){if(!Number.isFinite(ms))return'时间待核对';if(ms<=0)return'已超时，等待系统处理';return`剩余${Math.floor(ms/3600000)}小时${Math.floor(ms%3600000/60000)}分`;},
