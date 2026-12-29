@@ -25,31 +25,19 @@ Page({
   onSelectFilter(e){this.setData({activeFilter:e.currentTarget.dataset.filter||'all'},()=>this.applyFilters());},
   onClearSearch(){this.setData({searchKeyword:''},()=>this.applyFilters());},
   async loadData(){
-    const [res,complaintResult]=await Promise.all([
-      callCloud('student',{action:'listMyBookings'}),
-      callCloud('student',{action:'listMyComplaints'})
-    ]);
-    if(res.ok){
-      const byBooking=new Map();
-      (complaintResult.ok?complaintResult.complaints||[]:[]).forEach(row=>{const list=byBooking.get(row.bookingId)||[];list.push(row);byBooking.set(row.bookingId,list);});
-      const bookings=(res.bookings||[]).map(row=>({...row,complaintRecords:byBooking.get(row._id)||[]}));
-      this.setData({rawBookings:bookings},()=>this.refreshPresentation());
-    }
-  },
-  onConfirm(e){const id=e.currentTarget.dataset.id,booking=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(booking,Date.now())){wx.showToast({title:'确认期限已过或当前状态不可确认',icon:'none'});this.loadData();return;}wx.showModal({title:'确认消课',content:'确认本节课程已完成，且课堂记录和回放资料无误？',success:async m=>{if(!m.confirm)return;const latest=this.data.bookings.find(x=>x._id===id);if(!isParentConfirmAvailable(latest,Date.now())){wx.showToast({title:'确认期限已过，等待系统自动消课',icon:'none'});this.loadData();return;}const r=await callCloud('student',{action:'confirmLesson',bookingId:id});if(r.ok){wx.showToast({title:'已确认消课',icon:'success'});this.loadData();}}});},
-  onCancel(e){const id=e.currentTarget.dataset.id;wx.showModal({title:'取消预约',content:'距开课2小时以上可退回正课课时；不足2小时将按爽约规则处理。',success:async m=>{if(!m.confirm)return;const r=await callCloud('student',{action:'cancelBooking',bookingId:id});if(r.ok){wx.showToast({title:r.noShow?'已按爽约规则处理':'已取消预约',icon:'none'});this.loadData();}}});},
-  async onOpenReplay(e){
-    const bookingId=e.currentTarget.dataset.id;
-    const booking=(this.data.bookings||[]).find(row=>row._id===bookingId);
-    if(!booking)return wx.showToast({title:'预约记录不存在',icon:'none'});
-    const res=await callCloud('student',{action:'getReplayAccess',bookingId});
-    if(!res.ok)return wx.showToast({title:res.message||'暂时无法获取回放',icon:'none'});
-    const code=booking.lessonLog&&booking.lessonLog.replayCode;
-    const payload=String(res.url||'')+(code?' 提取码:'+code:'');
-    wx.setClipboardData({data:payload,success:()=>{
-      if(res.warning)wx.showModal({title:'外部回放链接',content:res.warning,showCancel:false});
-      else wx.showToast({title:'临时回放链接已复制',icon:'success'});
-    }});
+    let res;
+    try{res=await callCloud('student',{action:'listMyBookings'});}
+    catch(error){wx.showModal({title:'预约记录读取失败',content:error.message||'请检查网络后重试',showCancel:false});return;}
+    if(!res.ok){wx.showToast({title:res.message||'预约记录读取失败',icon:'none'});return;}
+    let complaintRows=[];
+    try{
+      const complaintResult=await callCloud('student',{action:'listMyComplaints'});
+      if(complaintResult.ok)complaintRows=complaintResult.complaints||[];
+    }catch(_){complaintRows=[];}
+    const byBooking=new Map();
+    complaintRows.forEach(row=>{const list=byBooking.get(row.bookingId)||[];list.push(row);byBooking.set(row.bookingId,list);});
+    const bookings=(res.bookings||[]).map(row=>({...row,complaintRecords:byBooking.get(row._id)||[]}));
+    this.setData({rawBookings:bookings},()=>this.refreshPresentation());
   },
   onOpenComplaint(e){
     const bookingId=e.currentTarget.dataset.id;
