@@ -50,7 +50,14 @@ function filterStudentDataForMode({ student, packages = [], bookings = [], teach
   return { packages: modePackages, bookings: modeBookings };
 }
 
-function filterPublicTeachersForMode(teachers, users, mode) {
+function accountCanReceiveBookings(owner,nowMs=Date.now()){
+  if(!owner||['disabled','expired','deleted'].includes(owner.status))return false;
+  if(!owner.validUntil)return true;
+  const raw=String(owner.validUntil).trim();
+  const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+'T23:59:59.999+08:00':raw);
+  return Number.isFinite(expiry)&&expiry>nowMs;
+}
+function filterPublicTeachersForMode(teachers, users, mode, nowMs=Date.now()) {
   if (mode !== 'real' && mode !== 'demo') throw new Error('invalid data mode: expected real or demo');
   const usersById = indexById(users);
   return (Array.isArray(teachers) ? teachers : []).filter(teacher => {
@@ -61,7 +68,8 @@ function filterPublicTeachersForMode(teachers, users, mode) {
       owner.role === 'teacher' &&
       owner.teacherId === teacher._id &&
       isRecordForMode(teacher, mode) &&
-      isRecordForMode(owner, mode)
+      isRecordForMode(owner, mode) &&
+      accountCanReceiveBookings(owner,nowMs)
     );
   });
 }
@@ -121,6 +129,7 @@ module.exports = {
   isRecordForMode,
   filterStudentDataForMode,
   filterPublicTeachersForMode,
+  accountCanReceiveBookings,
   normalizePreviewMode,
   resolveStudentPreviewAccess
 };
