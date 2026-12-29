@@ -1,5 +1,5 @@
 const cloud = require('wx-server-sdk');
-const { isRealAdminUser, isLoginAllowed } = require('./accessPolicy');
+const { isRealAdminUser, isLoginAllowed, getAccountAccessState } = require('./accessPolicy');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
@@ -23,7 +23,12 @@ exports.main = async (event) => {
       if (user.status === 'deleted') {
         return { ok: false, bound: false, message: '该账号已被管理员从业务列表移除，无法登录。' };
       }
-      if (!isLoginAllowed(user)) {
+      const accessState=getAccountAccessState(user,now);
+      if (!accessState.allowed && ['disabled','expired','invalid_expiry'].includes(accessState.reason)) {
+        const message=accessState.reason==='expired'?'账号有效期已到，请联系管理员续期。':accessState.reason==='invalid_expiry'?'账号有效期配置异常，请联系管理员核对。':'账号已停用，请联系管理员恢复。';
+        return {ok:false,bound:false,message,accountAccess:accessState.reason};
+      }
+      if (!isLoginAllowed(user,now)) {
         return { ok: false, bound: false, message: '示例账号不可登录真实业务，请使用真实账号或管理员预览功能。' };
       }
       let teacherInfo = null;
@@ -48,7 +53,8 @@ exports.main = async (event) => {
           trialQuota: Number(user.trialQuota || 0),
           compTrialQuota: Number(user.compTrialQuota || 0),
           teacherId: user.teacherId || '',
-          status: user.status || 'active'
+          status: user.status || 'active',
+          validUntil: user.validUntil || ''
         },
         teacherInfo
       };
