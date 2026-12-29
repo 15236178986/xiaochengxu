@@ -7,6 +7,7 @@ const {
   isCourseRecord,
   buildDataCenterRows,
   buildDataCenterSummary,
+  buildCategoryStats,
   filterRealRecords
 } = require('../cloudfunctions/dataService/dataCenter');
 
@@ -120,4 +121,16 @@ test('student and teacher directories expose operational summaries without mixin
   assert.equal(teacher.packageCount, 1);
   assert.equal(teacher.remainingLessons, 4);
   assert.equal(buildDataCenterSummary(source).uniqueOrders, 4);
+});
+
+test('dashboard aggregates follow the selected mode while the data-center views remain real-only', () => {
+  const demoSummary = buildDataCenterSummary({ ...source, dataMode: 'demo' });
+  const demoStats = buildCategoryStats({ ...source, dataMode: 'demo' });
+  assert.equal(demoSummary.studentCount, 1);
+  assert.equal(demoSummary.teacherCount, 1);
+  assert.equal(demoSummary.uniqueOrders, 1);
+  assert.equal(demoSummary.packageCount, 1);
+  assert.equal(demoStats.studentOrders.count, 1);
+  assert.equal(demoStats.teacherOrders.count, 1);
+  assert.equal(buildDataCenterRows({ ...source, category: 'studentOrders' }).rows.some(row => row.bookingId === 'bd'), false);
 });
