@@ -171,7 +171,8 @@ Page({
     const type=e.currentTarget.dataset.type;
     const routes={profile:'/pages/admin/teachers/profile/index',courses:'/pages/admin/teachers/courses/index',receipts:'/pages/admin/teachers/receipts/index'};
     if(!id||!routes[type])return;
-    wx.navigateTo({url:routes[type]+'?teacherId='+encodeURIComponent(id)});
+    const mode=this.dataModeOverride||(getApp().globalData.dataMode==='demo'?'demo':'real');
+    wx.navigateTo({url:routes[type]+'?teacherId='+encodeURIComponent(id)+'&dataMode='+mode});
   },
   async loadTeacherProfileMedia(teacher) {
     const images = Array.isArray(teacher.portfolioImages) && teacher.portfolioImages.length
