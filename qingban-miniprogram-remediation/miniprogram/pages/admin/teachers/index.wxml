@@ -10,6 +10,9 @@
       <input class="admin-search-input" placeholder="搜索老师姓名、院校或科目" value="{{searchText}}" bindinput="onSearchInput" confirm-type="search" />
       <text class="admin-search-clear" wx:if="{{searchText}}" bindtap="onClearSearch">清空</text>
     </view>
+    <view class="filter-tabs workspace-tabs">
+      <view wx:for="{{workspaceTabs}}" wx:key="key" data-key="{{item.key}}" bindtap="onSelectWorkspace" class="filter-tab {{workspace===item.key?'active':''}}">{{item.label}}</view>
+    </view>
     <view class="filter-tabs">
       <view wx:for="{{filterTabs}}" wx:key="key" data-key="{{item.key}}" bindtap="onSelectFilter"
         class="filter-tab {{activeFilter === item.key ? 'active' : ''}}">{{item.label}}</view>
