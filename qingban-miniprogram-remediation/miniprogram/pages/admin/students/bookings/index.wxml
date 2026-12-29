@@ -1,0 +1,13 @@
+<view class="page-wrap">
+ <view wx:if="{{detail}}" class="card"><view class="section-title">约课与投诉记录</view>
+ <view class="section-title">约课记录</view><view wx:for="{{detail.bookingRecords}}" wx:key="bookingId" class="data-row">
+  <view class="row-between"><view>{{item.subject}} · {{item.teacherName}}</view><view class="status-tag">{{item.status}}</view></view>
+  <view class="section-sub">约课编号 {{item.bookingId}} · {{item.scheduledAt}} · {{item.lessonTag}}</view>
+ </view>
+ <view class="section-title">独立投诉登记</view><view wx:for="{{detail.complaintRecords}}" wx:key="_id" class="data-row">
+  <view class="row-between"><view>{{item.problemType}}</view><view class="status-tag">{{item.status}}</view></view>
+  <view class="section-sub">教师 {{item.teacherName}} · 约课 {{item.bookingId}}</view><view>{{item.description}}</view><view class="section-sub">提交 {{item.createdAt}} · 处理 {{item.handledAt||'未处理'}}</view><view class="section-sub">处理记录：{{item.resolutionNote||'未记录'}}</view>
+ </view><view wx:if="{{detail.complaintRecords.length===0}}" class="empty-box">暂无投诉记录</view>
+ </view><view wx:elif="{{loading}}" class="card empty-box">正在读取…</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">约课与投诉记录</view></view>
+</view>
