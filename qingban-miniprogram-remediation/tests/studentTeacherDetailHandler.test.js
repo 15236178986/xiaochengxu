@@ -66,7 +66,7 @@ function createDb() {
   const users = [student, teacherUser];
   const teachers = [teacher];
   const packages = [{ _id: 'pkg-1', studentId: student._id, teacherId: teacher._id, status: 'active', isDemo: false, dataOrigin: 'real' }];
-  const bookings = [{ _id:'booking-replay',studentId:student._id,teacherId:teacher._id,packageId:'pkg-1',status:'completed',isDemo:false,dataOrigin:'real',lessonCompletedAt:new Date(Date.now()-86400000).toISOString(),lessonLog:{replayLink:'cloud://env/replay.mp4',replayCode:'1234'} }];
+  const bookings = [{ _id:'booking-replay',studentId:student._id,teacherId:teacher._id,packageId:'pkg-1',status:'completed',isDemo:false,dataOrigin:'real',lessonCompletedAt:new Date(Date.now()-86400000).toISOString(),submittedAt:new Date(Date.now()-86400000).toISOString(),lessonLog:{replayLink:'cloud://env/replay.mp4',replayCode:'1234'} }];
 
   function makeQuery(rows) {
     let criteria = null;
@@ -144,6 +144,7 @@ test('student can fetch a private replay URL only while the seven-day window rem
 test('student replay access rejects expired and unknown completion times before requesting a file URL',async()=>{
   const fixture=createDb();
   fixture.bookings[0].lessonCompletedAt=new Date(Date.now()-8*86400000).toISOString();
+  fixture.bookings[0].submittedAt=new Date(Date.now()-8*86400000).toISOString();
   let calls=0;
   const handler=loadStudentHandler(fixture.db,'student-openid',async()=>{calls++;return{fileList:[]};});
   const expired=await handler.main({action:'getReplayAccess',bookingId:'booking-replay'});
