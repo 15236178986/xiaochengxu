@@ -3,7 +3,7 @@
 const CATEGORY_HEADERS = Object.freeze({
   studentOrders: ['订单编号', '学生编号', '学生姓名', '年级', '教师编号', '教师姓名', '科目', '课时类型', '订单状态', '预约时间', '完成时间', '课时包编号', '课时包总课时', '剩余课时', '回执编号', '回执状态', '课程时长(分钟)', '回放链接', '操作记录数', '操作记录JSON', '回执详情JSON'],
   teacherOrders: ['订单编号', '教师编号', '教师姓名', '学生编号', '学生姓名', '年级', '科目', '课时类型', '订单状态', '预约时间', '完成时间', '课时包编号', '课时包总课时', '剩余课时', '回执编号', '回执状态', '课程时长(分钟)', '回放链接', '操作记录数', '操作记录JSON', '回执详情JSON'],
-  studentCourses: ['课程编号', '学生编号', '学生姓名', '年级', '教师编号', '教师姓名', '科目', '课时类型', '课程状态', '预约时间', '完成时间', '课程时长(分钟)', '知识点/课程信息', '课堂反馈', '学生表现', '课后作业', '回放链接', '课时包编号', '操作记录JSON', '回执详情JSON'],
+  studentCourses: ['课程编号', '学生编号', '学生姓名', '年级', '教师编号', '教师姓名', '科目', '课时类型', '课程状态', '预约时间', '完成时间', '课程时长(分钟)', '回执编号', '知识点/课程信息', '课堂反馈', '学生表现', '课后作业', '回放链接', '课时包编号', '操作记录JSON', '回执详情JSON'],
   teacherCourses: ['课程编号', '教师编号', '教师姓名', '学生编号', '学生姓名', '年级', '科目', '课时类型', '课程状态', '预约时间', '完成时间', '课程时长(分钟)', '知识点/课程信息', '课堂反馈', '学生表现', '课后作业', '回放链接', '课时包编号', '操作记录JSON', '回执详情JSON']
 });
 
@@ -55,7 +55,7 @@ function mapDataCenterExportRows(category, rows) {
       row.bookingId, row.studentId, row.studentName, row.studentGrade,
       row.teacherId, row.teacherName, row.subject, row.quotaType, row.status,
       formatTime(row.scheduledAt), formatTime(row.completedAt),
-      receipt.durationMinutes, receipt.classInfo, receipt.classFeedback,
+      receipt.durationMinutes, row.receiptId, receipt.classInfo, receipt.classFeedback,
       receipt.studentPerformance, receipt.homework, receipt.replayUrl,
       row.packageId, history, receiptJson
     ];
