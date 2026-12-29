@@ -180,6 +180,7 @@ function isAccountExpired(account, nowMs = Date.now()) {
 
 function isAccountLoginAllowed(account, nowMs = Date.now()) {
   if (!account || account.isDeleted === true) return false;
+  if (![ROLES.ADMIN, ROLES.TEACHER, ROLES.STUDENT].includes(account.role)) return false;
   if (account.role === ROLES.ADMIN) return account.status !== 'disabled';
   if (account.status === 'disabled' || account.status === 'expired') return false;
   if (isAccountExpired(account, nowMs)) return false;
