@@ -1,0 +1,23 @@
+<view class="page-wrap">
+ <view class="card">
+  <view class="section-title">回执管理 · {{detail.teacher.name}}</view>
+  <view class="section-sub">全部 {{detail.total}} 条 · 待回执审核 {{detail.pendingReceiptCount}} 条</view>
+  <view class="row filters"><view class="filter-chip {{filter==='all'?'active':''}}" data-filter="all" bindtap="onFilter">全部</view><view class="filter-chip {{filter==='pending'?'active':''}}" data-filter="pending" bindtap="onFilter">待审核</view><view class="filter-chip {{filter==='completed'?'active':''}}" data-filter="completed" bindtap="onFilter">已完成</view></view>
+ </view>
+ <view wx:if="{{loading}}" class="card empty-state">正在读取回执…</view>
+ <view wx:elif="{{rows.length===0}}" class="card empty-state">当前分类暂无回执</view>
+ <view wx:for="{{rows}}" wx:key="bookingId" class="card">
+  <view class="row-between"><view class="row-title">{{item.studentName}} · {{item.subject}}</view><view class="status-tag">{{item.status}}</view></view>
+  <view class="section-sub">约课编号 {{item.bookingId}} · 上课时间 {{item.scheduledAt}}</view>
+  <view class="section-sub">提交 {{item.submittedAt||'未提交'}} · 放行 {{item.releasedAt||'—'}} · 家长确认 {{item.confirmedAt||'—'}}</view>
+  <view wx:if="{{item.lessonLog}}" class="receipt-card">
+   <view class="section-sub">课堂反馈：{{item.lessonLog.feedback||item.lessonLog.classFeedback||'—'}}</view>
+   <view class="section-sub">课堂信息：{{item.lessonLog.knowledgePoints||'—'}}</view>
+   <view class="section-sub">回放链接：{{item.lessonLog.replayLink?'已提交（不在此处展示裸链接）':'未提交'}}</view>
+  </view>
+  <view class="section-sub">历史版本 {{item.lessonLogVersions.length}} 个</view>
+  <view wx:for="{{item.lessonLogVersions}}" wx:key="_id" class="history-row">版本 {{item.version}} · {{item.submittedAt}} · {{item.lessonLog.knowledgePoints||'—'}}</view>
+  <button class="btn btn-primary btn-sm" data-id="{{item.bookingId}}" bindtap="onOpenBooking">打开回执审核与操作</button>
+ </view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">回执管理</view></view>
+</view>
