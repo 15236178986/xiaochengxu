@@ -363,6 +363,28 @@ exports.main = async (event) => {
       return {ok:true,fileID:uploaded.fileID,fileName,count:rows.length,pageType,dataMode};
     }
 
+    if (action === 'getDataClassificationOverview') {
+      const results=await Promise.all(COLLECTIONS.map(name=>getAllRows(db,name)));
+      const source=Object.fromEntries(COLLECTIONS.map((name,index)=>[name,results[index].data||[]]));
+      return {ok:true,...buildDataClassificationOverview(source),checkedAt:nowIso};
+    }
+    if (action === 'exportDataClassificationXlsx') {
+      const results=await Promise.all(COLLECTIONS.map(name=>getAllRows(db,name)));
+      const source=Object.fromEntries(COLLECTIONS.map((name,index)=>[name,results[index].data||[]]));
+      const overview=buildDataClassificationOverview(source);
+      const XLSX=require('xlsx');
+      const headers=['数据集合','记录ID','名称','分类状态','异常原因','isDemo','dataOrigin','创建时间'];
+      const rows=overview.anomalies.map(row=>[row.collection,row.id,row.name,row.mode,row.reason,row.isDemo,row.dataOrigin,row.createdAt]);
+      const worksheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
+      worksheet['!cols']=headers.map(label=>({wch:Math.max(14,label.length*2+4)}));
+      const workbook=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook,worksheet,'未分类与冲突记录');
+      const buffer=XLSX.write(workbook,{type:'buffer',bookType:'xlsx',cellDates:false});
+      const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
+      const uploaded=await cloud.uploadFile({cloudPath:'data-classification-audits/'+Date.now()+'-青伴课堂_数据分类核查_'+datePart+'.xlsx',fileContent:buffer});
+      return {ok:true,fileID:uploaded.fileID,count:rows.length,summary:overview.summary};
+    }
+
     if (action === 'getOperationLogOverview') {
       const allRows = await getModeOperationLogRows(db,dataMode,adminUser);
       const rows = filterOperationLogRows(allRows,event);
