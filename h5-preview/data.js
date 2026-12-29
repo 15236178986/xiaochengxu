@@ -176,6 +176,12 @@ window.QINGBAN_DEMO_DATA = {
       giftCredits: 3,
       intro: "擅长几何压轴拆解与函数图像建模，注重课后错题闭环。",
       tags: ["几何压轴", "函数专项", "错题复盘"],
+      avatarUrl: "",
+      portraitUrl: "",
+      videoLinks: [
+        { id: "vl_01", title: "一次函数与几何综合 10 分钟试讲", url: "https://meeting.tencent.com/demo/lin-math-01", addedAt: "2026-12-20" },
+        { id: "vl_02", title: "全等三角形辅助线思路拆解", url: "https://meeting.tencent.com/demo/lin-math-02", addedAt: "2026-12-24" }
+      ],
       regularRecords: [
         {
           studentId: "stu_01",
@@ -389,6 +395,9 @@ window.QINGBAN_DEMO_DATA = {
       name: "王语桐",
       grade: "八年级",
       status: "active",
+      converted: true,
+      convertedAt: "2026-12-10 14:20",
+      convertedBy: "林知夏",
       validUntil: "2027-06-30",
       trialUsedCount: 3,
       packages: [
@@ -446,6 +455,9 @@ window.QINGBAN_DEMO_DATA = {
       name: "李泽宇",
       grade: "九年级",
       status: "active",
+      converted: true,
+      convertedAt: "2026-12-14 11:00",
+      convertedBy: "林知夏",
       validUntil: "2027-05-31",
       trialUsedCount: 2,
       packages: [
@@ -537,6 +549,9 @@ window.QINGBAN_DEMO_DATA = {
       name: "孙浩然",
       grade: "八年级",
       status: "active",
+      converted: false,
+      convertedAt: "",
+      convertedBy: "",
       validUntil: "2027-04-30",
       trialUsedCount: 2,
       packages: [
@@ -571,6 +586,9 @@ window.QINGBAN_DEMO_DATA = {
       name: "林梓轩",
       grade: "九年级",
       status: "active",
+      converted: true,
+      convertedAt: "2026-12-15 09:30",
+      convertedBy: "顾安宁",
       validUntil: "2027-08-31",
       trialUsedCount: 1,
       packages: [
@@ -598,6 +616,89 @@ window.QINGBAN_DEMO_DATA = {
         }
       ]
     }
+  ,
+    {
+      id: "stu_05",
+      dataMode: "demo",
+      name: "陈予安",
+      grade: "七年级",
+      status: "active",
+      converted: false,
+      convertedAt: "",
+      convertedBy: "",
+      validUntil: "2027-03-31",
+      trialUsedCount: 0,
+      trialTierBreakdown: {
+        freeExp: 1,
+        tier1: 2,
+        tier2: 3
+      },
+      packages: [
+        {
+          packageId: "PKG-20261229-05",
+          dataMode: "demo",
+          teacherId: "tch_01",
+          subject: "数学",
+          title: "七年级数学试课阶梯包（合计 6 节）",
+          createdAt: "2026-12-29 09:10",
+          status: "active",
+          initialTrial: 6,
+          initialComp: 0,
+          initialRegular: 0,
+          totalTrial: 6,
+          totalComp: 0,
+          totalRegular: 0,
+          trialCredits: 6,
+          compCredits: 0,
+          regularCredits: 0,
+          validUntil: "2027-03-31",
+          appendLogs: [
+            { id: "ap_05_0", time: "2026-12-29 09:10", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +6（1+2+3） / 正课课时 +0", note: "新生试课阶梯初始化：免费体验试课 1 节 + 第一阶梯试课 2 节 + 第二阶梯试课 3 节", operator: "陈思远" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "stu_06",
+      dataMode: "demo",
+      name: "林若溪",
+      grade: "八年级",
+      status: "active",
+      converted: true,
+      convertedAt: "2026-12-27 16:40",
+      convertedBy: "林知夏",
+      validUntil: "2027-06-30",
+      trialUsedCount: 3,
+      trialTierBreakdown: {
+        freeExp: 0,
+        tier1: 0,
+        tier2: 3
+      },
+      packages: [
+        {
+          packageId: "PKG-20261227-06",
+          dataMode: "demo",
+          teacherId: "tch_01",
+          subject: "数学",
+          title: "八年级数学已转化待发正课包",
+          createdAt: "2026-12-27 16:40",
+          status: "active",
+          initialTrial: 6,
+          initialComp: 0,
+          initialRegular: 0,
+          totalTrial: 6,
+          totalComp: 0,
+          totalRegular: 0,
+          trialCredits: 3,
+          compCredits: 0,
+          regularCredits: 0,
+          validUntil: "2027-06-30",
+          appendLogs: [
+            { id: "ap_06_0", time: "2026-12-27 16:40", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +6 / 正课课时 +0", note: "老师已标记试课转化成功，等待教务发放正课额度", operator: "陈思远" }
+          ]
+        }
+      ]
+    },
   ],
 
   bookings: [
@@ -629,6 +730,9 @@ window.QINGBAN_DEMO_DATA = {
       creditType: "正课课时",
       dateTime: "2026-12-28 19:00-20:00",
       status: "completed_replay",
+      studentConfirmStatus: "pending",
+      studentConfirmNote: "",
+      studentConfirmedAt: "",
       coverTheme: "theme-math",
       duration: "60 分钟",
       receiptSentAt: "2026-12-28 20:18",
@@ -652,6 +756,9 @@ window.QINGBAN_DEMO_DATA = {
       creditType: "正课课时",
       dateTime: "2026-12-27 15:00-16:00",
       status: "completed_replay",
+      studentConfirmStatus: "pending",
+      studentConfirmNote: "",
+      studentConfirmedAt: "",
       coverTheme: "theme-eng",
       duration: "60 分钟",
       receiptSentAt: "2026-12-27 16:25",
@@ -675,6 +782,9 @@ window.QINGBAN_DEMO_DATA = {
       creditType: "正课课时",
       dateTime: "2026-12-24 19:00-20:00",
       status: "completed_replay",
+      studentConfirmStatus: "normal",
+      studentConfirmNote: "老师讲解很清晰，已收到回放",
+      studentConfirmedAt: "2026-12-25 18:10",
       coverTheme: "theme-math",
       duration: "60 分钟",
       receiptSentAt: "2026-12-24 20:10",
@@ -729,6 +839,9 @@ window.QINGBAN_DEMO_DATA = {
       creditType: "正课课时",
       dateTime: "2026-12-28 19:30-20:30",
       status: "completed_replay",
+      studentConfirmStatus: "pending",
+      studentConfirmNote: "",
+      studentConfirmedAt: "",
       coverTheme: "theme-math",
       duration: "60 分钟",
       receiptSentAt: "2026-12-28 20:40",
@@ -742,6 +855,71 @@ window.QINGBAN_DEMO_DATA = {
     }
   ],
 
+  compRequests: [
+    {
+      id: "cr_01",
+      dataMode: "demo",
+      studentId: "stu_04",
+      studentName: "孙浩然",
+      teacherId: "tch_01",
+      teacherName: "林知夏",
+      reason: "设备异常",
+      qty: 1,
+      note: "试课中段麦克风断连约 15 分钟，申请补偿 1 节试课额度。",
+      status: "pending",
+      rejectReason: "",
+      createdAt: "2026-12-29 10:20",
+      handledAt: "",
+      handler: ""
+    }
+  ],
+  bookingRequests: [
+    {
+      id: "br_01",
+      dataMode: "demo",
+      studentId: "stu_05",
+      studentName: "陈予安",
+      teacherId: "tch_01",
+      teacherName: "林知夏",
+      type: "试课申请",
+      subject: "数学",
+      requestedTime: "2026-12-30 19:00",
+      note: "希望先体验免费体验试课 1 节，梳理一次函数基础。",
+      status: "pending",
+      declineReason: "",
+      createdAt: "2026-12-29 11:05"
+    },
+    {
+      id: "br_02",
+      dataMode: "demo",
+      studentId: "stu_01",
+      studentName: "王语桐",
+      teacherId: "tch_01",
+      teacherName: "林知夏",
+      type: "约课申请",
+      subject: "数学",
+      requestedTime: "2026-12-31 15:00",
+      note: "期末复习串讲，继续上次几何综合专题。",
+      status: "pending",
+      declineReason: "",
+      createdAt: "2026-12-29 13:15"
+    },
+    {
+      id: "rbr_01",
+      dataMode: "real",
+      studentId: "rstu_01",
+      studentName: "林梓轩",
+      teacherId: "rtch_01",
+      teacherName: "顾安宁",
+      type: "约课申请",
+      subject: "数学",
+      requestedTime: "2026-12-31 18:30",
+      note: "继续推进相似三角形压轴题型。",
+      status: "pending",
+      declineReason: "",
+      createdAt: "2026-12-29 14:00"
+    }
+  ],
   complaints: [
     {
       id: "cmp_01",

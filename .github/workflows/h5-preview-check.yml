@@ -177,17 +177,71 @@ jobs:
             const receiptErr = await page.textContent('#receipt-error');
             assert.ok(receiptErr && receiptErr.includes("必填"), "Expected receipt validation error");
 
-            // 8. Student: 16:9 replay modal + 3-element complaint validation
+            // 8. Jump mappings: 总览「在岗授课老师」-> 正常老师; 「待审核老师」-> 审核工作台
+            await page.click('[data-role="admin"]');
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.kpi-card:has-text("在岗授课老师")');
+            const activeTchBody = await page.textContent('.main-content');
+            assert.ok(activeTchBody.includes("林知夏") && activeTchBody.includes("正常老师"), "Expected jump to 教师管理->正常老师");
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.hero-stat-btn:has-text("待审核老师")');
+            const pendingTchBody = await page.textContent('.main-content');
+            assert.ok(pendingTchBody.includes("许嘉言") || pendingTchBody.includes("审核工作台"), "Expected jump to 教师管理->审核工作台");
+
+            // 9. Teacher: 我的资料 video link validation + add; 我的学生 补偿试课额度申请 & approve in admin; 收到的申请 accept
+            await page.click('[data-role="teacher"]');
+            await page.click('.bottom-tabbar [data-subnav="profile"]');
+            await page.fill('#new-video-title', '测试视频');
+            await page.fill('#new-video-url', 'http://invalid.example.com/v');
+            await page.click('[data-action="add-teacher-video"]');
+            const vidErr = await page.textContent('#tch-video-error');
+            assert.ok(vidErr && vidErr.includes("HTTPS"), "Expected HTTPS validation error on video link");
+            await page.fill('#new-video-url', 'https://meeting.tencent.com/demo/test-ok');
+            await page.click('[data-action="add-teacher-video"]');
+            assert.ok((await page.textContent('.main-content')).includes('测试视频'), "Expected added video card");
+
+            await page.click('.bottom-tabbar [data-subnav="students"]');
+            await page.click('[data-action="open-comp-req-modal"][data-student-id="stu_05"]');
+            await page.fill('#comp-req-note', '设备异常测试申请');
+            await page.click('[data-action="confirm-submit-comp-req"]');
+            await page.click('[data-teacher-stu-tab="requests"]');
+            await page.click('[data-action="accept-booking-req"][data-id="br_01"]');
+            assert.ok((await page.textContent('.main-content')).includes('已同意'), "Expected booking request accepted");
+
+            await page.click('[data-role="admin"]');
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.hero-stat-btn:has-text("待审批补偿")');
+            await page.click('[data-action="approve-comp-req"]');
+            assert.ok((await page.textContent('.main-content')).includes('已发放'), "Expected compensation request approved");
+
+            // 10. Student: Tab 4 回执确认 (正常回执 + 投诉建议) & strict 预约正课 gate
             await page.click('[data-role="student"]');
+            const tab4Label = await page.textContent('.bottom-tabbar [data-subnav="complaint"] .tab-label');
+            assert.strictEqual(tab4Label.trim(), "回执确认", "Expected student tab 4 renamed to 回执确认");
+
+            // Test all 3 gate states: stu_05 (unconverted) -> disabled; stu_06 (converted, 0 reg) -> disabled; stu_01 (converted, >0 reg) -> enabled
+            await page.click('.bottom-tabbar [data-subnav="book"]');
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
+            assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected unconverted student blocked from 预约正课");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_06"]');
+            assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected converted 0-credit student blocked from 预约正课");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
+            assert.ok(!(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]')), "Expected converted >0-credit student allowed to 预约正课");
+
             await page.click('.bottom-tabbar [data-subnav="replays"]');
             await page.click('.video-card[data-booking-id="bk_02"]');
             await page.waitForSelector('.modal-sheet');
             await page.click('[data-action="close-modal"]');
 
             await page.click('.bottom-tabbar [data-subnav="complaint"]');
-            await page.click('#submit-complaint-btn');
-            const cmpErr = await page.textContent('#complaint-error');
-            assert.ok(cmpErr && cmpErr.includes("必填"), "Expected complaint validation error");
+            // Confirm bk_02 as 正常回执
+            await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_02"]');
+            assert.ok((await page.textContent('.main-content')).includes('已确认正常'), "Expected bk_02 confirmed normal");
+            // Confirm bk_03 as 投诉建议
+            await page.click('[data-action="pick-receipt-choice"][data-booking-id="bk_03"][data-choice="complaint"]');
+            await page.fill('#rcp-confirm-note-bk_03', '希望增加例题讲解时间');
+            await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_03"]');
+            assert.ok((await page.textContent('.main-content')).includes('已转投诉建议'), "Expected bk_03 converted to complaint");
 
             assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
             await browser.close();

@@ -49,6 +49,12 @@
     lastUndoId: null,
     // Teacher receipt form selection
     selectedReceiptBookingId: null,
+    // Teacher sub-tab
+    teacherStudentsTab: "list", // list | requests
+    // Student perspective switcher (for testing 3 gate states)
+    selectedStudentPerspectiveId: null,
+    // Student receipt confirmation choice map
+    receiptConfirmChoice: {},
     // Student filters
     studentSubjectFilter: "全部",
     // Modal state
@@ -89,6 +95,51 @@
   function modeBookings() { return DATA.bookings.filter((b) => b.dataMode === state.dataMode); }
   function modeComplaints() { return DATA.complaints.filter((c) => c.dataMode === state.dataMode); }
   function modeInvites() { return DATA.invites.filter((i) => i.dataMode === state.dataMode); }
+  function modeCompRequests() { return (DATA.compRequests || []).filter((r) => r.dataMode === state.dataMode); }
+  function modeBookingRequests() { return (DATA.bookingRequests || []).filter((r) => r.dataMode === state.dataMode); }
+
+  function pendingCompReqCount() {
+    return modeCompRequests().filter((r) => r.status === "pending").length;
+  }
+
+  function pendingBookingReqCount() {
+    const t = currentTeacher();
+    if (!t) return 0;
+    return modeBookingRequests().filter((r) => r.teacherId === t.id && r.status === "pending").length;
+  }
+
+  function pendingReceiptConfirmCount() {
+    const s = currentStudent();
+    if (!s) return 0;
+    return modeBookings().filter((b) => b.studentId === s.id && b.status === "completed_replay" && (b.studentConfirmStatus || "pending") === "pending").length;
+  }
+
+  function pendingAdminReceiptsCount() {
+    return modeBookings().filter((b) => b.status === "pending_receipt").length;
+  }
+
+  function studentCreditSummary(s) {
+    if (!s) return { trial: 0, comp: 0, regular: 0, canBookRegular: false, gateReason: "" };
+    const trial = (s.packages || []).reduce((a, p) => a + (p.trialCredits || 0), 0);
+    const comp = (s.packages || []).reduce((a, p) => a + (p.compCredits || 0), 0);
+    const regular = (s.packages || []).reduce((a, p) => a + (p.regularCredits || 0), 0);
+    const converted = Boolean(s.converted);
+    const canBookRegular = converted && regular > 0;
+    let gateReason = "";
+    if (!converted) {
+      gateReason = "当前处于试课阶段，需老师标记转化成功并由教务发放正课额度后开放预约正课";
+    } else if (regular <= 0) {
+      gateReason = "已转化成功，等待教务发放正课额度";
+    }
+    return { trial, comp, regular, converted, canBookRegular, gateReason };
+  }
+
+  function teacherAvatarInner(t) {
+    if (t && t.avatarUrl) {
+      return `<img class="avatar-img" src="${esc(t.avatarUrl)}" alt="${esc(t.name)}" />`;
+    }
+    return esc(t && t.name ? t.name.slice(0, 1) : "师");
+  }
 
   function currentTeacher() {
     const list = modeTeachers().filter((t) => t.status === "active");
@@ -98,6 +149,10 @@
 
   function currentStudent() {
     const list = modeStudents();
+    if (state.selectedStudentPerspectiveId) {
+      const picked = list.find((s) => s.id === state.selectedStudentPerspectiveId);
+      if (picked) return picked;
+    }
     const preferred = state.dataMode === "real" ? DATA.currentRealStudentId : DATA.currentStudentId;
     return list.find((s) => s.id === preferred) || list[0] || null;
   }
@@ -278,19 +333,19 @@
         { key: "accounts", label: "账号", icon: ICONS.accounts, badge: 0 },
         { key: "teachers", label: "教师", icon: ICONS.teachers, badge: pendingTeacherCount() },
         { key: "students", label: "学生", icon: ICONS.students, badge: 0 },
-        { key: "data", label: "数据", icon: ICONS.data, badge: anomalyCount() }
+        { key: "data", label: "数据", icon: ICONS.data, badge: anomalyCount() + pendingCompReqCount() }
       ],
       teacher: [
         { key: "workbench", label: "工作台", icon: ICONS.workbench, badge: 0 },
         { key: "receipts", label: "待回执", icon: ICONS.receipts, badge: pendingReceiptCount() },
-        { key: "students", label: "我的学生", icon: ICONS.students, badge: 0 },
-        { key: "profile", label: "我的", icon: ICONS.accounts, badge: 0 }
+        { key: "students", label: "我的学生", icon: ICONS.students, badge: pendingBookingReqCount() },
+        { key: "profile", label: "我的资料", icon: ICONS.accounts, badge: 0 }
       ],
       student: [
         { key: "book", label: "约课", icon: ICONS.book, badge: 0 },
         { key: "courses", label: "课程", icon: ICONS.courses, badge: 0 },
         { key: "replays", label: "回放", icon: ICONS.replays, badge: 0 },
-        { key: "complaint", label: "投诉", icon: ICONS.complaint, badge: 0 }
+        { key: "complaint", label: "回执确认", icon: ICONS.complaint, badge: pendingReceiptConfirmCount() }
       ]
     };
 
@@ -333,19 +388,23 @@
           </div>
           <span class="hero-tag">${modeLabel}</span>
         </div>
-        <div class="hero-stats">
-          <div>
+        <div class="hero-stats four-col">
+          <button class="hero-stat-btn" data-action="jump-admin" data-target="teachers" data-teacher-tab="pending">
             <div class="hero-stat-label">待审核老师</div>
             <div class="hero-stat-val">${pendingTch}</div>
-          </div>
-          <div>
+          </button>
+          <button class="hero-stat-btn" data-action="jump-admin" data-target="teachers" data-teacher-tab="active">
+            <div class="hero-stat-label">待回执</div>
+            <div class="hero-stat-val">${pendingAdminReceiptsCount()}</div>
+          </button>
+          <button class="hero-stat-btn" data-action="jump-admin" data-target="data" data-data-tab="approvals">
+            <div class="hero-stat-label">待审批补偿</div>
+            <div class="hero-stat-val">${pendingCompReqCount()}</div>
+          </button>
+          <button class="hero-stat-btn" data-action="jump-admin" data-target="data" data-data-tab="pools" data-pool="anomaly">
             <div class="hero-stat-label">异常未分类</div>
             <div class="hero-stat-val">${anom}</div>
-          </div>
-          <div>
-            <div class="hero-stat-label">待办投诉</div>
-            <div class="hero-stat-val">${openCmp}</div>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -353,22 +412,22 @@
         <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="teachers" data-teacher-tab="active">
           <div class="kpi-label">在岗授课老师</div>
           <div class="kpi-value">${activeTeachers}</div>
-          <div class="kpi-foot">${modeLabel} · 点击管理</div>
+          <div class="kpi-foot">${modeLabel} · 正常老师</div>
         </button>
         <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="students">
           <div class="kpi-label">活跃在读学生</div>
           <div class="kpi-value">${activeStudents}</div>
           <div class="kpi-foot">共关联 ${totalPackages} 个课程包</div>
         </button>
-        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="data" data-data-tab="pools" data-pool="${state.dataMode}">
-          <div class="kpi-label">7 天有效回放</div>
-          <div class="kpi-value">${bookings.filter((b) => b.status === "completed_replay").length}</div>
-          <div class="kpi-foot">锚定回执发送时间</div>
+        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="data" data-data-tab="ops">
+          <div class="kpi-label">待处理投诉/回执反馈</div>
+          <div class="kpi-value">${openCmp}</div>
+          <div class="kpi-foot ${openCmp > 0 ? "warn" : ""}">点击进入处理队列</div>
         </button>
         <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="data" data-data-tab="logs">
           <div class="kpi-label">操作审计记录</div>
           <div class="kpi-value">${DATA.operationLogs.length}</div>
-          <div class="kpi-foot ${anom > 0 ? "warn" : ""}">${anom > 0 ? `${anom} 条异常待治理` : "数据池状态健康"}</div>
+          <div class="kpi-foot">${bookings.filter((b) => b.status === "completed_replay").length} 节 7 天有效回放</div>
         </button>
       </div>
 
@@ -889,12 +948,14 @@
       </div>
 
       <div class="seg-control">
-        <button class="seg-btn ${state.dataMainTab === "pools" ? "active" : ""}" data-data-main-tab="pools">数据池治理 ${cAnom > 0 ? `<span class="seg-count" style="background:#FEE2E2;color:#991B1B;">${cAnom}</span>` : ""}</button>
-        <button class="seg-btn ${state.dataMainTab === "logs" ? "active" : ""}" data-data-main-tab="logs">操作记录 <span class="seg-count">${DATA.operationLogs.length}</span></button>
+        <button class="seg-btn ${state.dataMainTab === "pools" ? "active" : ""}" data-data-main-tab="pools">数据池 ${cAnom > 0 ? `<span class="seg-count" style="background:#FEE2E2;color:#991B1B;">${cAnom}</span>` : ""}</button>
+        <button class="seg-btn ${state.dataMainTab === "approvals" ? "active" : ""}" data-data-main-tab="approvals">补偿审批 ${pendingCompReqCount() > 0 ? `<span class="seg-count" style="background:#FEE2E2;color:#991B1B;">${pendingCompReqCount()}</span>` : ""}</button>
         <button class="seg-btn ${state.dataMainTab === "ops" ? "active" : ""}" data-data-main-tab="ops">邀请/投诉</button>
+        <button class="seg-btn ${state.dataMainTab === "logs" ? "active" : ""}" data-data-main-tab="logs">日志</button>
       </div>
 
       ${state.dataMainTab === "pools" ? renderDataPoolsView(cReal, cDemo, cAnom, cArch)
+        : state.dataMainTab === "approvals" ? renderCompApprovalsView()
         : state.dataMainTab === "logs" ? renderAuditLogsView()
         : renderInvitesAndComplaintsView()}
     `;
@@ -1044,6 +1105,46 @@
           `;
         }).join("")}
         ${list.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无匹配操作记录</div></div></div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderCompApprovalsView() {
+    const reqs = modeCompRequests();
+    const pendingCount = reqs.filter((r) => r.status === "pending").length;
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">补偿试课额度审批列表（${state.dataMode === "real" ? "真实" : "演示"}）</h3>
+            <div class="card-subtitle">老师端提交申请 → 教务同意后自动发放至学生补偿试课额度</div>
+          </div>
+          <span class="pill ${pendingCount > 0 ? "pill-amber" : "pill-teal"}">待审批 ${pendingCount}</span>
+        </div>
+        <div class="list-stack">
+          ${reqs.map((r) => `
+            <div class="card card-tight" style="background:var(--surface-muted);margin:0;">
+              <div class="card-header" style="margin-bottom:4px;">
+                <div>
+                  <div class="row-title">${esc(r.studentName)} <span class="pill pill-blue">${esc(r.reason)}</span> <span class="pill pill-amber">+${r.qty} 节</span></div>
+                  <div class="row-meta num">申请人：${esc(r.teacherName)} · ${esc(r.createdAt)}</div>
+                </div>
+                <span class="pill ${r.status === "pending" ? "pill-amber" : r.status === "approved" ? "pill-teal" : "pill-gray"}">
+                  ${r.status === "pending" ? "待审批" : r.status === "approved" ? "已发放" : r.status === "withdrawn" ? "已撤回" : "已驳回"}
+                </span>
+              </div>
+              <div style="font-size:12px;color:var(--text-2);margin:4px 0 6px;">${esc(r.note)}</div>
+              ${r.status === "rejected" && r.rejectReason ? `<div class="notice rose" style="margin-bottom:6px;padding:6px 8px;">驳回原因：${esc(r.rejectReason)}</div>` : ""}
+              ${r.status === "pending" ? `
+                <div class="action-wrap">
+                  <button class="btn btn-primary btn-xs" data-action="approve-comp-req" data-id="${r.id}">同意并发放额度</button>
+                  <button class="btn btn-danger-soft btn-xs" data-action="open-reject-comp-modal" data-id="${r.id}">驳回</button>
+                </div>
+              ` : `<div class="row-meta num">${r.handledAt ? `处理时间：${esc(r.handledAt)} · ${esc(r.handler || "陈思远")}` : ""}</div>`}
+            </div>
+          `).join("")}
+          ${reqs.length === 0 ? `<div class="empty-desc">当前数据池暂无补偿试课额度申请。</div>` : ""}
+        </div>
       </div>
     `;
   }
@@ -1264,60 +1365,186 @@
     if (sub === "students") {
       // Teacher view: total credits ONLY, NEVER expose admin append logs!
       const linked = modeStudents().filter((s) => s.packages.some((p) => p.teacherId === t.id));
+      const incoming = modeBookingRequests().filter((r) => r.teacherId === t.id);
+      const pendingIn = incoming.filter((r) => r.status === "pending").length;
+      const myCompReqs = modeCompRequests().filter((r) => r.teacherId === t.id);
       return `
         <div class="section-bar">
           <h3 class="section-heading">我的学生</h3>
           <span class="section-meta num">${linked.length} 人</span>
         </div>
-        <div class="notice">仅展示学生当前可用总课时构成，管理端内部追加流水不对老师端展示。</div>
-        <div class="list-stack">
-          ${linked.map((s) => {
-            const pkgs = s.packages.filter((p) => p.teacherId === t.id);
-            const tTri = pkgs.reduce((a, p) => a + p.trialCredits, 0);
-            const tCmp = pkgs.reduce((a, p) => a + p.compCredits, 0);
-            const tReg = pkgs.reduce((a, p) => a + p.regularCredits, 0);
-            return `
+
+        <div class="seg-control">
+          <button class="seg-btn ${state.teacherStudentsTab === "list" ? "active" : ""}" data-teacher-stu-tab="list">学生列表 <span class="seg-count">${linked.length}</span></button>
+          <button class="seg-btn ${state.teacherStudentsTab === "requests" ? "active" : ""}" data-teacher-stu-tab="requests">收到的申请 ${pendingIn > 0 ? `<span class="seg-count" style="background:#FEE2E2;color:#991B1B;">${pendingIn}</span>` : `<span class="seg-count">${incoming.length}</span>`}</button>
+        </div>
+
+        ${state.teacherStudentsTab === "requests" ? `
+          <div class="list-stack">
+            ${incoming.map((req) => `
               <div class="card card-tight">
-                <div class="card-header" style="margin-bottom:8px;">
-                  <div class="row-left">
-                    <div class="avatar sm blue">${esc(s.name.slice(0, 1))}</div>
-                    <div>
-                      <div class="row-title">${esc(s.name)} <span class="pill pill-gray">${esc(s.grade)}</span></div>
-                      <div class="row-meta">${esc(t.subject)}课程 · 有效期至 ${esc(s.validUntil)}</div>
+                <div class="card-header" style="margin-bottom:6px;">
+                  <div>
+                    <div class="row-title">${esc(req.studentName)} <span class="pill ${req.type === "试课申请" ? "pill-blue" : "pill-teal"}">${esc(req.type)}</span></div>
+                    <div class="row-meta num">${esc(req.subject)} · 期望时间 ${esc(req.requestedTime)}</div>
+                  </div>
+                  <span class="pill ${req.status === "pending" ? "pill-amber" : req.status === "accepted" ? "pill-teal" : "pill-gray"}">
+                    ${req.status === "pending" ? "待处理" : req.status === "accepted" ? "已同意" : "已婉拒"}
+                  </span>
+                </div>
+                <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">${esc(req.note || "无附加备注")}</div>
+                ${req.status === "declined" && req.declineReason ? `<div class="notice rose" style="padding:6px 8px;margin-bottom:6px;">婉拒原因：${esc(req.declineReason)}</div>` : ""}
+                ${req.status === "pending" ? `
+                  <div class="action-wrap">
+                    <button class="btn btn-primary btn-xs" data-action="accept-booking-req" data-id="${req.id}">同意</button>
+                    <button class="btn btn-danger-soft btn-xs" data-action="open-decline-req-modal" data-id="${req.id}">婉拒</button>
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")}
+            ${incoming.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无收到的试课/约课申请</div></div></div>` : ""}
+          </div>
+        ` : `
+          <div class="notice">仅展示学生当前可用总课时构成；老师可在任意试课节点标记转化成功，或发起补偿试课额度申请。</div>
+          <div class="list-stack">
+            ${linked.map((s) => {
+              const pkgs = s.packages.filter((p) => p.teacherId === t.id);
+              const tTri = pkgs.reduce((a, p) => a + p.trialCredits, 0);
+              const tCmp = pkgs.reduce((a, p) => a + p.compCredits, 0);
+              const tReg = pkgs.reduce((a, p) => a + p.regularCredits, 0);
+              const stCompReqs = myCompReqs.filter((r) => r.studentId === s.id);
+              return `
+                <div class="card card-tight">
+                  <div class="card-header" style="margin-bottom:8px;">
+                    <div class="row-left">
+                      <div class="avatar sm blue">${esc(s.name.slice(0, 1))}</div>
+                      <div>
+                        <div class="row-title">${esc(s.name)} <span class="pill pill-gray">${esc(s.grade)}</span> <span class="pill ${s.converted ? "pill-teal" : "pill-amber"}">${s.converted ? "已转化" : "试课中"}</span></div>
+                        <div class="row-meta">${esc(t.subject)}课程 · 有效期至 ${esc(s.validUntil)}</div>
+                      </div>
                     </div>
                   </div>
+                  <div class="stat-strip">
+                    <div class="stat-tile"><div class="stat-num">${tTri}</div><div class="stat-lbl">试课额度</div></div>
+                    <div class="stat-tile amber"><div class="stat-num">${tCmp}</div><div class="stat-lbl">补偿试课额度</div></div>
+                    <div class="stat-tile accent"><div class="stat-num">${tReg}</div><div class="stat-lbl">正课课时</div></div>
+                  </div>
+                  <div class="action-wrap" style="margin-top:8px;">
+                    <button class="btn btn-soft btn-xs" data-action="open-comp-req-modal" data-student-id="${s.id}">申请补偿试课额度</button>
+                    <button class="btn ${s.converted ? "btn-outline" : "btn-primary"} btn-xs" data-action="toggle-student-converted" data-student-id="${s.id}">
+                      ${s.converted ? "撤销转化标记" : "标记试课转化成功"}
+                    </button>
+                  </div>
+                  ${stCompReqs.length > 0 ? `
+                    <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">
+                      ${stCompReqs.slice(0, 2).map((cr) => `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--surface-muted);border-radius:8px;padding:6px 8px;font-size:11.5px;">
+                          <span>补偿申请：${esc(cr.reason)} +${cr.qty} 节（${cr.status === "pending" ? "审批中" : cr.status === "approved" ? "已发放" : cr.status === "withdrawn" ? "已撤回" : "已驳回"}）</span>
+                          ${cr.status === "pending" ? `<button class="btn btn-danger-soft btn-xs" data-action="withdraw-comp-req" data-id="${cr.id}">撤回</button>` : ""}
+                        </div>
+                      `).join("")}
+                    </div>
+                  ` : ""}
                 </div>
-                <div class="stat-strip">
-                  <div class="stat-tile"><div class="stat-num">${tTri}</div><div class="stat-lbl">试课额度</div></div>
-                  <div class="stat-tile amber"><div class="stat-num">${tCmp}</div><div class="stat-lbl">补偿试课额度</div></div>
-                  <div class="stat-tile accent"><div class="stat-num">${tReg}</div><div class="stat-lbl">正课课时</div></div>
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
+              `;
+            }).join("")}
+          </div>
+        `}
       `;
     }
 
+    const vLinks = t.videoLinks || [];
     return `
+      <div class="section-bar">
+        <h3 class="section-heading">我的资料</h3>
+        <span class="section-meta">${esc(t.level)} 级教师</span>
+      </div>
+
       <div class="card">
-        <div class="card-header">
-          <div class="row-left">
-            <div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>
-            <div>
-              <h3 class="card-title">${esc(t.name)}</h3>
-              <div class="card-subtitle">${esc(t.school)}</div>
-            </div>
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3 class="card-title">形象展示与本地上传</h3>
+          <span class="pill pill-gray">PNG/JPG/WebP ≤ 2MB</span>
+        </div>
+        <div class="upload-row">
+          <div class="upload-box">
+            ${t.avatarUrl
+              ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="头像预览" />`
+              : `<div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>`}
+            <div style="font-size:12px;font-weight:600;">头像</div>
+            <label class="btn btn-soft btn-xs" style="cursor:pointer;">
+              上传头像
+              <input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-avatar-input" />
+            </label>
           </div>
-          <span class="pill pill-blue">${esc(t.level)} 级教师</span>
+          <div class="upload-box">
+            ${t.portraitUrl
+              ? `<img class="upload-preview-portrait" src="${esc(t.portraitUrl)}" alt="形象照预览" />`
+              : `<div class="upload-preview-portrait" style="display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11.5px;background:#fff;">未上传形象照</div>`}
+            <div style="font-size:12px;font-weight:600;">形象照</div>
+            <label class="btn btn-soft btn-xs" style="cursor:pointer;">
+              上传形象照
+              <input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-portrait-input" />
+            </label>
+          </div>
         </div>
-        <div class="kv-list">
-          <div class="kv-row"><span class="kv-key">主授科目</span><span class="kv-val">${esc(t.subject)}</span></div>
-          <div class="kv-row"><span class="kv-key">授课年级</span><span class="kv-val">${esc(t.grades.join(" / "))}</span></div>
-          <div class="kv-row"><span class="kv-key">当前等级</span><span class="kv-val">${esc(t.level)} 级（A / B / C / D）</span></div>
-          <div class="kv-row"><span class="kv-key">剩余赠课额度</span><span class="kv-val num">${t.giftCredits} 节</span></div>
-          <div class="kv-row"><span class="kv-key">待上课预约</span><span class="kv-val num">${upcoming.length} 节</span></div>
+        <div class="field-error" id="tch-upload-error"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3 class="card-title">个人资料编辑</h3>
+          <span class="pill pill-blue">${esc(t.level)} 级</span>
         </div>
+        <div class="form-group">
+          <label class="form-label">教师姓名</label>
+          <input class="input" id="prof-name" type="text" value="${esc(t.name)}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">主授科目</label>
+          <input class="input" id="prof-subject" type="text" value="${esc(t.subject)}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">授课年级（斜杠或逗号分隔）</label>
+          <input class="input" id="prof-grades" type="text" value="${esc((t.grades || []).join("、"))}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">优势标签（逗号分隔）</label>
+          <input class="input" id="prof-tags" type="text" value="${esc((t.tags || []).join("、"))}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">教学简介</label>
+          <textarea class="textarea" id="prof-intro">${esc(t.intro || "")}</textarea>
+        </div>
+        <button class="btn btn-primary btn-block" data-action="save-teacher-profile">保存个人资料</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3 class="card-title">授课视频链接</h3>
+          <span class="section-meta num">${vLinks.length} 条</span>
+        </div>
+        <div class="list-stack" style="margin-bottom:10px;">
+          ${vLinks.map((v) => `
+            <div class="video-link-card">
+              <div class="video-link-info">
+                <div class="video-link-title">${esc(v.title)}</div>
+                <div class="video-link-meta num">已绑定加密 HTTPS 试讲链接 · ${esc(v.addedAt || TODAY)}</div>
+              </div>
+              <button class="btn btn-danger-soft btn-xs" data-action="delete-teacher-video" data-id="${v.id}">删除</button>
+            </div>
+          `).join("")}
+          ${vLinks.length === 0 ? `<div class="empty-desc">暂无授课视频链接，请在下方添加。</div>` : ""}
+        </div>
+        <div class="field-error" id="tch-video-error"></div>
+        <div class="form-group">
+          <label class="form-label">视频标题<span class="req-star">*</span></label>
+          <input class="input" id="new-video-title" type="text" placeholder="例如：二次函数压轴题 8 分钟试讲" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">HTTPS 试讲视频链接<span class="req-star">*</span></label>
+          <input class="input" id="new-video-url" type="url" placeholder="https://meeting.tencent.com/..." />
+        </div>
+        <button class="btn btn-soft btn-block" data-action="add-teacher-video">添加授课视频链接</button>
       </div>
     `;
   }
@@ -1333,6 +1560,18 @@
     const replays = bookings.filter((b) => b.status === "completed_replay");
     const upcoming = bookings.filter((b) => b.status === "upcoming");
 
+    const allModeStudents = modeStudents();
+    const creditSum = studentCreditSummary(s);
+    const stuSwitcherBar = allModeStudents.length > 1 ? `
+      <div class="stu-switcher" aria-label="切换学生视角">
+        ${allModeStudents.filter((st) => ["stu_05", "stu_06", "stu_01"].includes(st.id) || st.id === s.id).map((st) => {
+          const sm = studentCreditSummary(st);
+          const tag = !sm.converted ? "未转化" : sm.regular > 0 ? "有正课" : "待发正课";
+          return `<button class="chip ${st.id === s.id ? "active" : ""}" data-action="switch-student-perspective" data-student-id="${st.id}">${esc(st.name)} · ${tag}</button>`;
+        }).join("")}
+      </div>
+    ` : "";
+
     if (sub === "book") {
       const subjects = ["全部", "数学", "英语", "物理"];
       const list = modeTeachers().filter((t) => t.status === "active" && t.listed !== false && (state.studentSubjectFilter === "全部" || t.subject === state.studentSubjectFilter));
@@ -1340,6 +1579,27 @@
         <div class="section-bar">
           <h3 class="section-heading">预约老师</h3>
           <span class="section-meta">${esc(s.name)} · ${esc(s.grade)}</span>
+        </div>
+
+        ${stuSwitcherBar}
+
+        <div class="card card-tight" style="margin-bottom:10px;">
+          <div class="card-header" style="margin-bottom:4px;">
+            <span style="font-size:13px;font-weight:700;">试课阶梯额度（合计 6 节试课额度）</span>
+            <span class="pill ${creditSum.converted ? "pill-teal" : "pill-amber"}">${creditSum.converted ? "已转化" : "试课阶段"}</span>
+          </div>
+          <div class="tier-ladder">
+            <div class="tier-step"><div class="tier-step-num">1 节</div><div class="tier-step-lbl">免费体验试课</div></div>
+            <div class="tier-step"><div class="tier-step-num">2 节</div><div class="tier-step-lbl">第一阶梯试课</div></div>
+            <div class="tier-step"><div class="tier-step-num">3 节</div><div class="tier-step-lbl">第二阶梯试课</div></div>
+          </div>
+          <div class="row-meta num" style="margin-top:7px;">当前剩余：试课额度 ${creditSum.trial} 节 · 补偿试课额度 ${creditSum.comp} 节 · 正课课时 ${creditSum.regular} 节</div>
+        </div>
+
+        <div class="gate-banner ${creditSum.canBookRegular ? "ready" : ""}" id="regular-gate-banner">
+          ${creditSum.canBookRegular
+            ? `已满足正课预约条件（已转化成功且正课课时 ${creditSum.regular} 节），可自由预约试课或正课。`
+            : esc(creditSum.gateReason)}
         </div>
 
         <div class="chip-row">
@@ -1350,7 +1610,7 @@
           ${list.map((t) => `
             <div class="teacher-showcase">
               <div class="row-left">
-                <div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>
+                <div class="avatar ${esc(t.avatarBg)}">${teacherAvatarInner(t)}</div>
                 <div class="row-main">
                   <div class="row-title">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-teal">${esc(t.subject)}</span></div>
                   <div class="row-meta">${esc(t.school)}</div>
@@ -1360,7 +1620,7 @@
               <div class="tag-row">${t.tags.map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}${t.grades.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
               <div class="btn-row">
                 <button class="btn btn-soft btn-sm" data-action="open-book-modal" data-teacher-id="${t.id}" data-credit-type="试课额度">预约试课</button>
-                <button class="btn btn-primary btn-sm" data-action="open-book-modal" data-teacher-id="${t.id}" data-credit-type="正课课时">预约正课</button>
+                <button class="btn btn-primary btn-sm" ${creditSum.canBookRegular ? "" : "disabled"} data-action="open-book-modal" data-teacher-id="${t.id}" data-credit-type="正课课时">预约正课</button>
               </div>
             </div>
           `).join("")}
@@ -1455,49 +1715,60 @@
       `;
     }
 
-    const selectableBookings = bookings;
+    const myReceipts = bookings.filter((b) => b.status === "completed_replay");
+    const pendingConfirms = myReceipts.filter((b) => (b.studentConfirmStatus || "pending") === "pending").length;
     const myComplaints = modeComplaints().filter((c) => c.studentId === s.id);
     return `
       <div class="section-bar">
-        <h3 class="section-heading">课程投诉</h3>
-        <span class="section-meta">仅学生端可提交</span>
+        <h3 class="section-heading">回执确认</h3>
+        <span class="section-meta num">待确认 ${pendingConfirms} 节</span>
+      </div>
+      ${stuSwitcherBar}
+      <div class="notice teal" style="margin-bottom:10px;">老师发送回执后，请在下方二选一确认：<strong>正常回执</strong>（归档完成）或 <strong>投诉建议</strong>（自动关联课程与老师进入教务队列）。</div>
+
+      <div class="list-stack">
+        ${myReceipts.map((b) => {
+          const st = b.studentConfirmStatus || "pending";
+          const picked = state.receiptConfirmChoice[b.id] || "normal";
+          return `
+            <div class="card card-tight">
+              <div class="card-header" style="margin-bottom:6px;">
+                <div>
+                  <div class="row-title">${esc(b.lessonTitle)}</div>
+                  <div class="row-meta num">${esc(b.teacherName)} · ${esc(b.subject)} · ${esc(b.dateTime)}</div>
+                </div>
+                <span class="pill ${st === "pending" ? "pill-amber" : st === "normal" ? "pill-teal" : "pill-rose"}">
+                  ${st === "pending" ? "待确认" : st === "normal" ? "已确认正常" : "已转投诉建议"}
+                </span>
+              </div>
+              <div style="margin-bottom:8px;">
+                <button class="btn btn-outline btn-xs" data-action="open-replay-modal" data-booking-id="${b.id}">查看 16:9 回放与提取码</button>
+              </div>
+              ${st === "pending" ? `
+                <div class="choice-grid">
+                  <button class="choice-btn normal ${picked === "normal" ? "active" : ""}" data-action="pick-receipt-choice" data-booking-id="${b.id}" data-choice="normal">正常回执</button>
+                  <button class="choice-btn complaint ${picked === "complaint" ? "active" : ""}" data-action="pick-receipt-choice" data-booking-id="${b.id}" data-choice="complaint">投诉建议</button>
+                </div>
+                <div class="field-error" id="rcp-confirm-err-${b.id}"></div>
+                <textarea class="textarea" id="rcp-confirm-note-${b.id}" style="min-height:60px;margin-bottom:8px;" placeholder="${picked === "normal" ? "可选填写学习收获或确认备注" : "请描述具体问题或改进建议（必填）"}"></textarea>
+                <button class="btn btn-primary btn-block btn-sm" data-action="submit-receipt-confirm" data-booking-id="${b.id}">
+                  ${picked === "normal" ? "确认正常回执" : "提交投诉建议"}
+                </button>
+              ` : `
+                <div class="notice" style="padding:7px 9px;font-size:12px;">
+                  <div><strong>确认结果：</strong>${st === "normal" ? "正常回执" : "投诉建议"} · ${esc(b.studentConfirmedAt || "")}</div>
+                  ${b.studentConfirmNote ? `<div style="margin-top:3px;">${esc(b.studentConfirmNote)}</div>` : ""}
+                </div>
+              `}
+            </div>
+          `;
+        }).join("")}
+        ${myReceipts.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无待确认回执</div><div class="empty-desc">老师完成授课并提交回执后将自动出现在这里。</div></div></div>` : ""}
       </div>
 
-      <div class="card">
-        <div class="card-subtitle" style="margin-bottom:10px;">三要素必填：选择具体课程预约（自动绑定授课老师）→ 问题分类 → 问题描述。</div>
-        <div class="field-error" id="complaint-error"></div>
-
-        <div class="form-group">
-          <label class="form-label">1. 选择课程预约<span class="req-star">*</span></label>
-          <select class="select" id="cmp-booking">
-            <option value="">请选择要反馈的课程…</option>
-            ${selectableBookings.map((b) => `<option value="${b.id}">${esc(b.dateTime.slice(0, 10))} ${esc(b.subject)} · ${esc(b.lessonTitle)}（${esc(b.teacherName)}）</option>`).join("")}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">自动绑定老师</label>
-          <input class="input" id="cmp-teacher-display" type="text" readonly value="" placeholder="选择课程后自动填入" style="background:var(--surface-muted);" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">2. 问题分类<span class="req-star">*</span></label>
-          <select class="select" id="cmp-category">
-            <option value="">请选择问题分类…</option>
-            <option value="迟到/缺勤">迟到 / 缺勤</option>
-            <option value="课堂质量/进度">课堂质量 / 进度</option>
-            <option value="回放/回执异常">回放 / 回执异常</option>
-            <option value="设备/网络问题">设备 / 网络问题</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">3. 问题描述<span class="req-star">*</span></label>
-          <textarea class="textarea" id="cmp-desc" placeholder="请描述具体时间点或遇到的问题，方便教务快速核实"></textarea>
-        </div>
-        <button class="btn btn-primary btn-block" id="submit-complaint-btn" data-action="submit-complaint">提交投诉工单</button>
-      </div>
-
-      <div class="card">
+      <div class="card" style="margin-top:12px;">
         <div class="card-header">
-          <h3 class="card-title">我的提交记录</h3>
+          <h3 class="card-title">我的投诉建议记录</h3>
           <span class="section-meta num">${myComplaints.length} 条</span>
         </div>
         <div class="list-stack">
@@ -1512,7 +1783,7 @@
               ${c.status !== "已办结" ? `<button class="btn btn-danger-soft btn-xs" data-action="withdraw-complaint" data-id="${c.id}">撤回投诉</button>` : ""}
             </div>
           `).join("")}
-          ${myComplaints.length === 0 ? `<div class="empty-desc">暂无投诉记录。</div>` : ""}
+          ${myComplaints.length === 0 ? `<div class="empty-desc">暂无投诉建议记录。</div>` : ""}
         </div>
       </div>
     `;
@@ -1921,6 +2192,65 @@
       `;
     }
 
+    if (m.type === "comp-req-modal") {
+      const stu = getStudent(m.studentId);
+      body = `
+        <div class="modal-header">
+          <h3 class="modal-title">申请补偿试课额度</h3>
+          <button class="modal-close" data-action="close-modal" aria-label="关闭">×</button>
+        </div>
+        <div class="notice" style="margin-bottom:10px;">绑定学生：<strong>${esc(stu ? stu.name : "")}</strong>（${esc(stu ? stu.grade : "")}）</div>
+        <div class="field-error" id="comp-req-error"></div>
+        <div class="form-group">
+          <label class="form-label">补偿原因分类<span class="req-star">*</span></label>
+          <select class="select" id="comp-req-reason">
+            <option value="学生迟到">学生迟到</option>
+            <option value="设备异常">设备异常</option>
+            <option value="客情补偿">客情补偿</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">申请额度（1–3 节）<span class="req-star">*</span></label>
+          <select class="select" id="comp-req-qty">
+            <option value="1">1 节补偿试课额度</option>
+            <option value="2">2 节补偿试课额度</option>
+            <option value="3">3 节补偿试课额度</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">情况说明<span class="req-star">*</span></label>
+          <textarea class="textarea" id="comp-req-note" placeholder="请说明具体时间与补偿原因，提交后由教务审批"></textarea>
+        </div>
+        <button class="btn btn-primary btn-block" data-action="confirm-submit-comp-req" data-student-id="${m.studentId}">提交补偿申请</button>
+      `;
+    } else if (m.type === "reject-comp-modal") {
+      body = `
+        <div class="modal-header">
+          <h3 class="modal-title">驳回补偿申请</h3>
+          <button class="modal-close" data-action="close-modal" aria-label="关闭">×</button>
+        </div>
+        <div class="field-error" id="reject-comp-error"></div>
+        <div class="form-group">
+          <label class="form-label">驳回原因<span class="req-star">*</span></label>
+          <textarea class="textarea" id="reject-comp-reason" placeholder="请填写驳回原因，老师端可见"></textarea>
+        </div>
+        <button class="btn btn-danger btn-block" data-action="confirm-reject-comp-req" data-id="${m.reqId}">确认驳回</button>
+      `;
+    } else if (m.type === "decline-req-modal") {
+      body = `
+        <div class="modal-header">
+          <h3 class="modal-title">婉拒申请</h3>
+          <button class="modal-close" data-action="close-modal" aria-label="关闭">×</button>
+        </div>
+        <div class="field-error" id="decline-req-error"></div>
+        <div class="form-group">
+          <label class="form-label">婉拒原因<span class="req-star">*</span></label>
+          <textarea class="textarea" id="decline-req-reason" placeholder="例如：该时段已排满，建议改约周六下午"></textarea>
+        </div>
+        <button class="btn btn-danger btn-block" data-action="confirm-decline-booking-req" data-id="${m.reqId}">确认婉拒</button>
+      `;
+    }
+
     root.innerHTML = `
       <div class="modal-backdrop" data-action="close-modal-backdrop">
         <div class="modal-sheet">
@@ -2058,6 +2388,9 @@
     } else if (action === "jump-admin") {
       state.role = "admin";
       state.subnav.admin = el.dataset.target;
+      state.selectedAccountId = null;
+      state.selectedTeacherId = null;
+      state.selectedStudentId = null;
       if (el.dataset.dataTab) state.dataMainTab = el.dataset.dataTab;
       if (el.dataset.pool) state.dataPool = el.dataset.pool;
       if (el.dataset.teacherTab) state.teacherTab = el.dataset.teacherTab;
@@ -2629,6 +2962,290 @@
       addAuditLog({ module: "投诉", dataMode: state.dataMode, target: `关联${b.teacherName}（${b.id}）`, action: "提交课程投诉", beforeVal: "无", afterVal: `新建工单 ${cmpId}（处理中）`, detail: `分类：${category}；${desc}` });
       showToast("投诉已提交，教务将尽快核实处理");
       render();
+    }
+  });
+
+  // Delegated teacher student sub-tab click + file upload listener
+  document.addEventListener("click", (e) => {
+    const stuTabBtn = e.target.closest("[data-teacher-stu-tab]");
+    if (stuTabBtn) {
+      state.teacherStudentsTab = stuTabBtn.dataset.teacherStuTab;
+      render();
+      return;
+    }
+    const el = e.target.closest("[data-action]");
+    if (!el) return;
+    const action = el.dataset.action;
+
+    if (action === "switch-student-perspective") {
+      state.selectedStudentPerspectiveId = el.dataset.studentId;
+      render();
+    } else if (action === "pick-receipt-choice") {
+      state.receiptConfirmChoice[el.dataset.bookingId] = el.dataset.choice;
+      render();
+    } else if (action === "submit-receipt-confirm") {
+      const bid = el.dataset.bookingId;
+      const b = getBooking(bid);
+      if (!b) return;
+      const choice = state.receiptConfirmChoice[bid] || "normal";
+      const note = (document.getElementById(`rcp-confirm-note-${bid}`).value || "").trim();
+      const err = document.getElementById(`rcp-confirm-err-${bid}`);
+      if (choice === "complaint" && !note) {
+        err.textContent = "选择投诉建议时请填写具体问题或建议。";
+        err.classList.add("show");
+        return;
+      }
+      b.studentConfirmStatus = choice;
+      b.studentConfirmNote = note || (choice === "normal" ? "已确认正常回执" : "");
+      b.studentConfirmedAt = nowTimeStr();
+      if (choice === "complaint") {
+        const cmpId = uid("cmp");
+        b.linkedComplaintId = cmpId;
+        DATA.complaints.unshift({
+          id: cmpId,
+          dataMode: b.dataMode,
+          studentId: b.studentId,
+          studentName: b.studentName,
+          bookingId: b.id,
+          courseLabel: `${b.dateTime.slice(0, 10)} ${b.subject} · ${b.lessonTitle}`,
+          teacherId: b.teacherId,
+          teacherName: b.teacherName,
+          category: "回执反馈/投诉建议",
+          description: note,
+          status: "处理中",
+          createdAt: nowTimeStr()
+        });
+        addAuditLog({ module: "投诉", dataMode: b.dataMode, target: `${b.studentName} → ${b.teacherName}`, action: "回执转投诉建议", beforeVal: "待确认", afterVal: `投诉工单 ${cmpId}`, detail: note });
+        showToast("已提交投诉建议并进入教务处理队列");
+      } else {
+        addAuditLog({ module: "回执", dataMode: b.dataMode, target: `${b.studentName} · ${b.lessonTitle}`, action: "确认正常回执", beforeVal: "待确认", afterVal: "正常回执已归档", detail: note || "学生确认课堂回执正常" });
+        showToast("已确认正常回执并归档");
+      }
+      render();
+    } else if (action === "open-comp-req-modal") {
+      state.modal = { type: "comp-req-modal", studentId: el.dataset.studentId };
+      renderModal();
+    } else if (action === "confirm-submit-comp-req") {
+      const sid = el.dataset.studentId;
+      const stu = getStudent(sid);
+      const t = currentTeacher();
+      const reason = document.getElementById("comp-req-reason").value;
+      const qty = parseInt(document.getElementById("comp-req-qty").value, 10) || 1;
+      const note = (document.getElementById("comp-req-note").value || "").trim();
+      const err = document.getElementById("comp-req-error");
+      if (!note) {
+        err.textContent = "请填写补偿申请说明。";
+        err.classList.add("show");
+        return;
+      }
+      const reqId = uid("cr");
+      DATA.compRequests.unshift({
+        id: reqId,
+        dataMode: state.dataMode,
+        studentId: stu.id,
+        studentName: stu.name,
+        teacherId: t.id,
+        teacherName: t.name,
+        reason,
+        qty,
+        note,
+        status: "pending",
+        rejectReason: "",
+        createdAt: nowTimeStr(),
+        handledAt: "",
+        handler: ""
+      });
+      addAuditLog({ module: "老师", dataMode: state.dataMode, target: `${t.name} → ${stu.name}`, action: "提交补偿试课额度申请", beforeVal: "无", afterVal: `待审批 +${qty} 节（${reason}）`, detail: note });
+      state.modal = null;
+      showToast("补偿申请已提交，等待教务审批");
+      render();
+    } else if (action === "withdraw-comp-req") {
+      const r = DATA.compRequests.find((x) => x.id === el.dataset.id);
+      if (r && r.status === "pending") {
+        r.status = "withdrawn";
+        addAuditLog({ module: "老师", dataMode: r.dataMode, target: `${r.teacherName} → ${r.studentName}`, action: "撤回补偿申请", beforeVal: "待审批", afterVal: "已撤回", detail: r.note });
+        showToast("已撤回补偿申请");
+        render();
+      }
+    } else if (action === "approve-comp-req") {
+      const r = DATA.compRequests.find((x) => x.id === el.dataset.id);
+      if (!r || r.status !== "pending") return;
+      const stu = getStudent(r.studentId);
+      if (stu) {
+        const pkg = stu.packages.find((p) => p.teacherId === r.teacherId && p.status === "active") || stu.packages[0];
+        if (pkg) {
+          pkg.compCredits = (pkg.compCredits || 0) + r.qty;
+          pkg.totalComp = (pkg.totalComp || 0) + r.qty;
+          pkg.appendLogs.unshift({
+            id: uid("ap"),
+            time: nowTimeStr(),
+            type: "comp",
+            creditKey: "compCredits",
+            qty: r.qty,
+            deltaText: `补偿试课额度 +${r.qty}`,
+            note: `教务审批通过（${r.reason}）：${r.note}`,
+            operator: "陈思远"
+          });
+        }
+      }
+      r.status = "approved";
+      r.handledAt = nowTimeStr();
+      r.handler = "陈思远";
+      addAuditLog({ module: "学生", dataMode: r.dataMode, target: `${r.studentName}（补偿审批）`, action: "同意并发放补偿额度", beforeVal: "待审批", afterVal: `已发放 +${r.qty} 节补偿试课额度`, detail: `原因：${r.reason}；${r.note}` });
+      showToast(`已同意并发放 ${r.qty} 节补偿试课额度`);
+      render();
+    } else if (action === "open-reject-comp-modal") {
+      state.modal = { type: "reject-comp-modal", reqId: el.dataset.id };
+      renderModal();
+    } else if (action === "confirm-reject-comp-req") {
+      const r = DATA.compRequests.find((x) => x.id === el.dataset.id);
+      const reason = (document.getElementById("reject-comp-reason").value || "").trim();
+      const err = document.getElementById("reject-comp-error");
+      if (!reason) {
+        err.textContent = "请填写驳回原因。";
+        err.classList.add("show");
+        return;
+      }
+      if (r) {
+        r.status = "rejected";
+        r.rejectReason = reason;
+        r.handledAt = nowTimeStr();
+        r.handler = "陈思远";
+        addAuditLog({ module: "学生", dataMode: r.dataMode, target: `${r.studentName}（补偿审批）`, action: "驳回补偿申请", beforeVal: "待审批", afterVal: "已驳回", detail: reason });
+      }
+      state.modal = null;
+      showToast("已驳回该补偿申请");
+      render();
+    } else if (action === "toggle-student-converted") {
+      const stu = getStudent(el.dataset.studentId);
+      const t = currentTeacher();
+      if (!stu) return;
+      const prev = Boolean(stu.converted);
+      stu.converted = !prev;
+      stu.convertedAt = stu.converted ? nowTimeStr() : "";
+      stu.convertedBy = stu.converted ? (t ? t.name : "老师") : "";
+      const undoId = registerUndo(() => {
+        stu.converted = prev;
+      });
+      addAuditLog({
+        module: "老师",
+        dataMode: stu.dataMode,
+        target: stu.name,
+        action: stu.converted ? "标记试课转化成功" : "撤销试课转化标记",
+        beforeVal: prev ? "已转化" : "试课中",
+        afterVal: stu.converted ? "已转化" : "试课中",
+        detail: stu.converted ? "老师已确认转化成功，待教务发放正课额度后开放预约正课" : "误操作撤销转化标记",
+        undoId
+      });
+      render();
+      showToast(stu.converted ? `已标记 ${stu.name} 试课转化成功` : `已撤销 ${stu.name} 转化标记`, "撤销", undoId);
+    } else if (action === "accept-booking-req") {
+      const req = DATA.bookingRequests.find((x) => x.id === el.dataset.id);
+      if (!req || req.status !== "pending") return;
+      req.status = "accepted";
+      addAuditLog({ module: "老师", dataMode: req.dataMode, target: `${req.studentName} · ${req.type}`, action: "同意学生申请", beforeVal: "待处理", afterVal: "已同意", detail: `${req.subject} ${req.requestedTime}` });
+      showToast(`已同意 ${req.studentName} 的${req.type}`);
+      render();
+    } else if (action === "open-decline-req-modal") {
+      state.modal = { type: "decline-req-modal", reqId: el.dataset.id };
+      renderModal();
+    } else if (action === "confirm-decline-booking-req") {
+      const req = DATA.bookingRequests.find((x) => x.id === el.dataset.id);
+      const reason = (document.getElementById("decline-req-reason").value || "").trim();
+      const err = document.getElementById("decline-req-error");
+      if (!reason) {
+        err.textContent = "请填写婉拒原因。";
+        err.classList.add("show");
+        return;
+      }
+      if (req) {
+        req.status = "declined";
+        req.declineReason = reason;
+        addAuditLog({ module: "老师", dataMode: req.dataMode, target: `${req.studentName} · ${req.type}`, action: "婉拒学生申请", beforeVal: "待处理", afterVal: "已婉拒", detail: reason });
+      }
+      state.modal = null;
+      showToast("已婉拒该申请");
+      render();
+    } else if (action === "save-teacher-profile") {
+      const t = currentTeacher();
+      if (!t) return;
+      t.name = (document.getElementById("prof-name").value || "").trim() || t.name;
+      t.subject = (document.getElementById("prof-subject").value || "").trim() || t.subject;
+      const gradesStr = (document.getElementById("prof-grades").value || "").trim();
+      if (gradesStr) t.grades = gradesStr.split(/[、,，/\s]+/).filter(Boolean);
+      const tagsStr = (document.getElementById("prof-tags").value || "").trim();
+      if (tagsStr) t.tags = tagsStr.split(/[、,，]+/).filter(Boolean);
+      t.intro = (document.getElementById("prof-intro").value || "").trim();
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "更新个人资料", beforeVal: "旧资料", afterVal: `${t.subject} · ${t.grades.join("/")}`, detail: t.intro });
+      showToast("个人资料已保存");
+      render();
+    } else if (action === "add-teacher-video") {
+      const t = currentTeacher();
+      if (!t) return;
+      const title = (document.getElementById("new-video-title").value || "").trim();
+      const url = (document.getElementById("new-video-url").value || "").trim();
+      const err = document.getElementById("tch-video-error");
+      if (!title) {
+        err.textContent = "请输入视频标题。";
+        err.classList.add("show");
+        return;
+      }
+      if (!/^https:\/\/[^\s]+$/i.test(url)) {
+        err.textContent = "请输入合法的 HTTPS 视频链接（必须以 https:// 开头）。";
+        err.classList.add("show");
+        return;
+      }
+      err.classList.remove("show");
+      t.videoLinks = t.videoLinks || [];
+      t.videoLinks.unshift({ id: uid("vl"), title, url, addedAt: TODAY });
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "添加授课视频链接", beforeVal: "旧列表", afterVal: title, detail: "已通过 HTTPS 链接校验" });
+      showToast("已添加授课视频链接");
+      render();
+    } else if (action === "delete-teacher-video") {
+      const t = currentTeacher();
+      if (!t || !t.videoLinks) return;
+      const idx = t.videoLinks.findIndex((v) => v.id === el.dataset.id);
+      if (idx >= 0) {
+        const removed = t.videoLinks.splice(idx, 1)[0];
+        addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "删除授课视频链接", beforeVal: removed.title, afterVal: "已删除", detail: "老师端删除试讲视频" });
+        showToast("已删除该视频链接");
+        render();
+      }
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    if (e.target.id === "tch-avatar-input" || e.target.id === "tch-portrait-input") {
+      const t = currentTeacher();
+      const file = e.target.files && e.target.files[0];
+      const err = document.getElementById("tch-upload-error");
+      if (!t || !file) return;
+      const allowed = ["image/png", "image/jpeg", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        err.textContent = "仅支持 PNG、JPG、WebP 格式图片。";
+        err.classList.add("show");
+        e.target.value = "";
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        err.textContent = "图片大小不能超过 2MB。";
+        err.classList.add("show");
+        e.target.value = "";
+        return;
+      }
+      err.classList.remove("show");
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (e.target.id === "tch-avatar-input") {
+          t.avatarUrl = String(reader.result);
+          showToast("头像已更新并生成本地预览");
+        } else {
+          t.portraitUrl = String(reader.result);
+          showToast("形象照已更新并生成本地预览");
+        }
+        render();
+      };
+      reader.readAsDataURL(file);
     }
   });
 
