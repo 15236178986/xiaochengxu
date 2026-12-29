@@ -21,6 +21,11 @@ test('demo identities cannot enter real account login', () => {
   assert.equal(policy.isLoginAllowed({ _id: 'legacy-demo', role: 'teacher', isExample: true }), false);
 });
 
+test('invite expiry is parsed through the shared account date policy',()=>{
+  const valid=policy.parseValidUntil('2027-01-31');
+  assert.equal(Number.isFinite(valid),true);
+  assert.equal(policy.parseValidUntil('not-a-date'),NaN);
+});
 test('auth login and legacy binding reset use the shared administrator access policy', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../cloudfunctions/auth/index.js'), 'utf8');
   assert.match(source, /isLoginAllowed\(user,\s*now\)/, 'login must apply disabled and expiry policy using the current timestamp');
