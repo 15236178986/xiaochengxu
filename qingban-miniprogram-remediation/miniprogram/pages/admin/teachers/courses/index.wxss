@@ -1,0 +1,1 @@
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10rpx;margin:14rpx 0}.data-row{padding:16rpx 0;border-bottom:1rpx solid #e2e8f0}.row-title{font-weight:700}.history-row{font-size:22rpx;color:#64748b;line-height:1.7}
