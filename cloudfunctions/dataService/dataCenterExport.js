@@ -87,7 +87,38 @@ function createDataCenterWorkbookBuffer(category, rows, XLSX) {
   return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx', cellDates: false });
 }
 
+
+const OPERATION_LOG_HEADERS = Object.freeze([
+  '记录编号', '操作对象类型', '操作对象编号', '操作人', '操作人角色',
+  '操作时间', '操作类型', '变更前内容', '变更后内容'
+]);
+
+function createOperationLogWorkbookBuffer(rows, XLSX) {
+  if (!XLSX || !XLSX.utils || typeof XLSX.write !== 'function') {
+    throw new Error('XLSX导出组件未正确加载');
+  }
+  const data = (Array.isArray(rows) ? rows : []).map(row => [
+    row.logId, row.targetType, row.targetId, row.actorName, row.actorRole,
+    formatTime(row.createdAt), row.action,
+    JSON.stringify(row.beforeSummary || null),
+    JSON.stringify(row.afterSummary || null)
+  ].map(safeCell));
+  const worksheet = XLSX.utils.aoa_to_sheet([OPERATION_LOG_HEADERS, ...data]);
+  worksheet['!cols'] = OPERATION_LOG_HEADERS.map(header => ({
+    wch: Math.max(12, Math.min(36, String(header).length * 2 + 4))
+  }));
+  if (data.length) {
+    const lastColumn = XLSX.utils.encode_col(OPERATION_LOG_HEADERS.length - 1);
+    worksheet['!autofilter'] = { ref: `A1:${lastColumn}${data.length + 1}` };
+  }
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, '操作记录');
+  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx', cellDates: false });
+}
+
 module.exports = {
+  OPERATION_LOG_HEADERS,
+  createOperationLogWorkbookBuffer,
   CATEGORY_HEADERS,
   SHEET_NAMES,
   safeCell,
