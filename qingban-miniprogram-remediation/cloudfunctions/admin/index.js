@@ -692,13 +692,20 @@ exports.main = async (event) => {
     }
 
         if (action === 'generateInviteCode') {
-      const { role, presetName, presetGrade, presetTrialQuota, note } = event; const initialTrialQuota = role === 'student' ? Number(presetTrialQuota ?? 1) : 0; if (role === 'student' && (!Number.isInteger(initialTrialQuota) || initialTrialQuota < 1 || initialTrialQuota > 6)) return { ok:false, message:'学员邀请码初始试课次数须为1至6次' };
+      const { role, presetName, presetGrade, presetTrialQuota, note } = event;
+      const validUntil=String(event.validUntil||'').trim();
+      const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
+      if(!Number.isFinite(expiry)||expiry<=now.getTime())return {ok:false,message:'请设置有效的未来邀请码截止日期'};
+      const initialTrialQuota = role === 'student' ? Number(presetTrialQuota ?? 1) : 0;
+      if(!['student','teacher'].includes(role))return {ok:false,message:'邀请码仅支持学员或教师身份'};
+      if (role === 'student' && (!Number.isInteger(initialTrialQuota) || initialTrialQuota < 1 || initialTrialQuota > 6)) return { ok:false, message:'学员邀请码初始试课次数须为1至6次' };
       const prefix = role === 'teacher' ? 'TCH' : 'STU';
       const code = makeCode(prefix);
       const doc = { isDemo: false, dataOrigin: 'real',
         code,
         role: role === 'teacher' ? 'teacher' : 'student',
         status: 'unused',
+        validUntil,
         presetName: presetName || '',
         presetGrade: presetGrade || '',
         presetTrialQuota: initialTrialQuota,
