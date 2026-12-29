@@ -1,5 +1,6 @@
 {
   "pages": [
+    "pages/auth/index",
     "pages/admin/preview/index",
     "pages/admin/accounts/index",
     "pages/admin/account-detail/index",
