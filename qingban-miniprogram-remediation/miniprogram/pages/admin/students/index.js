@@ -25,6 +25,7 @@ Page({
    this.setData({selected:this.data.rows.find(row=>row._id===studentId)||null,detail,showManager:true});
   }catch(error){wx.showModal({title:'详情读取失败',content:error.message||'请稍后重试',showCancel:false});}
  },
+ noop(){},
  onCloseManager(){this.setData({selected:null,detail:null,showManager:false});},
  onOpenPanel(e){
   const page=e.currentTarget.dataset.page;
