@@ -17,7 +17,8 @@ function fakeDb(seed) {
         limit(value) { limit = value; return this; },
         async get() {
           calls.push({ name, query, limit });
-          let rows = (seed[name] || []).filter(row => row.dataMode === query.dataMode);
+          let rows = (seed[name] || []).slice();
+          if (Object.prototype.hasOwnProperty.call(query, 'dataMode')) rows = rows.filter(row => row.dataMode === query.dataMode);
           if (Object.prototype.hasOwnProperty.call(query, 'isDeleted')) {
             rows = rows.filter(row => row.isDeleted === query.isDeleted);
           }
