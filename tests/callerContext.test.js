@@ -116,8 +116,8 @@ test('all interactive cloud services use server-resolved caller identity', () =>
   ];
   for (const service of services) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'cloudfunctions', service, 'index.js'), 'utf8');
-    assert.match(source, /resolveCallerContext\\(cloud, db, event\\)/, service + ' must resolve caller from CloudBase context');
-    assert.doesNotMatch(source, /event\\.__testCaller\\s*\\|\\|/, service + ' must not have a client-controlled/default identity fallback');
+    assert.ok(source.includes('resolveCallerContext(cloud, db, event)'), service + ' must resolve caller from CloudBase context');
+    assert.ok(!source.includes('event.__testCaller ||'), service + ' must not have a client-controlled/default identity fallback');
     assert.doesNotMatch(source, /isRealAdmin:\\s*true,\\s*accountId:/, service + ' must not hard-code an administrator identity');
   }
 });
