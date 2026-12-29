@@ -23,7 +23,7 @@ Page({
   try{
    const detail=await callCloud('admin',{action:'getStudentPanelData',studentId});
    if(!detail.ok)throw new Error(detail.message||'学员详情读取失败');
-   this.setData({selected:this.data.rows.find(row=>row._id===studentId)||null,detail,showManager:true});
+   this.setData({selected:this.data.rows.find(row=>row._id===studentId)||null,detail,showManager:true,validUntil:detail.student.validUntil||''});
   }catch(error){wx.showModal({title:'详情读取失败',content:error.message||'请稍后重试',showCancel:false});}
  },
  noop(){},
