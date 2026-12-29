@@ -11,6 +11,7 @@ const { buildDataCenterData, filterLessonLogVersionsForMode } = require('./dataC
 const { buildStudentPanelData } = require('./studentPanelData');
 const { createDataCenterWorkbookBuffer } = require('./dataCenterExport');
 const { buildOperationLog } = require('./operationLog');
+const { buildComplaintWorkbookBuffer } = require('./complaintExport');
 const { createOperationLogWorkbookBuffer } = require('./operationLogExport');
 const { assertMiscreatedStudentDeletable, assertMiscreatedBookingDeletable } = require('./miscreatedDelete');
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
@@ -206,16 +207,7 @@ exports.main = async (event) => {
         if(status!=='all'&&row.status!==status)return false;
         return !query||[row.studentName,row.teacherName,row.subject,row.problemType,row.description,row.bookingId].some(value=>String(value||'').toLowerCase().includes(query));
       });
-      const XLSX=require('xlsx');
-      const sheet=XLSX.utils.json_to_sheet(rows.map(row=>({
-        投诉编号:row._id,学员:row.studentName||'',教师:row.teacherName||'',约课编号:row.bookingId||'',
-        科目:row.subject||'',问题类型:row.problemType||'',问题描述:row.description||'',
-        状态:row.status==='pending'?'待处理':row.status==='processing'?'处理中':row.status==='resolved'?'已处理':row.status||'',
-        提交时间:row.createdAt||'',处理时间:row.handledAt||'',处理记录:row.resolutionNote||''
-      })));
-      const workbook=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook,sheet,'投诉登记');
-      const buffer=XLSX.write(workbook,{bookType:'xlsx',type:'buffer'});
+      const buffer=buildComplaintWorkbookBuffer(rows,require('xlsx'));
       const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
       const fileName=`青伴课堂_投诉登记_${datePart}.xlsx`;
       const uploaded=await cloud.uploadFile({cloudPath:`complaint-exports/${Date.now()}-${fileName}`,fileContent:buffer});
