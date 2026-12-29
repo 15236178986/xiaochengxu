@@ -66,5 +66,5 @@ test('operation log export includes before/after snapshots and excludes reason-n
   assert.ok(!OPERATION_LOG_HEADERS.includes('原因备注'));
   assert.equal(values[1][0], 'l1');
   assert.ok(String(values[1][7]).includes('remainingLessons'));
-  assert.ok(String(values[1][7]).includes('remainingLessons'));
+  assert.ok(String(values[1][8]).includes('remainingLessons'));
 });
