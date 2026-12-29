@@ -74,13 +74,14 @@ function createDataServiceHandler({ cloud, db, XLSX }) {
 
       const action = String(event.action || '');
       if (action === 'getOverview') {
-        const snapshot = await loadDataCenterSnapshot(db);
-        const summary = buildDataCenterSummary(snapshot);
+        const dataMode = h.normalizeDataMode(event.dataMode, caller);
+        const snapshot = await loadDataCenterSnapshot(db, { dataMode });
+        const summary = buildDataCenterSummary(Object.assign({}, snapshot, { dataMode }));
         return {
           ok: true,
           dataMode: 'real',
           summary,
-          categoryStats: buildCategoryStats(snapshot),
+          categoryStats: buildCategoryStats(Object.assign({}, snapshot, { dataMode })),
           pendingComplaints: summary.pendingComplaintCount || 0
         };
       }
