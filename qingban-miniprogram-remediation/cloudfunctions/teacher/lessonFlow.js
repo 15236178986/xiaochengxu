@@ -65,7 +65,7 @@ async function submit(id, tid, log, now, mode = 'real', expectedTeacherOwnerId) 
     await ref.update({
       data: {
         status: 'pending_review',
-        lessonLog: log,
+        lessonLog: normalizedLog,
         lessonLogVersion: version,
         submittedAt: now,
         reviewDeadlineAt,
