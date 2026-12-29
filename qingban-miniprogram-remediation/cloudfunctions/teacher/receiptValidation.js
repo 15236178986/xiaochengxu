@@ -15,6 +15,8 @@ function normalizeLessonReceipt(input){
  if(!replayLink)missing.push('有效的腾讯会议/网盘回放链接');
  if(missing.length)throw new Error('以下回执项目为必填项：'+missing.join('、'));
  const provider=detectProvider(replayLink);
+ const allowedProviders=new Set(['tencent_meeting','baidu_pan','aliyun_pan','quark_pan','weiyun','tianyi_pan','lanzou','pan_115']);
+ if(!allowedProviders.has(provider.key))throw new Error('回放链接仅支持腾讯会议或已配置的网盘平台');
  return {
   ...input,
   dateDuration:String(input.dateDuration||'').trim(),
