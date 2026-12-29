@@ -39,7 +39,7 @@
     <view wx:for="{{codes}}" wx:key="_id" class="row-between" style="padding: 10rpx 0;">
       <text style="font-weight: 600;">{{item.code}}（{{roleMap[item.role] || item.role}}） · 有效期至 {{item.validUntil||'旧码待核验'}}</text>
       <text class="tag {{item.status === 'unused' ? '' : 'tag-muted'}}">{{codeStatusMap[item.status] || item.status}}</text>
-      <button wx:if="{{item.status==='unused'}}" class="btn btn-outline btn-sm" data-item="{{item}}" bindtap="onReissue">作废重发</button>
+      <button wx:if="{{item.status==='unused'}}" class="btn btn-outline btn-sm" data-id="{{item._id}}" data-valid-until="{{item.validUntil}}" bindtap="onReissue">作废重发</button>
     </view>
   </view>
 
