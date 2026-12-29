@@ -561,7 +561,7 @@ test('teacher demo preview refuses to submit a receipt with a real linked packag
   const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner, realStudentOwner], packages: [{ ...realPackage }], bookings: [booking], lesson_log_versions: [] };
   const result = await invokeCloudFunction('teacher', {
     action: 'submitLessonLog', previewTeacherId: 'teacher-demo', dataMode: 'demo',
-    bookingId: booking._id, lessonLog: { knowledgePoints: '示例知识点', replayLink: 'https://meeting.tencent.com/dm/demo' }
+    bookingId: booking._id, lessonLog: validLessonLog('示例知识点')
   }, documents);
   assert.equal(result.ok, false);
   assert.equal(booking.status, 'confirmed');
@@ -615,7 +615,7 @@ test('teacher demo courtesy request is idempotent and consumes demo gift quota o
     action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
     studentId: 'student-demo', subject: '示例学科答疑', durationHours: 1,
     scheduledAt: '2026-12-30T10:00:00.000Z', requestId: 'demo-gift-idem-001',
-    lessonLog: { knowledgePoints: '示例赠课内容', replayLink: 'https://meeting.tencent.com/dm/demo-gift' }
+    lessonLog: validLessonLog('示例赠课内容')
   };
   const first = await invokeCloudFunction('teacher', event, documents);
   const second = await invokeCloudFunction('teacher', event, documents);
@@ -647,7 +647,7 @@ test('teacher real preview remains read-only for courtesy lesson creation', asyn
   const result = await invokeCloudFunction('teacher', {
     action: 'createCourtesyLesson', previewTeacherId: 'teacher-real', dataMode: 'real',
     studentId: 'student-real', requestId: 'real-gift-readonly-001',
-    lessonLog: { knowledgePoints: '不应写入', replayLink: 'https://meeting.tencent.com/dm/no' }
+    lessonLog: validLessonLog('不应写入')
   }, documents);
   assert.equal(result.ok, false);
   assert.equal(realTeacherWithQuota.teacherGiftQuota, 2);
