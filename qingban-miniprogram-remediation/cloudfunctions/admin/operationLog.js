@@ -103,7 +103,7 @@ function objectMeta(collection,row){
   if(collection==='complaints')return {objectType:'投诉记录',objectName:[row.studentName,row.teacherName,row.problemType].filter(Boolean).join(' / ')||row._id};
   return {objectType:collection,objectName:row.name||row._id};
 }
-function buildOperationLog({users=[],teachers=[],packages=[],bookings=[],codes=[],internals=[],admin=null,mode='real'}={}){
+function buildOperationLog({users=[],teachers=[],packages=[],bookings=[],codes=[],internals=[],complaints=[],admin=null,mode='real'}={}){
   if(mode!=='real'&&mode!=='demo')throw new Error('invalid data mode: expected real or demo');
   const actors=actorIndex(users,teachers,admin);
   const rows=[];
