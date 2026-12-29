@@ -1,1 +1,4 @@
 /* 管理预览 */
+.view-role-switch { display: flex; gap: 10rpx; margin-top: 14rpx; }
+.view-role-switch button { flex: 1; min-width: 0; padding: 0 8rpx; font-size: 22rpx; }
+.view-role-active { background: #1e3a5f !important; color: #fff !important; }
