@@ -1,0 +1,29 @@
+<view class="page-wrap complaint-admin-page">
+  <view class="card">
+    <view class="section-title">投诉处理</view>
+    <view class="section-sub">当前数据范围：{{dataMode==='demo'?'示例数据':'真实数据'}} · 共 {{total}} 条</view>
+    <input class="input" value="{{query}}" placeholder="搜索学员、教师、课程或问题" bindinput="onSearchInput" confirm-type="search" bindconfirm="onSearch"/>
+    <view class="row complaint-filters">
+      <view class="filter-chip {{status==='all'?'active':''}}" data-status="all" bindtap="onSelectStatus">全部</view>
+      <view class="filter-chip {{status==='pending'?'active':''}}" data-status="pending" bindtap="onSelectStatus">待处理</view>
+      <view class="filter-chip {{status==='processing'?'active':''}}" data-status="processing" bindtap="onSelectStatus">处理中</view>
+      <view class="filter-chip {{status==='resolved'?'active':''}}" data-status="resolved" bindtap="onSelectStatus">已处理</view>
+    </view>
+  </view>
+  <view wx:if="{{loading}}" class="card empty-box">正在读取投诉记录…</view>
+  <view wx:elif="{{rows.length===0}}" class="card empty-box">当前范围暂无投诉记录</view>
+  <view wx:for="{{rows}}" wx:key="_id" class="card complaint-card">
+    <view class="row-between"><view class="section-title">{{item.problemType}}</view><view class="status-tag">{{item.status==='pending'?'待处理':item.status==='processing'?'处理中':'已处理'}}</view></view>
+    <view class="section-sub">学员：{{item.studentName}} · 教师：{{item.teacherName}}</view>
+    <view class="section-sub">课程：{{item.subject||'未填写科目'}} · 约课编号：{{item.bookingId}}</view>
+    <view class="section-sub">提交时间：{{item.createdAt}}</view>
+    <view class="complaint-description">{{item.description}}</view>
+    <textarea class="input complaint-note" value="{{item.draftNote||item.resolutionNote}}" data-id="{{item._id}}" maxlength="1000" placeholder="处理记录（可填写跟进情况）" bindinput="onNoteInput" auto-height="true"/>
+    <view class="row complaint-actions">
+      <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-status="processing" loading="{{updatingId===item._id}}" disabled="{{!!updatingId}}" bindtap="onUpdateComplaint">标记处理中</button>
+      <button class="btn btn-primary btn-sm" data-id="{{item._id}}" data-status="resolved" loading="{{updatingId===item._id}}" disabled="{{!!updatingId}}" bindtap="onUpdateComplaint">标记已处理</button>
+    </view>
+  </view>
+  <view wx:if="{{loadingMore}}" class="empty-box">正在加载…</view>
+  <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">投诉处理</view></view>
+</view>
