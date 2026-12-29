@@ -54,7 +54,7 @@ function accountCanReceiveBookings(owner,nowMs=Date.now()){
   if(!owner||['disabled','expired','deleted'].includes(owner.status))return false;
   if(!owner.validUntil)return true;
   const raw=String(owner.validUntil).trim();
-  const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+'T23:59:59.999+08:00':raw);
+  const expiry=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+'T23:59:59.999+08:00':raw);
   return Number.isFinite(expiry)&&expiry>nowMs;
 }
 function filterPublicTeachersForMode(teachers, users, mode, nowMs=Date.now()) {
