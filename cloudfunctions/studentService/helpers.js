@@ -124,7 +124,7 @@ function normalizeDataMode(requestedMode, caller) {
 }
 
 function assertRealAdmin(caller) {
-  if (!caller || caller.role !== ROLES.ADMIN || caller.isRealAdmin !== true) {
+  if (!caller || caller.role !== ROLES.ADMIN || caller.isRealAdmin !== true || !isAccountLoginAllowed(caller)) {
     throw createError('FORBIDDEN', '仅真实管理员可执行此操作');
   }
 }
