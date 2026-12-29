@@ -11,6 +11,6 @@ Page({
   this.setData({loading:false});
  },
  onFilter(e){const filter=e.currentTarget.dataset.filter||'all';const all=this.data.detail&&this.data.detail.rows||[];this.setData({filter,rows:filter==='all'?all:all.filter(row=>filter==='pending'?['pending_review','revision_required'].includes(row.status):row.status==='completed')});},
- onOpenBooking(e){const id=e.currentTarget.dataset.id;if(id)wx.navigateTo({url:'/pages/admin/bookings/index?bookingId='+encodeURIComponent(id)});},
+ onOpenBooking(e){const id=e.currentTarget.dataset.id;if(id)wx.navigateTo({url:'/pages/admin/bookings/index?bookingId='+encodeURIComponent(id)+'&dataMode='+this.data.dataMode});},
  goBack(){wx.navigateBack({delta:1});}
 });
