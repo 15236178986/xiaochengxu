@@ -71,6 +71,7 @@ Page({
       if(!result.ok)throw new Error(result.message||'投诉提交失败');
       this.setData({showComplaintModal:false,complaintBookingId:'',complaintDescription:'',complaintSubmitting:false});
       wx.showToast({title:'投诉已提交',icon:'success'});
+      this.loadData();
     }catch(error){
       this.setData({complaintSubmitting:false});
       wx.showModal({title:'提交失败',content:error.message||'请稍后重试',showCancel:false});
