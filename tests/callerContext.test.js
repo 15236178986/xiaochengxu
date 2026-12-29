@@ -27,15 +27,22 @@ function fakeDb(account) {
 }
 
 test('missing OPENID resolves to an unprivileged guest and ignores client-supplied identity', async () => {
-  const db = fakeDb({ accountId: 'attacker-admin', role: 'admin', isRealAdmin: true });
-  const cloud = { getWXContext: () => ({ OPENID: '' }) };
-  const caller = await helpers.resolveCallerContext(cloud, db, {
-    __testCaller: { accountId: 'attacker-admin', role: 'admin', isRealAdmin: true }
-  });
-  assert.equal(caller.role, 'guest');
-  assert.equal(caller.isRealAdmin, false);
-  assert.equal(caller.accountId, 'guest');
-  assert.equal(db.calls.length, 0);
+  const oldEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const db = fakeDb({ accountId: 'attacker-admin', role: 'admin', isRealAdmin: true });
+    const cloud = { getWXContext: () => ({ OPENID: '' }) };
+    const caller = await helpers.resolveCallerContext(cloud, db, {
+      __testCaller: { accountId: 'attacker-admin', role: 'admin', isRealAdmin: true }
+    });
+    assert.equal(caller.role, 'guest');
+    assert.equal(caller.isRealAdmin, false);
+    assert.equal(caller.accountId, 'guest');
+    assert.equal(db.calls.length, 0);
+  } finally {
+    if (oldEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = oldEnv;
+  }
 });
 
 test('OPENID resolves the account from the server-side accounts collection', async () => {
@@ -65,14 +72,21 @@ test('OPENID resolves the account from the server-side accounts collection', asy
 });
 
 test('unknown OPENID remains unprivileged even when event contains forged admin fields', async () => {
-  const db = fakeDb(null);
-  const cloud = { getWXContext: () => ({ OPENID: 'unknown-openid' }) };
-  const caller = await helpers.resolveCallerContext(cloud, db, {
-    __testCaller: { accountId: 'forged', role: 'admin', isRealAdmin: true }
-  });
-  assert.equal(caller.accountId, 'guest');
-  assert.equal(caller.role, 'guest');
-  assert.equal(caller.isRealAdmin, false);
+  const oldEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const db = fakeDb(null);
+    const cloud = { getWXContext: () => ({ OPENID: 'unknown-openid' }) };
+    const caller = await helpers.resolveCallerContext(cloud, db, {
+      __testCaller: { accountId: 'forged', role: 'admin', isRealAdmin: true }
+    });
+    assert.equal(caller.accountId, 'guest');
+    assert.equal(caller.role, 'guest');
+    assert.equal(caller.isRealAdmin, false);
+  } finally {
+    if (oldEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = oldEnv;
+  }
 });
 
 test('test identity injection is available only in NODE_ENV=test', async () => {
