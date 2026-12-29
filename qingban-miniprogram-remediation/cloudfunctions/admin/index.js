@@ -285,6 +285,30 @@ exports.main = async (event) => {
       const pageRows=rows.slice((page-1)*pageSize,page*pageSize);
       return {ok:true,dataMode,summary:data.summary,categoryStats:data.categoryStats,pageType,page,pageSize,total,totalPages:Math.ceil(total/pageSize),rows:pageRows,studentRows:data.studentRows,teacherRows:data.teacherRows,subjects:[...new Set(scoped.bookings.map(row=>row.subject).filter(Boolean))].sort()};
     }
+    if (action === 'getStudentManagementList') {
+      const [uRes,tRes,tiRes,pRes,bRes,vRes,complaintRes]=await Promise.all([
+        getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'complaints')
+      ]);
+      const scoped=demoData.filterDataForMode({users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]},dataMode);
+      const bookingById=new Map(scoped.bookings.map(row=>[row._id,row]));
+      const studentIds=new Set(scoped.users.filter(row=>row.role==='student').map(row=>row._id));
+      const teacherIds=new Set(scoped.teachers.map(row=>row._id));
+      const complaints=(complaintRes.data||[]).filter(row=>{
+        const booking=bookingById.get(row.bookingId);
+        return demoData.belongsToMode(row,dataMode)&&Boolean(booking)&&studentIds.has(row.studentId)&&teacherIds.has(row.teacherId)&&booking.studentId===row.studentId&&booking.teacherId===row.teacherId;
+      });
+      const versions=filterLessonLogVersionsForMode(vRes.data||[],new Set(scoped.bookings.map(row=>row._id)),dataMode);
+      const data=buildDataCenterData({users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,complaints,now:nowIso});
+      const query=String(event.query||'').trim().toLowerCase();
+      const status=String(event.status||'all');
+      const rows=data.studentRows.filter(row=>(status==='all'||row.status===status)&&(!query||[row.name,row.phone,row.grade,row._id].some(value=>String(value||'').toLowerCase().includes(query))));
+      rows.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))||String(a.name||'').localeCompare(String(b.name||''),'zh-CN'));
+      const pageSize=Math.max(1,Math.min(100,Number(event.pageSize)||20));
+      const page=Math.max(1,Number(event.page)||1);
+      return {ok:true,dataMode,total:rows.length,page,pageSize,totalPages:Math.ceil(rows.length/pageSize),rows:rows.slice((page-1)*pageSize,page*pageSize)};
+    }
+
     if (action === 'getStudentPanelData') {
       const [uRes,tRes,pRes,bRes,vRes,complaintRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'packages'),
