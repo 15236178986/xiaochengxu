@@ -170,6 +170,47 @@ exports.main = async (event) => {
     if (action === 'tagKnownDemoRecords') { if (event.confirm !== true) return {ok:false,message:'需要确认后才能标记示例数据'}; return await demoData.tagKnownDemoRecords(db, openid); }
     if (action === 'deleteDemoData') { if (event.confirm !== true) return {ok:false,message:'需要明确确认后才能清理示例数据'}; return await demoData.deleteAll(db, openid); }
 
+    if (action === 'listComplaints') {
+      const all = await getAllRows(db,'complaints');
+      const studentRows = await getAllRows(db,'users');
+      const teacherRows = await getAllRows(db,'teachers');
+      const bookingRows = await getAllRows(db,'bookings');
+      const students = new Set(demoData.filterDataForMode({users:studentRows,teachers:teacherRows,bookings:bookingRows},dataMode).users.filter(row=>row.role==='student').map(row=>row._id));
+      const teachers = new Set(demoData.filterDataForMode({users:studentRows,teachers:teacherRows,bookings:bookingRows},dataMode).teachers.map(row=>row._id));
+      const bookings = new Set(demoData.filterDataForMode({users:studentRows,teachers:teacherRows,bookings:bookingRows},dataMode).bookings.map(row=>row._id));
+      const rows = all.filter(row=>demoData.belongsToMode(row,dataMode)&&students.has(row.studentId)&&teachers.has(row.teacherId)&&bookings.has(row.bookingId));
+      const status = String(event.status||'all');
+      const query = String(event.query||'').trim().toLowerCase();
+      const filtered = rows.filter(row=>(status==='all'||row.status===status)&&(!query||[row.studentName,row.teacherName,row.subject,row.problemType,row.description,row.bookingId].some(value=>String(value||'').toLowerCase().includes(query))));
+      filtered.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      const pageSize=Math.max(1,Math.min(100,Number(event.pageSize)||20));
+      const page=Math.max(1,Number(event.page)||1);
+      return {ok:true,dataMode,total:filtered.length,page,pageSize,totalPages:Math.ceil(filtered.length/pageSize),rows:filtered.slice((page-1)*pageSize,page*pageSize)};
+    }
+    if (action === 'updateComplaint') {
+      const {complaintId,status,note}=event;
+      if(!complaintId||!['pending','processing','resolved'].includes(status))return {ok:false,message:'投诉处理状态无效'};
+      const detail=String(note||'').trim();
+      if(detail.length>1000)return {ok:false,message:'处理记录最多1000字'};
+      const updated=await db.runTransaction(async tx=>{
+        const ref=tx.collection('complaints').doc(complaintId);
+        const result=await ref.get();
+        const complaint=result&&result.data;
+        if(!complaint||!demoData.belongsToMode(complaint,dataMode))throw new Error('投诉记录不存在或不属于当前数据模式');
+        const [studentResult,teacherResult,bookingResult]=await Promise.all([
+          tx.collection('users').doc(complaint.studentId).get(),
+          tx.collection('teachers').doc(complaint.teacherId).get(),
+          tx.collection('bookings').doc(complaint.bookingId).get()
+        ]);
+        const student=studentResult&&studentResult.data,teacher=teacherResult&&teacherResult.data,booking=bookingResult&&bookingResult.data;
+        if(!student||!teacher||!booking||!demoData.belongsToMode(student,dataMode)||!demoData.belongsToMode(teacher,dataMode)||!demoData.belongsToMode(booking,dataMode)||booking.studentId!==student._id||booking.teacherId!==teacher._id)throw new Error('投诉关联对象不完整或跨数据模式，已拒绝处理');
+        const history=[...(complaint.operationHistory||[]),{action:'admin_update_complaint',by:openid,at:nowIso,before:complaint.status||'pending',after:status,note:detail,dataMode}];
+        await ref.update({data:{status,resolutionNote:detail,handledBy:openid,handledAt:nowIso,operationHistory:history,updatedAt:nowIso}});
+        return {status,resolutionNote:detail};
+      });
+      return {ok:true,...updated};
+    }
+
     if (action === 'getDataCenter') {
       const [uRes,tRes,tiRes,pRes,bRes,vRes,cRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
