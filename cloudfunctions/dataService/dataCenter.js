@@ -204,7 +204,97 @@ function buildDataCenterSummary({
   };
 }
 
+
+const TRIAL_TAGS = new Set(['trial', 'comp_trial']);
+const GIFT_TAGS = new Set(['teacher_gift', 'management_gift', 'gift']);
+const COMPENSATION_TAGS = new Set(['courtesy', 'comp_trial', 'compensation']);
+
+function tagOf(booking) {
+  return String(booking && (booking.lessonTag || booking.quotaType || booking.type) || '').toLowerCase();
+}
+
+function sumField(rows, field) {
+  return rows.reduce((total, row) => total + Math.max(0, Number(row[field] || 0)), 0);
+}
+
+function buildStudentRows({ students = [], bookings = [], packages = [] } = {}) {
+  const realStudents = filterRealRecords(students);
+  const realBookings = filterRealRecords(bookings);
+  const realPackages = filterRealRecords(packages);
+  return realStudents.map(student => {
+    const studentBookings = realBookings.filter(row => row.studentId === student.studentId);
+    const studentPackages = realPackages.filter(row => row.studentId === student.studentId);
+    const tags = studentBookings.map(tagOf);
+    const complaints = Array.isArray(student.complaintRecords) ? student.complaintRecords :
+      (Array.isArray(student.complaints) ? student.complaints :
+        (Array.isArray(student.complaintHistory) ? student.complaintHistory : []));
+    return {
+      studentId: student.studentId,
+      accountId: student.accountId || '',
+      name: student.name || '未命名学员',
+      gradeLevel: student.gradeLevel || student.grade || '',
+      phone: student.phone || '',
+      school: student.school || '',
+      subjects: Array.isArray(student.subjects) ? student.subjects : [],
+      status: student.status || '',
+      bookingCount: studentBookings.length,
+      courseCount: studentBookings.filter(isCourseRecord).length,
+      trialCount: tags.filter(tag => TRIAL_TAGS.has(tag)).length,
+      giftCount: tags.filter(tag => GIFT_TAGS.has(tag)).length,
+      compensationCount: tags.filter(tag => COMPENSATION_TAGS.has(tag)).length,
+      complaintCount: complaints.length,
+      packageCount: studentPackages.length,
+      remainingLessons: sumField(studentPackages, 'remainingLessons'),
+      pendingLessons: sumField(studentPackages, 'pendingLessons'),
+      usedLessons: sumField(studentPackages, 'usedLessons'),
+      noShowLessons: sumField(studentPackages, 'noShowLessons'),
+      voidedLessons: sumField(studentPackages, 'voidedLessons'),
+      trialQuotaRemaining: Number(student.trialQuotaRemaining || 0),
+      compensationTrialRemaining: Number(student.compensationTrialRemaining || 0),
+      regularHoursRemaining: Number(student.regularHoursRemaining || 0)
+    };
+  });
+}
+
+function buildTeacherRows({ teachers = [], bookings = [], packages = [] } = {}) {
+  const realTeachers = filterRealRecords(teachers);
+  const realBookings = filterRealRecords(bookings);
+  const realPackages = filterRealRecords(packages);
+  return realTeachers.map(teacher => {
+    const teacherBookings = realBookings.filter(row => row.teacherId === teacher.teacherId);
+    const teacherPackages = realPackages.filter(row => row.teacherId === teacher.teacherId);
+    return {
+      teacherId: teacher.teacherId,
+      accountId: teacher.accountId || '',
+      name: teacher.name || '未命名教师',
+      school: teacher.school || '',
+      grade: teacher.grade || '',
+      avatarUrl: teacher.avatarUrl || '',
+      subjects: Array.isArray(teacher.subjects) ? teacher.subjects : [],
+      status: teacher.status || '',
+      reviewStatus: teacher.reviewStatus || '',
+      internalLevel: teacher.internalLevel || '',
+      internalScore: teacher.internalScore == null ? null : Number(teacher.internalScore),
+      bookingCount: teacherBookings.length,
+      courseCount: teacherBookings.filter(isCourseRecord).length,
+      completedCount: teacherBookings.filter(row => row.status === 'completed').length,
+      pendingCount: teacherBookings.filter(row => ['pending_teacher', 'confirmed', 'receipt_pending', 'receipt_sent', 'pending_review', 'revision_required', 'pending_parent_confirm', 'pending_confirm'].includes(row.status)).length,
+      packageCount: teacherPackages.length,
+      remainingLessons: sumField(teacherPackages, 'remainingLessons'),
+      pendingLessons: sumField(teacherPackages, 'pendingLessons'),
+      usedLessons: sumField(teacherPackages, 'usedLessons'),
+      noShowLessons: sumField(teacherPackages, 'noShowLessons'),
+      voidedLessons: sumField(teacherPackages, 'voidedLessons'),
+      giftQuotaHours: Number(teacher.giftQuotaHours || 0),
+      giftQuotaUsedHours: Number(teacher.giftQuotaUsedHours || 0),
+      violationCount: Array.isArray(teacher.violations) ? teacher.violations.length : Number(teacher.violationCount || 0)
+    };
+  });
+}
+
 module.exports = {
+  buildStudentRows,
+  buildTeacherRows,
   COURSE_STATUSES,
   CATEGORIES,
   filterRealRecords,
