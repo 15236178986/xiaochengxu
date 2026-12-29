@@ -1,0 +1,9 @@
+<view class="page-wrap"><view wx:if="{{detail}}" class="card">
+ <view class="section-title">学生资料卡</view>
+ <view class="profile-name">{{detail.student.name}}</view>
+ <view class="section-sub">学员编号：{{detail.student._id}}</view>
+ <view class="data-line">年级：{{detail.student.grade||'未填写'}}</view><view class="data-line">手机号：{{detail.student.phone||'未填写'}}</view><view class="data-line">学校：{{detail.student.school||'未填写'}}</view><view class="data-line">账号状态：{{detail.student.status}}</view>
+ <view class="section-title">关联老师</view>
+ <view wx:for="{{detail.teacherRelations}}" wx:key="teacherId" class="data-line">{{item.name||'教师资料缺失'}} · {{item.isSelected?'已选择':''}} {{item.isFavorite?'已收藏':''}} · {{item.status}}</view>
+ <view wx:if="{{detail.teacherRelations.length===0}}" class="empty-box">暂无关联老师</view>
+</view><view wx:elif="{{loading}}" class="card empty-box">正在读取…</view><view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">学生资料卡</view></view></view>
