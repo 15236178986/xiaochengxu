@@ -56,15 +56,19 @@ function isDemoRecord(row) {
 }
 
 async function getModeOperationLogRows(db, dataMode, adminUser) {
-  const [uRes,tRes,tiRes,pRes,bRes,cRes] = await Promise.all([
+  const [uRes,tRes,tiRes,pRes,bRes,cRes,complaintRes] = await Promise.all([
     getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
-    getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'invite_codes')
+    getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'invite_codes'),getAllRows(db,'complaints')
   ]);
   const scoped = demoData.filterDataForMode({
     users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
     packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[],includeDeleted:true
   },dataMode);
-  return buildOperationLog({...scoped,admin:adminUser,mode:dataMode});
+  const bookingById=new Map((scoped.bookings||[]).map(row=>[row._id,row]));
+  const studentIds=new Set((scoped.users||[]).filter(row=>row.role==='student').map(row=>row._id));
+  const teacherIds=new Set((scoped.teachers||[]).map(row=>row._id));
+  const complaints=(complaintRes.data||[]).filter(row=>{const booking=bookingById.get(row.bookingId);return demoData.belongsToMode(row,dataMode)&&Boolean(booking)&&studentIds.has(row.studentId)&&teacherIds.has(row.teacherId)&&booking.studentId===row.studentId&&booking.teacherId===row.teacherId;});
+  return buildOperationLog({...scoped,complaints,admin:adminUser,mode:dataMode});
 }
 
 function filterOperationLogRows(rows,event={}) {
