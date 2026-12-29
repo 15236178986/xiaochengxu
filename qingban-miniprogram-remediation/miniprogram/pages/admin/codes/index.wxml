@@ -14,6 +14,7 @@
     </view>
     <input class="input" data-field="presetName" value="{{presetName}}" bindinput="onInput" placeholder="备注姓名（选填）" />
     <input class="input" type="number" wx:if="{{role === 'student'}}" data-field="presetTrialQuota" value="{{presetTrialQuota}}" bindinput="onInput" placeholder="邀请码初始试课次数（默认1，最多6次）" />
+    <picker mode="date" value="{{validUntil}}" bindchange="onExpiryChange"><view class="input">邀请码有效期至：{{validUntil||"请选择截止日期"}}</view></picker>
     <button class="btn btn-primary" style="width: 100%;" bindtap="onGenerate">生成并复制邀请码</button>
   </view>
 
@@ -36,8 +37,9 @@
   <view class="card">
     <view class="section-title">近期邀请码</view>
     <view wx:for="{{codes}}" wx:key="_id" class="row-between" style="padding: 10rpx 0;">
-      <text style="font-weight: 600;">{{item.code}}（{{roleMap[item.role] || item.role}}）</text>
+      <text style="font-weight: 600;">{{item.code}}（{{roleMap[item.role] || item.role}}） · 有效期至 {{item.validUntil||'旧码待核验'}}</text>
       <text class="tag {{item.status === 'unused' ? '' : 'tag-muted'}}">{{codeStatusMap[item.status] || item.status}}</text>
+      <button wx:if="{{item.status==='unused'}}" class="btn btn-outline btn-sm" data-item="{{item}}" bindtap="onReissue">作废重发</button>
     </view>
   </view>
 
