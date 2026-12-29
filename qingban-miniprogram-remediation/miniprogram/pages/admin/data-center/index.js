@@ -7,7 +7,7 @@ const TABS=[
 ];
 Page({
  data:{tabs:TABS,pageType:'studentOrders',dataMode:'real',summary:{},categoryStats:{},currentStats:{},rows:[],studentRows:[],teacherRows:[],query:'',page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,requestSeq:0,exporting:false,showDetail:false,detail:null,studentDetail:null,showStudentDetail:false},
- onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.loadData(true);},
+ onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:'real'});this.loadData(true);},
  async loadData(reset){
   if(!reset&&(this.data.loading||this.data.loadingMore))return;
   const page=reset?1:this.data.page+1;
@@ -16,7 +16,7 @@ Page({
   const requestSeq=(this.data.requestSeq||0)+1;
   this.setData({requestSeq,...(reset?{loading:true,loadingMore:false}:{loadingMore:true})});
   try{
-   const result=await callCloud('admin',{action:'getDataCenter',pageType,page,pageSize:this.data.pageSize,query});
+   const result=await callCloud('admin',{action:'getDataCenter',dataMode:'real',pageType,page,pageSize:this.data.pageSize,query});
    if(requestSeq!==this.data.requestSeq)return;
    if(pageType!==this.data.pageType||query!==this.data.query)return;
    if(result.ok){
@@ -40,7 +40,7 @@ Page({
  onReachBottom(){if(this.data.page<this.data.totalPages)this.loadData(false);},
  onOpenOperationLog(){wx.navigateTo({url:'/pages/admin/operation-log/index'});},
  onOpenComplaints(){wx.navigateTo({url:'/pages/admin/complaints/index'});},
- onOpenTeacherPanel(e){const id=e.currentTarget.dataset.id;const panel=e.currentTarget.dataset.panel||'management';wx.navigateTo({url:'/pages/admin/teachers/index?teacherId='+encodeURIComponent(id)+'&panel='+encodeURIComponent(panel)});},
+ onOpenTeacherPanel(e){const id=e.currentTarget.dataset.id;const panel=e.currentTarget.dataset.panel||'management';const routes={management:'/pages/admin/teachers/index',data:'/pages/admin/teachers/courses/index',profile:'/pages/admin/teachers/profile/index'};wx.navigateTo({url:routes[panel]+'?teacherId='+encodeURIComponent(id)+'&panel='+encodeURIComponent(panel)+'&dataMode=real'});},
  onOpenDetail(e){const id=e.currentTarget.dataset.id;const row=this.data.rows.find(x=>x.bookingId===id);if(!row)return;this.setData({detail:row,showDetail:true});},
  onDeleteBooking(e){
   const bookingId=(e&&e.currentTarget&&e.currentTarget.dataset.id)||this.data.detail&&this.data.detail.bookingId;
@@ -70,7 +70,7 @@ Page({
  async onOpenStudent(e){
   const studentId=e.currentTarget.dataset.id;
   try{
-   const result=await callCloud('admin',{action:'getStudentPanelData',studentId});
+   const result=await callCloud('admin',{action:'getStudentPanelData',dataMode:'real',studentId});
    if(!result.ok)return wx.showModal({title:'学员详情读取失败',content:result.message||'请稍后重试',showCancel:false});
    this.setData({studentDetail:result,showStudentDetail:true});
   }catch(error){wx.showModal({title:'学员详情读取失败',content:error.message||'请检查网络和云函数配置',showCancel:false});}
@@ -79,7 +79,7 @@ Page({
  async onExport(){
   if(this.data.exporting)return;this.setData({exporting:true});
   try{
-   const result=await callCloud('admin',{action:'exportDataCenterXlsx',pageType:this.data.pageType,query:this.data.query});
+   const result=await callCloud('admin',{action:'exportDataCenterXlsx',dataMode:'real',pageType:this.data.pageType,query:this.data.query});
    if(!result.ok||!result.fileID)throw new Error(result.message||'未生成Excel文件');
    wx.cloud.downloadFile({fileID:result.fileID,success:r=>wx.openDocument({filePath:r.tempFilePath,fileType:'xlsx',showMenu:true,fail:()=>wx.showToast({title:'文件已生成但打开失败',icon:'none'})}),fail:()=>wx.showToast({title:'文件下载失败',icon:'none'}),complete:()=>this.setData({exporting:false})});
   }catch(error){this.setData({exporting:false});wx.showModal({title:'导出失败',content:error.message||'请稍后重试',showCancel:false});}
