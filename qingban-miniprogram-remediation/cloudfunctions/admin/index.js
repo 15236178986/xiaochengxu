@@ -212,19 +212,26 @@ exports.main = async (event) => {
     }
 
     if (action === 'getDataCenter') {
-      const [uRes,tRes,tiRes,pRes,bRes,vRes,cRes] = await Promise.all([
+      const [uRes,tRes,tiRes,pRes,bRes,vRes,cRes,complaintRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
-        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'invite_codes')
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'invite_codes'),getAllRows(db,'complaints')
       ]);
       const scoped = demoData.filterDataForMode({
         users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
         packages:pRes.data||[],bookings:bRes.data||[],codes:cRes.data||[]
       },dataMode);
+      const bookingById = new Map(scoped.bookings.map(row=>[row._id,row]));
+      const studentIds = new Set(scoped.users.filter(row=>row.role==='student').map(row=>row._id));
+      const teacherIds = new Set(scoped.teachers.map(row=>row._id));
+      const complaintRows = (complaintRes.data||[]).filter(row=>{
+        const booking=bookingById.get(row.bookingId);
+        return demoData.belongsToMode(row,dataMode)&&Boolean(booking)&&studentIds.has(row.studentId)&&teacherIds.has(row.teacherId)&&booking.studentId===row.studentId&&booking.teacherId===row.teacherId;
+      });
       const bookingIds = new Set(scoped.bookings.map(row=>row._id));
       const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
       const data = buildDataCenterData({
         users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,
-        packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso
+        packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,complaints:complaintRows,now:nowIso
       });
       const historyScoped = demoData.filterDataForMode({
         users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],
@@ -252,28 +259,37 @@ exports.main = async (event) => {
       return {ok:true,dataMode,summary:data.summary,categoryStats:data.categoryStats,pageType,page,pageSize,total,totalPages:Math.ceil(total/pageSize),rows:pageRows,studentRows:data.studentRows,teacherRows:data.teacherRows,subjects:[...new Set(scoped.bookings.map(row=>row.subject).filter(Boolean))].sort()};
     }
     if (action === 'getStudentPanelData') {
-      const [uRes,tRes,pRes,bRes,vRes] = await Promise.all([
+      const [uRes,tRes,pRes,bRes,vRes,complaintRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'packages'),
-        getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+        getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'complaints')
       ]);
       const scoped = demoData.filterDataForMode({
         users:uRes.data||[],teachers:tRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]
       },dataMode);
       const student = scoped.users.find(row=>row._id===event.studentId&&row.role==='student');
       if(!student) return {ok:false,message:'学员不存在或不属于当前数据模式'};
+      const bookingById=new Map(scoped.bookings.map(row=>[row._id,row]));
+      const complaintRows=(complaintRes.data||[]).filter(row=>{
+        const booking=bookingById.get(row.bookingId);
+        return demoData.belongsToMode(row,dataMode)&&row.studentId===student._id&&Boolean(booking)&&booking.studentId===row.studentId&&booking.teacherId===row.teacherId;
+      });
       const bookingIds=new Set(scoped.bookings.map(row=>row._id));
       const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
-      return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),teachers:scoped.teachers,teacherUsers:scoped.users,lessonLogVersions:versions,now:nowIso})};
+      return {ok:true,dataMode,...buildStudentPanelData({student,bookings:scoped.bookings.filter(row=>row.studentId===student._id),packages:scoped.packages.filter(row=>row.studentId===student._id),teachers:scoped.teachers,teacherUsers:scoped.users,lessonLogVersions:versions,complaints:complaintRows,now:nowIso})};
     }
     if (action === 'exportDataCenterXlsx') {
-      const [uRes,tRes,tiRes,pRes,bRes,vRes] = await Promise.all([
+      const [uRes,tRes,tiRes,pRes,bRes,vRes,complaintRes] = await Promise.all([
         getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'teacher_internal'),
-        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+        getAllRows(db,'packages'),getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions'),getAllRows(db,'complaints')
       ]);
       const scoped=demoData.filterDataForMode({users:uRes.data||[],teachers:tRes.data||[],internals:tiRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]},dataMode);
+      const bookingById=new Map(scoped.bookings.map(row=>[row._id,row]));
+      const studentIds=new Set(scoped.users.filter(row=>row.role==='student').map(row=>row._id));
+      const teacherIds=new Set(scoped.teachers.map(row=>row._id));
+      const complaintRows=(complaintRes.data||[]).filter(row=>{const booking=bookingById.get(row.bookingId);return demoData.belongsToMode(row,dataMode)&&Boolean(booking)&&studentIds.has(row.studentId)&&teacherIds.has(row.teacherId)&&booking.studentId===row.studentId&&booking.teacherId===row.teacherId;});
       const bookingIds=new Set(scoped.bookings.map(row=>row._id));
       const versions = filterLessonLogVersionsForMode(vRes.data||[],bookingIds,dataMode);
-      const data=buildDataCenterData({users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,now:nowIso});
+      const data=buildDataCenterData({users:scoped.users,teachers:scoped.teachers,internals:scoped.internals,packages:scoped.packages,bookings:scoped.bookings,lessonLogVersions:versions,complaints:complaintRows,now:nowIso});
       const allowed=new Set(['studentOrders','teacherOrders','studentCourses','teacherCourses']);
       const pageType=allowed.has(event.pageType)?event.pageType:'studentOrders';
       let rows=data[pageType];
