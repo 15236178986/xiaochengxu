@@ -1,6 +1,6 @@
 const {callCloud,ensureRole}=require('../../../utils/api');
 Page({
- data:{rows:[],query:'',status:'all',sort:'updatedAt',sortLabel:'最近更新',sortOptions:['最近更新','姓名','预约数量','课时余额','待处理投诉'],page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,selected:null,detail:null,showManager:false,busy:false,dataMode:'real'},
+ data:{rows:[],query:'',status:'all',sort:'updatedAt',sortLabel:'最近更新',sortOptions:['最近更新','姓名','预约数量','课时余额','待处理投诉'],page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,selected:null,detail:null,showManager:false,busy:false,dataMode:'real',validUntil:''},
  onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.load(true);},
  async load(reset){
   if(this.data.loading||this.data.loadingMore)return;
@@ -27,6 +27,26 @@ Page({
   }catch(error){wx.showModal({title:'详情读取失败',content:error.message||'请稍后重试',showCancel:false});}
  },
  noop(){},
+ onValidUntilChange(e){this.setData({validUntil:e.detail.value||''});},
+ async onAccountAccess(e){
+  if(this.data.busy)return;
+  const accessAction=e.currentTarget.dataset.action,student=this.data.selected;
+  if(!student)return;
+  if(accessAction==='renew'&&!this.data.validUntil)return wx.showToast({title:'请选择续期截止日期',icon:'none'});
+  const title=accessAction==='disable'?'停用学员账号':'恢复学员账号并续期';
+  const content=accessAction==='disable'?'停用后将禁止登录、冻结剩余正课课时，并取消尚未开始的预约；已上完课程的回执与家长确认流程不受影响。':'恢复登录并恢复因账号停用而冻结的剩余正课课时；已取消预约不会自动恢复。';
+  wx.showModal({title,content,confirmText:'确认',success:async modal=>{
+   if(!modal.confirm)return;
+   this.setData({busy:true});
+   try{
+    const result=await callCloud('admin',{action:'setAccountAccess',userId:student._id,accessAction,validUntil:this.data.validUntil});
+    if(!result.ok)throw new Error(result.message||'账号状态调整失败');
+    wx.showToast({title:result.message||'账号状态已更新',icon:'success'});
+    await this.load(true);await this.onOpenManager({currentTarget:{dataset:{id:student._id}}});
+   }catch(error){wx.showModal({title:'操作失败',content:error.message||'请稍后重试',showCancel:false});}
+   this.setData({busy:false});
+  }});
+ },
  onCloseManager(){this.setData({selected:null,detail:null,showManager:false});},
  onOpenPanel(e){
   const page=e.currentTarget.dataset.page;
