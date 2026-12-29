@@ -465,7 +465,7 @@ exports.main = async (event) => {
       if (!studentId) return { ok: false, message: '非正课回执必须绑定学员' };
       const hrs = Number(durationHours || 1);
       if (!(hrs > 0)) return { ok: false, message: '课时长度无效' };
-      if (!lessonLog || !lessonLog.knowledgePoints || !cleanUrl(lessonLog.replayLink)) return { ok: false, message: '请填写知识点与有效回放链接' };
+      const normalizedLog=normalizeLessonReceipt(lessonLog);
       const requestId = cleanStr(event.requestId, 100);
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok: false, message: '缺少有效请求标识，请刷新后重试' };
       const normalizedSubject = cleanStr(subject || '学科答疑', 60);
@@ -475,7 +475,7 @@ exports.main = async (event) => {
         subject: normalizedSubject,
         durationHours: hrs,
         scheduledAt: String(scheduledAt || ''),
-        lessonLog: lessonLog || {}
+        lessonLog: normalizedLog
       })).digest('hex');
       const due = new Date(Date.parse(nowIso) + 86400000).toISOString();
       const bookingId = await db.runTransaction(async tx => {
@@ -490,7 +490,7 @@ exports.main = async (event) => {
           const sameLegacyPayload = existing.subject === normalizedSubject
             && Number(existing.durationHours || 1) === hrs
             && (!scheduledAt || existing.scheduledAt === scheduledAt)
-            && stableStringify(existing.lessonLog || {}) === stableStringify(lessonLog || {});
+            && stableStringify(existing.lessonLog || {}) === stableStringify(normalizedLog);
           if (existing.requestFingerprint
             ? existing.requestFingerprint !== requestFingerprint
             : !sameLegacyPayload) throw Error('请求标识已被占用');
@@ -519,7 +519,7 @@ exports.main = async (event) => {
           status: 'pending_review',
           scheduledAt: scheduledAt || nowIso,
           durationHours: hrs,
-          lessonLog,
+          lessonLog:normalizedLog,
           lessonLogVersion: 1,
           operationHistory: [{ action: 'teacher_submit', by: currentTeacher._id, at: nowIso, version: 1, requestId, dataMode: mode }],
           submittedAt: nowIso,
@@ -531,7 +531,7 @@ exports.main = async (event) => {
           ...getModeMarker(mode),
           bookingId: requestId,
           version: 1,
-          lessonLog,
+          lessonLog:normalizedLog,
           submittedAt: nowIso,
           submittedBy: currentTeacher._id,
           createdAt: nowIso
