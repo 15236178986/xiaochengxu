@@ -101,7 +101,7 @@ exports.main = async (event) => {
       return { ok: false, message: '管理员在学生端/教师端预览时为只读模式，禁止执行管理操作。' };
     }
     const demoModeRestrictedActions = new Set([
-      'generateInviteCode', 'resetUserBinding', 'updateConfig'
+      'generateInviteCode', 'reissueInviteCode', 'resetUserBinding', 'updateConfig'
     ]);
     if (dataMode === 'demo' && demoModeRestrictedActions.has(action)) {
       return { ok:false,message:'该操作属于真实账号绑定或全局系统配置，不属于示例业务数据；示例模式已禁止执行，未修改任何数据。' };
