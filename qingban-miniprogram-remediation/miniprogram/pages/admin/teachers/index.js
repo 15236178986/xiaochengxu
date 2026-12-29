@@ -68,7 +68,7 @@ Page({
       else wx.showToast({ title: '教师记录不在当前数据模式', icon: 'none' });
     });
   },
-  callAdmin(payload){const mode=this.dataModeOverride||(getApp().globalData.dataMode==='demo'?'demo':'real');return this.callAdmin({...payload,dataMode:mode});},
+  callAdmin(payload){const mode=this.dataModeOverride||(getApp().globalData.dataMode==='demo'?'demo':'real');return callCloud('admin',{...payload,dataMode:mode});},
   async loadData() {
     const res = await this.callAdmin({ action: 'getDashboard' });
     if (res.ok) {
