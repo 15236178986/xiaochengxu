@@ -25,8 +25,11 @@ test('admin complaint page is registered and supports list, search, processing a
   assert.match(page,/action:'updateComplaint'/);
   assert.match(wxml,/标记处理中/);
   assert.match(wxml,/标记已处理/);
+  assert.match(wxml,/导出当前投诉表 Excel/);
+  assert.match(page,/action:'exportComplaintsXlsx'/);
   assert.match(admin,/action === 'listComplaints'/);
   assert.match(admin,/action === 'updateComplaint'/);
+  assert.match(admin,/action === 'exportComplaintsXlsx'/);
 });
 
 test('complaint records are included in student data center details and operation log',()=>{
@@ -49,6 +52,8 @@ test('complaint read and write endpoints validate mode and the exact student-boo
   assert.match(student,/assertStudentForMode\(tx, student\._id, mode\)/);
   assert.match(student,/assertTeacherForMode\(tx, booking\.teacherId, mode\)/);
   assert.match(student,/tx\.collection\('complaints'\)\.add/);
+  assert.match(student,/complaints:safeRows\.map/);
+  assert.match(student,/resolutionNote:row\.resolutionNote/);
   assert.match(helper,/booking\.studentId !== student\._id/);
   assert.match(helper,/teacher._id !== booking.teacherId/);
   assert.match(helper,/dataOrigin === 'demo'/);
