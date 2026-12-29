@@ -1,0 +1,13 @@
+.operation-log-page { padding-bottom: 48rpx; }
+.section-title { font-size: 32rpx; font-weight: 700; margin-bottom: 12rpx; }
+.muted { color: #64748b; font-size: 23rpx; line-height: 1.6; }
+.search-row, .list-toolbar { display: flex; align-items: center; gap: 10rpx; margin-top: 18rpx; }
+.list-toolbar { justify-content: space-between; }
+.search-input { min-width: 0; flex: 1; background: #f8fafc; border: 1rpx solid #cbd5e1; border-radius: 10rpx; padding: 16rpx; font-size: 24rpx; }
+.small-button { min-width: 0; padding: 0 18rpx; font-size: 23rpx; }
+.operation-log-record { margin-top: 16rpx; }
+.record-heading { font-size: 28rpx; font-weight: 700; color: #0f172a; margin-bottom: 12rpx; }
+.record-line { font-size: 24rpx; color: #334155; line-height: 1.7; word-break: break-all; }
+.snapshot-title { font-size: 24rpx; font-weight: 700; color: #1e3a5f; margin-top: 16rpx; }
+.snapshot-content { background: #f8fafc; color: #334155; border-radius: 10rpx; padding: 14rpx; font-size: 22rpx; line-height: 1.6; word-break: break-all; white-space: pre-wrap; }
+.empty-state { text-align: center; color: #64748b; padding: 28rpx 10rpx; font-size: 24rpx; }
