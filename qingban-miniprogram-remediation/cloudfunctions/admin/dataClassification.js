@@ -29,7 +29,11 @@ function buildDataClassificationOverview(collections = {}) {
           collection,
           id: row && row._id ? String(row._id) : '',
           mode: result.mode,
-          reason: result.reason
+          reason: result.reason,
+          name: row && (row.name || row.title || row.studentName || row.teacherName) || '',
+          isDemo: row && row.isDemo,
+          dataOrigin: row && row.dataOrigin,
+          createdAt: row && row.createdAt || ''
         });
       }
     }
