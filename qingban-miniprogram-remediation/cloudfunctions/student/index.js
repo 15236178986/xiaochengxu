@@ -99,7 +99,7 @@ async function assertPublicTeacherForMode(tx, teacherId, mode) {
   const teacher = await assertTeacherForMode(tx, teacherId, mode);
   const ownerRes=await tx.collection('users').doc(teacher.userId).get();
   const owner=ownerRes&&ownerRes.data;
-  const expiry=owner&&owner.validUntil?Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(owner.validUntil))?String(owner.validUntil)+'T23:59:59.999+08:00':String(owner.validUntil)):null;
+  const expiry=owner&&owner.validUntil?Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(String(owner.validUntil))?String(owner.validUntil)+'T23:59:59.999+08:00':String(owner.validUntil)):null;
   const accountUnavailable=!owner||['disabled','expired','deleted'].includes(owner.status)||(Number.isFinite(expiry)&&expiry<=Date.now());
   if (accountUnavailable || teacher.status === 'deleted' || teacher.status === 'voided' || teacher.status === 'off' || teacher.isListed === false || teacher.auditStatus !== 'approved' || teacher.isBlacklisted || teacher.dispatchPaused) {
     throw Error('该老师当前不可接课');
