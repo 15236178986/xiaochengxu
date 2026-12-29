@@ -3,6 +3,7 @@
     <view class="section-title">投诉处理</view>
     <view class="section-sub">当前数据范围：{{dataMode==='demo'?'示例数据':'真实数据'}} · 共 {{total}} 条</view>
     <input class="input" value="{{query}}" placeholder="搜索学员、教师、课程或问题" bindinput="onSearchInput" confirm-type="search" bindconfirm="onSearch"/>
+    <button class="btn btn-primary" loading="{{exporting}}" disabled="{{exporting}}" bindtap="onExport">导出当前投诉表 Excel</button>
     <view class="row complaint-filters">
       <view class="filter-chip {{status==='all'?'active':''}}" data-status="all" bindtap="onSelectStatus">全部</view>
       <view class="filter-chip {{status==='pending'?'active':''}}" data-status="pending" bindtap="onSelectStatus">待处理</view>
