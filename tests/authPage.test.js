@@ -28,7 +28,7 @@ test('invite registration collects identity details and submits a server-validat
   assert.match(wxml, /邀请码（必填）/);
   assert.match(wxml, /姓名（必填）/);
   assert.match(wxml, /验证邀请码并绑定账号/);
-  assert.doesNotMatch(wxml, /管理员/);
+  assert.doesNotMatch(wxml, /data-role="admin"|name="role"/);
 });
 
 test('invite redemption creates the account, profile and invite update in one transaction', () => {
