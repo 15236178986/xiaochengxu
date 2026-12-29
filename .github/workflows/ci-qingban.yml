@@ -196,13 +196,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload CloudBase function ZIPs when a short-lived deployment manifest is present
-        if: \${{ hashFiles('cloudbase-deploy.json') != '' }}
+        if: ${{ hashFiles('cloudbase-deploy.json') != '' }}
         shell: bash
         run: |
           set -euo pipefail
           for fn in admin auth autoConfirm student teacher; do
-            url="$(jq -r ".\${fn}.uploadUrl" cloudbase-deploy.json)"
-            auth="$(jq -r ".\${fn}.authorization" cloudbase-deploy.json)"
+            url="$(jq -r ".${fn}.uploadUrl" cloudbase-deploy.json)"
+            auth="$(jq -r ".${fn}.authorization" cloudbase-deploy.json)"
             test -n "$url" && test "$url" != "null"
             test -n "$auth" && test "$auth" != "null"
             echo "::add-mask::$url"
