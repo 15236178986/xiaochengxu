@@ -86,3 +86,16 @@ test('fetchAllRecords can inventory unclassified records without silently limiti
   assert.equal(rows.length, 5);
   assert.equal(calls.length, 3);
 });
+
+test('loadDataCenterSnapshot can read a selected mode for dashboard previews', async () => {
+  const { db, calls } = fakeDb({
+    bookings: [
+      { _id: 'r1', dataMode: 'real', isDeleted: false },
+      { _id: 'd1', dataMode: 'demo', isDeleted: false }
+    ]
+  });
+  const snapshot = await loadDataCenterSnapshot(db, { dataMode: 'demo', batchSize: 10 });
+  assert.equal(snapshot.bookings.length, 1);
+  assert.equal(snapshot.bookings[0]._id, 'd1');
+  assert.ok(calls.every(call => call.query.dataMode === 'demo'));
+});
