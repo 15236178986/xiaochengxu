@@ -38,6 +38,7 @@ test('missing OPENID resolves to an unprivileged guest and ignores client-suppli
     assert.equal(caller.role, 'guest');
     assert.equal(caller.isRealAdmin, false);
     assert.equal(caller.accountId, 'guest');
+    assert.equal(helpers.isAccountLoginAllowed(caller), false);
     assert.equal(db.calls.length, 0);
   } finally {
     if (oldEnv === undefined) delete process.env.NODE_ENV;
@@ -83,6 +84,7 @@ test('unknown OPENID remains unprivileged even when event contains forged admin 
     assert.equal(caller.accountId, 'guest');
     assert.equal(caller.role, 'guest');
     assert.equal(caller.isRealAdmin, false);
+    assert.equal(helpers.isAccountLoginAllowed(caller), false);
   } finally {
     if (oldEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = oldEnv;
