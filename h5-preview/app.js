@@ -4,9 +4,23 @@
   const DATA = window.QINGBAN_DEMO_DATA;
   const TODAY = DATA.today || "2026-12-29";
 
+  const POOL_NAMES = {
+    real: "真实数据",
+    demo: "演示数据",
+    anomaly: "异常未分类",
+    archived: "已归档"
+  };
+
+  const PKG_STATUS_LABEL = {
+    active: "使用中",
+    pending_close: "待结单",
+    closed: "已结单",
+    frozen: "已冻结"
+  };
+
   const state = {
     role: "admin", // admin | teacher | student
-    dataMode: "demo", // demo | real
+    dataMode: "demo", // demo | real — ACTUALLY filters all views!
     isoDismissed: false,
     subnav: {
       admin: "overview", // overview | accounts | teachers | students | data
@@ -30,9 +44,11 @@
     logModeFilter: "全部",
     logSearch: "",
     exportFormat: "csv", // csv | json
-    lastArchiveSnapshot: null,
+    // Undo stack (for reversible toast + audit log undo)
+    undoMap: {},
+    lastUndoId: null,
     // Teacher receipt form selection
-    selectedReceiptBookingId: "bk_01",
+    selectedReceiptBookingId: null,
     // Student filters
     studentSubjectFilter: "全部",
     // Modal state
@@ -62,6 +78,30 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
+  function uid(prefix) {
+    return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  }
+
+  // Dual-mode scoped getters
+  function modeAccounts() { return DATA.accounts.filter((a) => a.dataMode === state.dataMode); }
+  function modeTeachers() { return DATA.teachers.filter((t) => t.dataMode === state.dataMode); }
+  function modeStudents() { return DATA.students.filter((s) => s.dataMode === state.dataMode); }
+  function modeBookings() { return DATA.bookings.filter((b) => b.dataMode === state.dataMode); }
+  function modeComplaints() { return DATA.complaints.filter((c) => c.dataMode === state.dataMode); }
+  function modeInvites() { return DATA.invites.filter((i) => i.dataMode === state.dataMode); }
+
+  function currentTeacher() {
+    const list = modeTeachers().filter((t) => t.status === "active");
+    const preferred = state.dataMode === "real" ? DATA.currentRealTeacherId : DATA.currentTeacherId;
+    return list.find((t) => t.id === preferred) || list[0] || modeTeachers()[0] || null;
+  }
+
+  function currentStudent() {
+    const list = modeStudents();
+    const preferred = state.dataMode === "real" ? DATA.currentRealStudentId : DATA.currentStudentId;
+    return list.find((s) => s.id === preferred) || list[0] || null;
+  }
+
   function getTeacher(id) { return DATA.teachers.find((t) => t.id === id); }
   function getStudent(id) { return DATA.students.find((s) => s.id === id); }
   function getAccount(id) { return DATA.accounts.find((a) => a.id === id); }
@@ -76,11 +116,13 @@
   }
 
   function pendingTeacherCount() {
-    return DATA.teachers.filter((t) => t.status === "pending").length;
+    return modeTeachers().filter((t) => t.status === "pending").length;
   }
 
   function pendingReceiptCount() {
-    return DATA.bookings.filter((b) => b.status === "pending_receipt" && b.teacherId === DATA.currentTeacherId).length;
+    const t = currentTeacher();
+    if (!t) return 0;
+    return modeBookings().filter((b) => b.status === "pending_receipt" && b.teacherId === t.id).length;
   }
 
   function anomalyCount() {
@@ -88,23 +130,61 @@
   }
 
   function openComplaintCount() {
-    return DATA.complaints.filter((c) => c.status !== "已办结").length;
+    return modeComplaints().filter((c) => c.status !== "已办结").length;
   }
 
-  function addAuditLog({ module, dataMode, target, action, beforeVal, afterVal, detail, operator }) {
-    const id = `log_${Date.now()}_${Math.floor(Math.random() * 100)}`;
+  function registerUndo(undoFn, label) {
+    const undoId = uid("undo");
+    state.undoMap[undoId] = { fn: undoFn, label: label || "撤销", used: false };
+    state.lastUndoId = undoId;
+    return undoId;
+  }
+
+  function runUndo(undoId) {
+    const entry = state.undoMap[undoId];
+    if (!entry || entry.used) {
+      showToast("该操作已撤销或无法再次撤销");
+      return;
+    }
+    entry.used = true;
+    entry.fn();
+    render();
+  }
+
+  function addAuditLog({ module, dataMode, target, action, beforeVal, afterVal, detail, operator, undoId }) {
+    const id = uid("log");
     DATA.operationLogs.unshift({
       id,
       time: nowTimeStr(),
-      operator: operator || (state.role === "admin" ? "陈思远" : state.role === "teacher" ? "林知夏" : "王语桐"),
+      operator: operator || (state.role === "admin" ? (state.dataMode === "real" ? "青伴主管理员" : "陈思远") : state.role === "teacher" ? (currentTeacher()?.name || "老师") : (currentStudent()?.name || "学生")),
       module,
-      dataMode: dataMode || (state.dataMode === "real" ? "real" : "demo"),
+      dataMode: dataMode || state.dataMode,
       target,
       action,
       beforeVal: beforeVal || "无",
       afterVal: afterVal || "已更新",
-      detail: detail || ""
+      detail: detail || "",
+      undoId: undoId || null
     });
+    return id;
+  }
+
+  function syncLinkedEntityMode(refId, nextPool) {
+    if (nextPool !== "real" && nextPool !== "demo") return;
+    const acc = DATA.accounts.find((a) => a.id === refId);
+    if (acc) acc.dataMode = nextPool;
+    const tch = DATA.teachers.find((t) => t.id === refId);
+    if (tch) tch.dataMode = nextPool;
+    const stu = DATA.students.find((s) => s.id === refId);
+    if (stu) stu.dataMode = nextPool;
+    const bk = DATA.bookings.find((b) => b.id === refId);
+    if (bk) bk.dataMode = nextPool;
+    const cmp = DATA.complaints.find((c) => c.id === refId);
+    if (cmp) cmp.dataMode = nextPool;
+    for (const s of DATA.students) {
+      const pkg = s.packages.find((p) => p.packageId === refId);
+      if (pkg) pkg.dataMode = nextPool;
+    }
   }
 
   function copyText(text, successMsg) {
@@ -116,15 +196,27 @@
   }
 
   let toastTimer = null;
-  function showToast(msg, undoLabel, undoAction) {
+  function showToast(msg, undoLabel, undoId) {
     const root = document.getElementById("toast-root");
     if (!root) return;
-    const btnHtml = undoLabel && undoAction
-      ? ` <button class="iso-btn" style="margin-left:8px;pointer-events:auto;" data-action="${esc(undoAction)}">${esc(undoLabel)}</button>`
+    const btnHtml = undoLabel && undoId
+      ? ` <button class="iso-btn" style="margin-left:8px;pointer-events:auto;" data-action="run-undo" data-undo-id="${esc(undoId)}">${esc(undoLabel)}</button>`
       : "";
     root.innerHTML = `<div class="toast">${esc(msg)}${btnHtml}</div>`;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { root.innerHTML = ""; }, undoLabel ? 4200 : 2400);
+    toastTimer = setTimeout(() => { root.innerHTML = ""; }, undoLabel ? 4600 : 2500);
+  }
+
+  function openConfirmModal({ title, desc, confirmLabel, danger, onConfirm }) {
+    state.modal = {
+      type: "confirm-modal",
+      title,
+      desc,
+      confirmLabel: confirmLabel || "确认执行",
+      danger: !!danger,
+      onConfirm
+    };
+    renderModal();
   }
 
   /* ---------------- ICONS ---------------- */
@@ -148,9 +240,12 @@
     const isReal = state.dataMode === "real";
     const strip = state.isoDismissed ? "" : `
       <div class="iso-strip ${isReal ? "is-real" : ""}">
-        <div><span class="iso-dot"></span>${isReal ? "真实数据隔离保护视图（只读占位）" : "演示数据隔离 · 与真实库互不混写"}</div>
+        <div><span class="iso-dot"></span>${isReal ? "当前：真实数据池（与演示库严格隔离）" : "当前：演示数据池（与真实库严格隔离）"}</div>
         <div class="iso-actions">
-          <button class="iso-btn" data-action="toggle-data-mode">${isReal ? "切回演示" : "真实隔离"}</button>
+          <div class="mode-pill-toggle" role="group" aria-label="切换数据模式">
+            <button class="mode-pill-btn ${!isReal ? "active" : ""}" data-set-data-mode="demo">演示</button>
+            <button class="mode-pill-btn ${isReal ? "active" : ""}" data-set-data-mode="real">真实</button>
+          </div>
           <button class="iso-close" data-action="dismiss-iso" aria-label="收起提示">×</button>
         </div>
       </div>
@@ -216,38 +311,27 @@
     `;
   }
 
-  function renderRealIsolationEmpty() {
-    return `
-      <div class="card">
-        <div class="empty-state">
-          <div class="pill pill-amber">隔离保护已开启</div>
-          <div class="empty-title">真实数据视图只读占位</div>
-          <div class="empty-desc">当前为独立 H5 演示预览，已与真实云数据库严格隔离，不会读写任何生产数据。切回演示数据即可完整体验全部功能。</div>
-          <div style="margin-top:14px;">
-            <button class="btn btn-primary" data-action="toggle-data-mode">切回演示数据</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   /* ---------------- ADMIN: OVERVIEW ---------------- */
   function renderAdminOverview() {
-    const activeTeachers = DATA.teachers.filter((t) => t.status === "active").length;
-    const activeStudents = DATA.students.filter((s) => s.status === "active").length;
-    const totalPackages = DATA.students.reduce((sum, s) => sum + s.packages.length, 0);
+    const teachers = modeTeachers();
+    const students = modeStudents();
+    const bookings = modeBookings();
+    const activeTeachers = teachers.filter((t) => t.status === "active").length;
+    const activeStudents = students.filter((s) => s.status === "active").length;
+    const totalPackages = students.reduce((sum, s) => sum + s.packages.length, 0);
     const anom = anomalyCount();
     const pendingTch = pendingTeacherCount();
     const openCmp = openComplaintCount();
+    const modeLabel = state.dataMode === "real" ? "真实数据池" : "演示数据池";
 
     return `
       <div class="hero-card">
         <div class="hero-top">
           <div>
             <div class="hero-title">教务运营工作台</div>
-            <div class="hero-sub">管理员：陈思远 · 今日 ${esc(TODAY)}</div>
+            <div class="hero-sub">视角复用真实页面 · 今日 ${esc(TODAY)}</div>
           </div>
-          <span class="hero-tag">演示环境</span>
+          <span class="hero-tag">${modeLabel}</span>
         </div>
         <div class="hero-stats">
           <div>
@@ -266,26 +350,26 @@
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card">
+        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="teachers" data-teacher-tab="active">
           <div class="kpi-label">在岗授课老师</div>
           <div class="kpi-value">${activeTeachers}</div>
-          <div class="kpi-foot">覆盖数学 / 英语 / 物理</div>
-        </div>
-        <div class="kpi-card">
+          <div class="kpi-foot">${modeLabel} · 点击管理</div>
+        </button>
+        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="students">
           <div class="kpi-label">活跃在读学生</div>
           <div class="kpi-value">${activeStudents}</div>
-          <div class="kpi-foot">共关联 ${totalPackages} 个课时包</div>
-        </div>
-        <div class="kpi-card">
+          <div class="kpi-foot">共关联 ${totalPackages} 个课程包</div>
+        </button>
+        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="data" data-data-tab="pools" data-pool="${state.dataMode}">
           <div class="kpi-label">7 天有效回放</div>
-          <div class="kpi-value">${DATA.bookings.filter((b) => b.status === "completed_replay").length}</div>
+          <div class="kpi-value">${bookings.filter((b) => b.status === "completed_replay").length}</div>
           <div class="kpi-foot">锚定回执发送时间</div>
-        </div>
-        <div class="kpi-card">
+        </button>
+        <button class="kpi-card" style="text-align:left;cursor:pointer;" data-action="jump-admin" data-target="data" data-data-tab="logs">
           <div class="kpi-label">操作审计记录</div>
           <div class="kpi-value">${DATA.operationLogs.length}</div>
           <div class="kpi-foot ${anom > 0 ? "warn" : ""}">${anom > 0 ? `${anom} 条异常待治理` : "数据池状态健康"}</div>
-        </div>
+        </button>
       </div>
 
       <div class="section-bar">
@@ -293,20 +377,20 @@
       </div>
       <div class="quick-grid">
         <button class="quick-btn" data-action="jump-admin" data-target="data" data-data-tab="pools" data-pool="anomaly">
-          <div class="quick-btn-title">治理异常数据</div>
-          <div class="quick-btn-sub">${anom} 条未分类待处理</div>
+          <div class="quick-btn-title">四池双向治理</div>
+          <div class="quick-btn-sub">${anom} 条待归类 · 演示/真实互通</div>
         </button>
         <button class="quick-btn" data-action="jump-admin" data-target="teachers" data-teacher-tab="pending">
           <div class="quick-btn-title">老师审核工作台</div>
           <div class="quick-btn-sub">${pendingTch} 份新申请待评级</div>
         </button>
         <button class="quick-btn" data-action="jump-admin" data-target="accounts">
-          <div class="quick-btn-title">账号有效期管理</div>
-          <div class="quick-btn-sub">手动调整与冻结保护</div>
+          <div class="quick-btn-title">账号与防自锁</div>
+          <div class="quick-btn-sub">有效期 / 停用冻结 / 后悔键</div>
         </button>
         <button class="quick-btn" data-action="jump-admin" data-target="students">
-          <div class="quick-btn-title">学生课时包钻取</div>
-          <div class="quick-btn-sub">建包明细与追加时间轴</div>
+          <div class="quick-btn-title">课程包与追加录</div>
+          <div class="quick-btn-sub">建包防重 / 追加撤回 / 删单</div>
         </button>
       </div>
 
@@ -318,7 +402,10 @@
         <div class="timeline">
           ${DATA.operationLogs.slice(0, 4).map((l) => `
             <div class="tl-item">
-              <div class="tl-time">${esc(l.time)} · ${esc(l.operator)} · ${esc(l.module)}</div>
+              <div class="tl-head">
+                <div class="tl-time">${esc(l.time)} · ${esc(l.operator)} · ${esc(l.module)}</div>
+                <span class="pill ${l.dataMode === "real" ? "pill-teal" : "pill-blue"}">${l.dataMode === "real" ? "真实" : "演示"}</span>
+              </div>
               <div class="tl-title">${esc(l.action)} · ${esc(l.target)}</div>
               <div class="tl-note">${esc(l.detail)}</div>
             </div>
@@ -333,8 +420,9 @@
     if (state.selectedAccountId) {
       return renderAdminAccountDetail(state.selectedAccountId);
     }
+    const all = modeAccounts();
     const q = state.accountSearch.trim().toLowerCase();
-    const list = DATA.accounts.filter((a) => {
+    const list = all.filter((a) => {
       if (state.accountFilter === "teacher" && a.role !== "teacher") return false;
       if (state.accountFilter === "student" && a.role !== "student") return false;
       if (state.accountFilter === "disabled" && a.status !== "disabled") return false;
@@ -344,15 +432,15 @@
 
     return `
       <div class="section-bar">
-        <h3 class="section-heading">账号管理</h3>
-        <span class="section-meta num">共 ${DATA.accounts.length} 个账号</span>
+        <h3 class="section-heading">账号管理（${state.dataMode === "real" ? "真实" : "演示"}）</h3>
+        <button class="btn btn-primary btn-xs" data-action="open-create-account-modal">+ 新建账号</button>
       </div>
 
       <input class="input" id="account-search-input" type="search" placeholder="搜索姓名、身份或科目…" value="${esc(state.accountSearch)}" />
 
       <div class="chip-row">
         ${[
-          ["all", "全部"],
+          ["all", `全部 (${all.length})`],
           ["teacher", "老师端"],
           ["student", "学生端"],
           ["disabled", "已停用"]
@@ -373,7 +461,7 @@
             <div class="row-right"><span class="chevron">›</span></div>
           </button>
         `).join("")}
-        ${list.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无匹配账号</div></div></div>` : ""}
+        ${list.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">当前数据池暂无匹配账号</div></div></div>` : ""}
       </div>
     `;
   }
@@ -392,7 +480,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">${esc(a.name)} · 账号详情</h3>
-            <div class="card-subtitle">尾号 ${esc(a.phoneTail)} · ${esc(a.roleLabel)}</div>
+            <div class="card-subtitle">尾号 ${esc(a.phoneTail)} · ${esc(a.roleLabel)} · ${a.dataMode === "real" ? "真实数据" : "演示数据"}</div>
           </div>
           <div class="avatar ${a.role === "teacher" ? "teal" : a.role === "student" ? "blue" : ""}">${esc(a.name.slice(0, 1))}</div>
         </div>
@@ -415,7 +503,7 @@
         </div>
 
         <div class="notice amber" style="margin-top:12px;">
-          停用规则：冻结剩余课时（试课额度 / 补偿试课额度 / 正课课时）· 自动取消未完课预约 · 已完课预约继续走 48 小时自动消课流程。${isAdmin ? "管理员账号豁免停用且禁止自签发邀请码。" : ""}
+          停用规则：冻结剩余课时（试课额度 / 补偿试课额度 / 正课课时）· 自动取消未完课预约 · 已完课预约继续走 48 小时自动消课流程。${isAdmin ? "管理员账号豁免停用、豁免有效期且禁止自删或自签发覆写邀请码。" : ""}
         </div>
 
         <div class="btn-row" style="margin-top:12px;">
@@ -424,6 +512,11 @@
             : `<button class="btn ${a.status === "active" ? "btn-amber-soft" : "btn-soft"}" data-action="toggle-account-status" data-id="${a.id}">${a.status === "active" ? "停用账号" : "恢复启用"}</button>`}
           <button class="btn btn-primary" data-action="open-expiry-modal" data-id="${a.id}">手动调整有效期</button>
         </div>
+        ${!isAdmin ? `
+          <div style="margin-top:8px;">
+            <button class="btn btn-danger-soft btn-block btn-sm" data-action="confirm-delete-account" data-id="${a.id}">误操作删除账号（后悔键）</button>
+          </div>
+        ` : ""}
       </div>
 
       <div class="card">
@@ -449,13 +542,14 @@
     if (state.selectedTeacherId) {
       return renderAdminTeacherDetail(state.selectedTeacherId);
     }
-    const actives = DATA.teachers.filter((t) => t.status === "active");
-    const pendings = DATA.teachers.filter((t) => t.status === "pending");
+    const list = modeTeachers();
+    const actives = list.filter((t) => t.status === "active" || t.status === "disabled");
+    const pendings = list.filter((t) => t.status === "pending");
 
     return `
       <div class="section-bar">
-        <h3 class="section-heading">教师管理</h3>
-        <span class="section-meta num">在岗 ${actives.length} · 待审 ${pendings.length}</span>
+        <h3 class="section-heading">教师管理（${state.dataMode === "real" ? "真实" : "演示"}）</h3>
+        <span class="section-meta num">在册 ${actives.length} · 待审 ${pendings.length}</span>
       </div>
 
       <div class="seg-control">
@@ -474,7 +568,7 @@
                 <div class="row-left">
                   <div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>
                   <div class="row-main">
-                    <div class="row-title">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-gray">${esc(t.subject)}</span></div>
+                    <div class="row-title">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-gray">${esc(t.subject)}</span> ${t.status === "disabled" ? `<span class="pill pill-rose">已停用</span>` : t.listed === false ? `<span class="pill pill-amber">已下架</span>` : ""}</div>
                     <div class="row-meta num">正课 ${totalReg} 节 · 试课 ${totalTri} 次 · 转化率 ${conv}%</div>
                     <div class="row-meta num">关联学生 ${t.regularRecords.length} 人 · 赠课额度 ${t.giftCredits} 节</div>
                   </div>
@@ -483,6 +577,7 @@
               </button>
             `;
           }).join("")}
+          ${actives.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">当前数据池暂无在册老师</div></div></div>` : ""}
         </div>
       ` : `
         <div class="list-stack">
@@ -499,8 +594,9 @@
               </div>
               <div class="notice" style="margin-bottom:10px;">试讲意见：${esc(t.trialNote)}</div>
               <div class="btn-row">
-                <button class="btn btn-primary btn-sm" data-action="approve-teacher" data-id="${t.id}" data-level="${esc(t.level)}">通过并评级 ${esc(t.level)} 级</button>
+                <button class="btn btn-primary btn-sm" data-action="approve-teacher" data-id="${t.id}" data-level="${esc(t.level)}">通过为 ${esc(t.level)} 级</button>
                 <button class="btn btn-outline btn-sm" data-action="open-approve-modal" data-id="${t.id}">自定义评级</button>
+                <button class="btn btn-danger-soft btn-sm" data-action="confirm-delete-teacher" data-id="${t.id}">驳回删除</button>
               </div>
             </div>
           `).join("")}
@@ -522,7 +618,7 @@
     return `
       <div class="back-bar">
         <button class="back-btn" data-action="back-teachers">‹ 返回教师管理</button>
-        <span class="pill pill-blue">${esc(t.level)} 级 · ${esc(t.subject)}</span>
+        <span class="pill ${t.status === "disabled" ? "pill-rose" : "pill-blue"}">${t.status === "disabled" ? "已停用" : `${esc(t.level)} 级 · ${esc(t.subject)}`}</span>
       </div>
 
       <div class="card">
@@ -556,6 +652,12 @@
               <button class="preset-btn ${t.level === lv ? "active" : ""}" data-action="set-teacher-level" data-id="${t.id}" data-level="${lv}">${lv} 级</button>
             `).join("")}
           </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn btn-outline btn-xs" data-action="toggle-teacher-listed" data-id="${t.id}">${t.listed === false ? "重新上架" : "下架隐藏"}</button>
+          <button class="btn ${t.status === "disabled" ? "btn-soft" : "btn-amber-soft"} btn-xs" data-action="toggle-teacher-status" data-id="${t.id}">${t.status === "disabled" ? "恢复启用" : "停用老师"}</button>
+          <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-teacher" data-id="${t.id}">误操作删除</button>
         </div>
       </div>
 
@@ -612,19 +714,20 @@
     if (state.selectedStudentId) {
       return renderAdminStudentDetail(state.selectedStudentId);
     }
+    const students = modeStudents();
 
     return `
       <div class="section-bar">
-        <h3 class="section-heading">学生管理</h3>
-        <span class="section-meta num">共 ${DATA.students.length} 名学生</span>
+        <h3 class="section-heading">学生管理（${state.dataMode === "real" ? "真实" : "演示"}）</h3>
+        <span class="section-meta num">共 ${students.length} 名学生</span>
       </div>
 
       <div class="list-stack">
-        ${DATA.students.map((s) => {
+        ${students.map((s) => {
           const totalTrial = s.packages.reduce((a, p) => a + p.trialCredits, 0);
           const totalComp = s.packages.reduce((a, p) => a + p.compCredits, 0);
           const totalReg = s.packages.reduce((a, p) => a + p.regularCredits, 0);
-          const teacherNames = [...new Set(s.packages.map((p) => getTeacher(p.teacherId)?.name || "未绑定"))].join("、");
+          const teacherNames = s.packages.length ? [...new Set(s.packages.map((p) => getTeacher(p.teacherId)?.name || "未绑定"))].join("、") : "暂无关联";
           return `
             <button class="row-card" data-action="open-student-detail" data-id="${s.id}">
               <div class="row-left">
@@ -639,6 +742,7 @@
             </button>
           `;
         }).join("")}
+        ${students.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">当前数据池暂无学生记录</div></div></div>` : ""}
       </div>
     `;
   }
@@ -651,7 +755,6 @@
     const totalComp = s.packages.reduce((a, p) => a + p.compCredits, 0);
     const totalReg = s.packages.reduce((a, p) => a + p.regularCredits, 0);
 
-    // Group packages by linked teacher
     const byTeacher = {};
     for (const p of s.packages) {
       if (!byTeacher[p.teacherId]) byTeacher[p.teacherId] = [];
@@ -668,11 +771,11 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">${esc(s.name)} · 课程与课时记录</h3>
-            <div class="card-subtitle">${esc(s.grade)} · 有效期至 ${esc(s.validUntil)}</div>
+            <div class="card-subtitle">${esc(s.grade)} · 有效期至 ${esc(s.validUntil)} · 试听阶梯 ${s.trialUsedCount || 0}/6</div>
           </div>
           <div class="avatar blue">${esc(s.name.slice(0, 1))}</div>
         </div>
-        <div class="stat-strip">
+        <div class="stat-strip" style="margin-bottom:10px;">
           <div class="stat-tile">
             <div class="stat-num">${totalTrial}</div>
             <div class="stat-lbl">试课额度</div>
@@ -686,11 +789,15 @@
             <div class="stat-lbl">正课课时</div>
           </div>
         </div>
+        <div class="btn-row">
+          <button class="btn ${s.status === "active" ? "btn-amber-soft" : "btn-soft"} btn-sm" data-action="toggle-student-status" data-id="${s.id}">${s.status === "active" ? "停用冻结学生" : "恢复启用"}</button>
+          <button class="btn btn-primary btn-sm" id="open-create-pkg-btn" data-action="open-create-pkg-modal" data-student-id="${s.id}">+ 新建课程包/订单</button>
+        </div>
       </div>
 
       <div class="section-bar">
         <h3 class="section-heading">学生 → 关联老师 → 课程包</h3>
-        <span class="section-meta">点击课程包查看建包与追加明细</span>
+        <span class="section-meta">同组合禁建第二个使用中包</span>
       </div>
 
       ${Object.keys(byTeacher).map((tid) => {
@@ -709,36 +816,41 @@
               <span class="pill pill-gray">关联老师</span>
             </div>
 
-            ${pkgs.map((p) => `
-              <button class="pkg-card" data-action="open-package-detail" data-student-id="${s.id}" data-package-id="${p.packageId}">
-                <div class="pkg-card-top">
-                  <span class="pkg-id">${esc(p.packageId)}</span>
-                  <span class="pill ${p.status === "使用中" ? "pill-teal" : "pill-rose"}">${esc(p.status)}</span>
-                </div>
-                <div class="pkg-name">${esc(p.subject)} · ${esc(p.title)}</div>
-                <div class="pkg-credits-mini">
-                  <div class="mini-box">
-                    <div class="mini-box-num">${p.trialCredits}</div>
-                    <div class="mini-box-lbl">试课额度</div>
+            ${pkgs.map((p) => {
+              const stLabel = PKG_STATUS_LABEL[p.status] || p.status;
+              const pillCls = p.status === "active" ? "pill-teal" : p.status === "pending_close" ? "pill-amber" : p.status === "closed" ? "pill-gray" : "pill-rose";
+              return `
+                <button class="pkg-card" data-action="open-package-detail" data-student-id="${s.id}" data-package-id="${p.packageId}">
+                  <div class="pkg-card-top">
+                    <span class="pkg-id">${esc(p.packageId)}</span>
+                    <span class="pill ${pillCls}">${esc(stLabel)}</span>
                   </div>
-                  <div class="mini-box">
-                    <div class="mini-box-num">${p.compCredits}</div>
-                    <div class="mini-box-lbl">补偿试课额度</div>
+                  <div class="pkg-name">${esc(p.subject)} · ${esc(p.title)}</div>
+                  <div class="pkg-credits-mini">
+                    <div class="mini-box">
+                      <div class="mini-box-num">${p.trialCredits}</div>
+                      <div class="mini-box-lbl">试课额度</div>
+                    </div>
+                    <div class="mini-box">
+                      <div class="mini-box-num">${p.compCredits}</div>
+                      <div class="mini-box-lbl">补偿试课额度</div>
+                    </div>
+                    <div class="mini-box">
+                      <div class="mini-box-num">${p.regularCredits}</div>
+                      <div class="mini-box-lbl">正课课时</div>
+                    </div>
                   </div>
-                  <div class="mini-box">
-                    <div class="mini-box-num">${p.regularCredits}</div>
-                    <div class="mini-box-lbl">正课课时</div>
+                  <div class="pkg-card-foot">
+                    <span>建包 ${esc(p.createdAt.slice(0, 10))} · 流水 ${p.appendLogs.length} 条</span>
+                    <span>追加 / 撤回 / 删除 ›</span>
                   </div>
-                </div>
-                <div class="pkg-card-foot">
-                  <span>建包 ${esc(p.createdAt.slice(0, 10))} · 追加记录 ${p.appendLogs.length} 条</span>
-                  <span>查看建包与追加明细 ›</span>
-                </div>
-              </button>
-            `).join("")}
+                </button>
+              `;
+            }).join("")}
           </div>
         `;
       }).join("")}
+      ${s.packages.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无课程包</div><div class="empty-desc">点击上方「+ 新建课程包/订单」录入。</div></div></div>` : ""}
     `;
   }
 
@@ -773,7 +885,7 @@
     return `
       <div class="section-bar">
         <h3 class="section-heading">数据管理中心</h3>
-        <span class="section-meta num">总记录 ${DATA.dataRecords.length} 条</span>
+        <span class="section-meta num">四池互通 · 共 ${DATA.dataRecords.length} 条</span>
       </div>
 
       <div class="seg-control">
@@ -788,6 +900,51 @@
     `;
   }
 
+  function renderRecordPoolActions(r) {
+    if (r.pool === "real") {
+      return `
+        <div class="action-wrap">
+          <button class="btn btn-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="demo">转入演示</button>
+          <button class="btn btn-outline btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="anomaly">退回待排查</button>
+          <button class="btn btn-amber-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档</button>
+          <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">详情</button>
+          <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-record" data-id="${r.id}">删除</button>
+        </div>
+      `;
+    }
+    if (r.pool === "demo") {
+      return `
+        <div class="action-wrap">
+          <button class="btn btn-primary btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="real">转回真实</button>
+          <button class="btn btn-outline btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="anomaly">退回待排查</button>
+          <button class="btn btn-amber-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档</button>
+          <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">详情</button>
+          <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-record" data-id="${r.id}">删除</button>
+        </div>
+      `;
+    }
+    if (r.pool === "anomaly") {
+      return `
+        <div class="action-wrap">
+          <button class="btn btn-primary btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="real">归入真实</button>
+          <button class="btn btn-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="demo">归入演示</button>
+          <button class="btn btn-amber-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档</button>
+          <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">详情</button>
+          <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-record" data-id="${r.id}">删除</button>
+        </div>
+      `;
+    }
+    // archived pool
+    return `
+      <div class="action-wrap">
+        <button class="btn btn-primary btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="real">恢复至真实</button>
+        <button class="btn btn-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="demo">恢复至演示</button>
+        <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">详情</button>
+        <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-record" data-id="${r.id}" data-permanent="1">永久删除</button>
+      </div>
+    `;
+  }
+
   function renderDataPoolsView(cReal, cDemo, cAnom, cArch) {
     const list = getFilteredDataRecords();
     const archivableCount = DATA.dataRecords.filter((r) => (r.pool === "real" || r.pool === "demo") && r.completed).length;
@@ -797,28 +954,28 @@
         <button class="kpi-card" style="text-align:left;cursor:pointer;border-color:${state.dataPool === "real" ? "var(--teal)" : "var(--border)"};background:${state.dataPool === "real" ? "var(--teal-soft)" : "var(--surface)"};" data-data-pool="real">
           <div class="kpi-label">真实数据池</div>
           <div class="kpi-value">${cReal}</div>
-          <div class="kpi-foot">严格隔离 · 仅核验只读</div>
+          <div class="kpi-foot">可转演示 / 归档 / 退回</div>
         </button>
-        <button class="kpi-card" style="text-align:left;cursor:pointer;border-color:${state.dataPool === "demo" ? "var(--teal)" : "var(--border)"};background:${state.dataPool === "demo" ? "#EFF6FF" : "var(--surface)"};" data-data-pool="demo">
+        <button class="kpi-card" style="text-align:left;cursor:pointer;border-color:${state.dataPool === "demo" ? "#2563EB" : "var(--border)"};background:${state.dataPool === "demo" ? "#EFF6FF" : "var(--surface)"};" data-data-pool="demo">
           <div class="kpi-label">演示数据池</div>
           <div class="kpi-value">${cDemo}</div>
-          <div class="kpi-foot">预览测试 · 可安全重置</div>
+          <div class="kpi-foot">可转回真实 · 零死胡同</div>
         </button>
         <button class="kpi-card" style="text-align:left;cursor:pointer;border-color:${state.dataPool === "anomaly" ? "#DC2626" : "var(--border)"};background:${state.dataPool === "anomaly" ? "var(--rose-soft)" : "var(--surface)"};" data-data-pool="anomaly">
           <div class="kpi-label">异常未分类</div>
           <div class="kpi-value" style="color:${cAnom > 0 ? "#B91C1C" : "var(--slate)"};">${cAnom}</div>
-          <div class="kpi-foot ${cAnom > 0 ? "warn" : ""}">${cAnom > 0 ? "需人工归类或归档" : "已全部清零"}</div>
+          <div class="kpi-foot ${cAnom > 0 ? "warn" : ""}">${cAnom > 0 ? "需归类或归档" : "已全部清零"}</div>
         </button>
         <button class="kpi-card" style="text-align:left;cursor:pointer;border-color:${state.dataPool === "archived" ? "var(--slate)" : "var(--border)"};background:${state.dataPool === "archived" ? "var(--gray-soft)" : "var(--surface)"};" data-data-pool="archived">
           <div class="kpi-label">已归档池</div>
           <div class="kpi-value">${cArch}</div>
-          <div class="kpi-foot">历史留存 · 支持查验</div>
+          <div class="kpi-foot">可恢复真实/演示或删</div>
         </button>
       </div>
 
       <div class="btn-row">
         <button class="btn btn-outline btn-sm" data-action="open-export-modal">导出当前筛选快照</button>
-        <button class="btn btn-amber-soft btn-sm" data-action="open-archive-completed-modal" ${archivableCount === 0 ? "disabled style='opacity:0.5;'" : ""}>归档已完成记录 (${archivableCount})</button>
+        <button class="btn btn-amber-soft btn-sm" data-action="open-archive-completed-modal" ${archivableCount === 0 ? "disabled style='opacity:0.5;'" : ""}>归档已完成 (${archivableCount})</button>
       </div>
 
       <input class="input" id="data-search-input" type="search" placeholder="搜索记录名称、ID 或异常原因…" value="${esc(state.dataSearch)}" />
@@ -834,7 +991,7 @@
           const isAnom = r.pool === "anomaly";
           const pillCls = isAnom ? "pill-rose" : r.pool === "real" ? "pill-teal" : r.pool === "demo" ? "pill-blue" : "pill-gray";
           return `
-            <div class="card card-tight">
+            <div class="card card-tight" data-record-card="${esc(r.id)}">
               <div class="card-header" style="margin-bottom:6px;">
                 <div style="min-width:0;">
                   <div class="row-title">${esc(r.title)}</div>
@@ -843,21 +1000,7 @@
                 <span class="pill ${pillCls}">${esc(r.status)}</span>
               </div>
               <div class="row-meta" style="margin-bottom:8px;color:var(--text-2);">${isAnom ? `<strong>异常：</strong>${esc(r.issueType)}。` : ""}${esc(r.detail)}</div>
-              ${isAnom ? `
-                <div class="btn-row" style="margin-bottom:6px;">
-                  <button class="btn btn-primary btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="real">归入真实</button>
-                  <button class="btn btn-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="demo">归入演示</button>
-                </div>
-                <div class="btn-row">
-                  <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">查看详情</button>
-                  <button class="btn btn-amber-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档处理</button>
-                </div>
-              ` : `
-                <div style="display:flex;justify-content:flex-end;gap:6px;">
-                  <button class="btn btn-outline btn-xs" data-action="open-data-detail" data-id="${r.id}">查看详情</button>
-                  ${r.pool !== "archived" ? `<button class="btn btn-amber-soft btn-xs" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档处理</button>` : ""}
-                </div>
-              `}
+              ${renderRecordPoolActions(r)}
             </div>
           `;
         }).join("")}
@@ -884,53 +1027,67 @@
       </div>
 
       <div class="list-stack">
-        ${list.map((l) => `
-          <button class="row-card" data-action="open-log-detail" data-id="${l.id}">
-            <div class="row-left">
-              <div class="row-main">
-                <div class="row-title">${esc(l.action)} <span class="pill pill-gray">${esc(l.module)}</span> <span class="pill ${l.dataMode === "real" ? "pill-teal" : "pill-blue"}">${l.dataMode === "real" ? "真实" : "演示"}</span></div>
-                <div class="row-meta">${esc(l.target)}</div>
-                <div class="row-meta num">${esc(l.time)} · 操作人：${esc(l.operator)}</div>
+        ${list.map((l) => {
+          const canUndo = l.undoId && state.undoMap[l.undoId] && !state.undoMap[l.undoId].used;
+          return `
+            <div class="card card-tight">
+              <div class="card-header" style="margin-bottom:4px;">
+                <div class="row-title" style="min-width:0;">${esc(l.action)} <span class="pill pill-gray">${esc(l.module)}</span> <span class="pill ${l.dataMode === "real" ? "pill-teal" : "pill-blue"}">${l.dataMode === "real" ? "真实" : "演示"}</span></div>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                  ${canUndo ? `<button class="btn btn-amber-soft btn-xs" data-action="run-undo" data-undo-id="${esc(l.undoId)}">撤销此操作</button>` : ""}
+                  <button class="btn btn-outline btn-xs" data-action="open-log-detail" data-id="${l.id}">详情</button>
+                </div>
               </div>
+              <div class="row-meta">${esc(l.target)}</div>
+              <div class="row-meta num">${esc(l.time)} · 操作人：${esc(l.operator)}</div>
             </div>
-            <div class="row-right"><span class="chevron">›</span></div>
-          </button>
-        `).join("")}
+          `;
+        }).join("")}
         ${list.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无匹配操作记录</div></div></div>` : ""}
       </div>
     `;
   }
 
   function renderInvitesAndComplaintsView() {
+    const invites = modeInvites();
+    const complaints = modeComplaints();
     return `
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">邀请码管理</h3>
-            <div class="card-subtitle">管理员豁免且禁止自签发邀请码</div>
+            <h3 class="card-title">邀请码管理（${state.dataMode === "real" ? "真实" : "演示"}）</h3>
+            <div class="card-subtitle">支持有效期设置、作废重发，禁覆写管理员</div>
           </div>
           <button class="btn btn-primary btn-xs" data-action="open-invite-modal">签发邀请码</button>
         </div>
         <div class="list-stack">
-          ${DATA.invites.map((inv) => `
-            <div class="row-card static" style="padding:10px 12px;">
-              <div class="row-main">
-                <div class="row-title num">${esc(inv.code)} <span class="pill pill-blue">${esc(inv.roleLabel)}</span></div>
-                <div class="row-meta">${esc(inv.note)} · ${esc(inv.createdAt)}</div>
+          ${invites.map((inv) => `
+            <div class="card card-tight" style="background:var(--surface-muted);margin:0;">
+              <div class="card-header" style="margin-bottom:4px;">
+                <div>
+                  <div class="row-title num">${esc(inv.code)} <span class="pill pill-blue">${esc(inv.roleLabel)}</span></div>
+                  <div class="row-meta num">${esc(inv.note)} · 有效期至 ${esc(inv.validUntil || "长期有效")}</div>
+                </div>
+                <span class="pill ${inv.status === "未使用" ? "pill-teal" : inv.status === "已作废" ? "pill-rose" : "pill-gray"}">${esc(inv.status)}</span>
               </div>
-              <span class="pill ${inv.status === "未使用" ? "pill-teal" : "pill-gray"}">${esc(inv.status)}</span>
+              <div class="action-wrap" style="margin-top:6px;">
+                ${inv.status === "未使用" ? `<button class="btn btn-amber-soft btn-xs" data-action="void-invite" data-code="${esc(inv.code)}">作废</button>` : ""}
+                ${inv.status === "已作废" ? `<button class="btn btn-soft btn-xs" data-action="reissue-invite" data-code="${esc(inv.code)}">重发恢复</button>` : ""}
+                <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-invite" data-code="${esc(inv.code)}">误操作删除</button>
+              </div>
             </div>
           `).join("")}
+          ${invites.length === 0 ? `<div class="empty-desc">当前数据池暂无邀请码。</div>` : ""}
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">学生投诉工单</h3>
-          <span class="section-meta num">${DATA.complaints.length} 条</span>
+          <span class="section-meta num">${complaints.length} 条</span>
         </div>
         <div class="list-stack">
-          ${DATA.complaints.map((c) => `
+          ${complaints.map((c) => `
             <div class="notice">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
                 <strong>${esc(c.studentName)} → ${esc(c.teacherName)}</strong>
@@ -938,9 +1095,15 @@
               </div>
               <div class="row-meta">${esc(c.courseLabel)} · ${esc(c.category)}</div>
               <div style="margin:5px 0;font-size:12px;">${esc(c.description)}</div>
-              ${c.status !== "已办结" ? `<button class="btn btn-soft btn-xs" data-action="resolve-complaint" data-id="${c.id}">标记已办结</button>` : ""}
+              <div class="action-wrap">
+                ${c.status !== "已办结"
+                  ? `<button class="btn btn-soft btn-xs" data-action="resolve-complaint" data-id="${c.id}">标记已办结</button>`
+                  : `<button class="btn btn-outline btn-xs" data-action="reopen-complaint" data-id="${c.id}">重新打开</button>`}
+                <button class="btn btn-danger-soft btn-xs" data-action="confirm-delete-complaint" data-id="${c.id}">误操作删除</button>
+              </div>
             </div>
           `).join("")}
+          ${complaints.length === 0 ? `<div class="empty-desc">当前数据池暂无投诉工单。</div>` : ""}
         </div>
       </div>
     `;
@@ -949,10 +1112,14 @@
   /* ---------------- TEACHER ROLE ---------------- */
   function renderTeacherView() {
     const sub = state.subnav.teacher;
-    const t = getTeacher(DATA.currentTeacherId);
-    const pending = DATA.bookings.filter((b) => b.status === "pending_receipt" && b.teacherId === t.id);
-    const upcoming = DATA.bookings.filter((b) => b.status === "upcoming" && b.teacherId === t.id);
-    const completed = DATA.bookings.filter((b) => b.status === "completed_replay" && b.teacherId === t.id);
+    const t = currentTeacher();
+    if (!t) {
+      return `<div class="card"><div class="empty-state"><div class="empty-title">当前${state.dataMode === "real" ? "真实" : "演示"}池暂无可用老师</div><div class="empty-desc">可切换顶部数据模式或在管理端审核/恢复老师账号。</div></div></div>`;
+    }
+    const bookings = modeBookings().filter((b) => b.teacherId === t.id);
+    const pending = bookings.filter((b) => b.status === "pending_receipt");
+    const upcoming = bookings.filter((b) => b.status === "upcoming");
+    const completed = bookings.filter((b) => b.status === "completed_replay");
 
     if (sub === "workbench") {
       return `
@@ -960,7 +1127,7 @@
           <div class="hero-top">
             <div>
               <div class="hero-title">${esc(t.name)}老师，欢迎回来</div>
-              <div class="hero-sub">${esc(t.subject)} · ${esc(t.level)} 级教师 · 今日 ${esc(TODAY)}</div>
+              <div class="hero-sub">${esc(t.subject)} · ${esc(t.level)} 级教师 · ${state.dataMode === "real" ? "真实池" : "演示池"}</div>
             </div>
             <span class="hero-tag">${esc(t.level)} 级</span>
           </div>
@@ -1058,8 +1225,7 @@
             <span class="pill pill-amber">待回执</span>
           </div>
 
-          <div class="notice teal" style="margin-bottom:12px;">提交后将自动以「回执确认发送时间 + 7 天」锚定学生回放有效期，全部字段为必填项。</div>
-
+          <div class="notice teal" style="margin-bottom:12px;">提交后将以「回执确认发送时间 + 7 天」锚定回放有效期，全部字段为必填项。</div>
           <div class="field-error" id="receipt-error"></div>
 
           <div class="form-group">
@@ -1097,7 +1263,7 @@
 
     if (sub === "students") {
       // Teacher view: total credits ONLY, NEVER expose admin append logs!
-      const linked = DATA.students.filter((s) => s.packages.some((p) => p.teacherId === t.id));
+      const linked = modeStudents().filter((s) => s.packages.some((p) => p.teacherId === t.id));
       return `
         <div class="section-bar">
           <h3 class="section-heading">我的学生</h3>
@@ -1133,7 +1299,6 @@
       `;
     }
 
-    // Profile
     return `
       <div class="card">
         <div class="card-header">
@@ -1160,13 +1325,17 @@
   /* ---------------- STUDENT ROLE ---------------- */
   function renderStudentView() {
     const sub = state.subnav.student;
-    const s = getStudent(DATA.currentStudentId);
-    const replays = DATA.bookings.filter((b) => b.status === "completed_replay" && b.studentId === s.id);
-    const upcoming = DATA.bookings.filter((b) => b.status === "upcoming" && b.studentId === s.id);
+    const s = currentStudent();
+    if (!s) {
+      return `<div class="card"><div class="empty-state"><div class="empty-title">当前${state.dataMode === "real" ? "真实" : "演示"}池暂无可用学生</div><div class="empty-desc">可切换顶部数据模式或在管理端查看。</div></div></div>`;
+    }
+    const bookings = modeBookings().filter((b) => b.studentId === s.id);
+    const replays = bookings.filter((b) => b.status === "completed_replay");
+    const upcoming = bookings.filter((b) => b.status === "upcoming");
 
     if (sub === "book") {
       const subjects = ["全部", "数学", "英语", "物理"];
-      const list = DATA.teachers.filter((t) => t.status === "active" && (state.studentSubjectFilter === "全部" || t.subject === state.studentSubjectFilter));
+      const list = modeTeachers().filter((t) => t.status === "active" && t.listed !== false && (state.studentSubjectFilter === "全部" || t.subject === state.studentSubjectFilter));
       return `
         <div class="section-bar">
           <h3 class="section-heading">预约老师</h3>
@@ -1195,6 +1364,7 @@
               </div>
             </div>
           `).join("")}
+          ${list.length === 0 ? `<div class="card"><div class="empty-state"><div class="empty-title">暂无可选老师</div></div></div>` : ""}
         </div>
       `;
     }
@@ -1210,6 +1380,7 @@
         <div class="list-stack">
           ${s.packages.map((p) => {
             const tch = getTeacher(p.teacherId);
+            const stLabel = PKG_STATUS_LABEL[p.status] || p.status;
             return `
               <div class="card card-tight">
                 <div class="card-header" style="margin-bottom:8px;">
@@ -1217,7 +1388,7 @@
                     <div class="row-title">${esc(p.subject)} · ${esc(tch ? tch.name : "待分配")}</div>
                     <div class="row-meta num">有效期至 ${esc(p.validUntil)}</div>
                   </div>
-                  <span class="pill pill-teal">${esc(p.status)}</span>
+                  <span class="pill ${p.status === "active" ? "pill-teal" : "pill-gray"}">${esc(stLabel)}</span>
                 </div>
                 <div class="stat-strip">
                   <div class="stat-tile"><div class="stat-num">${p.trialCredits}</div><div class="stat-lbl">试课额度</div></div>
@@ -1284,9 +1455,8 @@
       `;
     }
 
-    // Complaint view (3-element required student-only form)
-    const selectableBookings = DATA.bookings.filter((b) => b.studentId === s.id);
-    const myComplaints = DATA.complaints.filter((c) => c.studentId === s.id);
+    const selectableBookings = bookings;
+    const myComplaints = modeComplaints().filter((c) => c.studentId === s.id);
     return `
       <div class="section-bar">
         <h3 class="section-heading">课程投诉</h3>
@@ -1338,9 +1508,11 @@
                 <span class="pill ${c.status === "已办结" ? "pill-teal" : "pill-amber"}">${esc(c.status)}</span>
               </div>
               <div class="row-meta">${esc(c.courseLabel)}</div>
-              <div style="margin-top:4px;font-size:12px;">${esc(c.description)}</div>
+              <div style="margin:4px 0 6px;font-size:12px;">${esc(c.description)}</div>
+              ${c.status !== "已办结" ? `<button class="btn btn-danger-soft btn-xs" data-action="withdraw-complaint" data-id="${c.id}">撤回投诉</button>` : ""}
             </div>
           `).join("")}
+          ${myComplaints.length === 0 ? `<div class="empty-desc">暂无投诉记录。</div>` : ""}
         </div>
       </div>
     `;
@@ -1375,7 +1547,19 @@
     const m = state.modal;
     let body = "";
 
-    if (m.type === "expiry-modal") {
+    if (m.type === "confirm-modal") {
+      body = `
+        <div class="modal-header">
+          <div class="modal-title">${esc(m.title)}</div>
+          <button class="btn btn-outline btn-sm" data-action="close-modal">取消</button>
+        </div>
+        <div class="notice ${m.danger ? "rose" : "amber"}" style="margin-bottom:14px;">${esc(m.desc)}</div>
+        <div class="btn-row">
+          <button class="btn btn-outline" data-action="close-modal">取消</button>
+          <button class="btn ${m.danger ? "btn-danger" : "btn-primary"}" id="confirm-modal-ok-btn" data-action="confirm-modal-ok">${esc(m.confirmLabel)}</button>
+        </div>
+      `;
+    } else if (m.type === "expiry-modal") {
       const a = getAccount(m.id);
       const isDateVal = /^\d{4}-\d{2}-\d{2}$/.test(a.validUntil) ? a.validUntil : addDays(TODAY, 90);
       body = `
@@ -1403,6 +1587,79 @@
           <input class="input" id="expiry-note-input" type="text" placeholder="例如：续期沟通完成 / 教务统一顺延" />
         </div>
         <button class="btn btn-primary btn-block" id="save-expiry-btn" data-action="save-expiry" data-id="${a.id}">保存有效期并记录审计</button>
+      `;
+    } else if (m.type === "create-account-modal") {
+      body = `
+        <div class="modal-header">
+          <div class="modal-title">新建账号（${state.dataMode === "real" ? "真实" : "演示"}）</div>
+          <button class="btn btn-outline btn-sm" data-action="close-modal">关闭</button>
+        </div>
+        <div class="field-error" id="create-account-error"></div>
+        <div class="form-group">
+          <label class="form-label">姓名<span class="req-star">*</span></label>
+          <input class="input" id="new-acc-name" type="text" placeholder="请输入姓名" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">身份（禁创建/覆盖管理员）</label>
+          <select class="select" id="new-acc-role">
+            <option value="student">学生端账号</option>
+            <option value="teacher">老师端账号</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">科目 / 年级范围</label>
+          <input class="input" id="new-acc-subject" type="text" placeholder="例如：八年级 · 数学" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">有效期至</label>
+          <input class="input" id="new-acc-expiry" type="date" value="${addDays(TODAY, 180)}" />
+        </div>
+        <button class="btn btn-primary btn-block" data-action="confirm-create-account">创建账号</button>
+      `;
+    } else if (m.type === "create-pkg-modal") {
+      const s = getStudent(m.studentId);
+      const teachers = modeTeachers().filter((t) => t.status === "active");
+      body = `
+        <div class="modal-header">
+          <div class="modal-title">新建课程包/订单 · ${esc(s.name)}</div>
+          <button class="btn btn-outline btn-sm" data-action="close-modal">关闭</button>
+        </div>
+        <div class="notice amber" style="margin-bottom:10px;">规则：同一「学生 + 老师 + 科目」禁止重复新建第二个使用中课程包；已有时请直接走「追加录」。</div>
+        <div class="field-error" id="create-pkg-error"></div>
+        <div class="form-group">
+          <label class="form-label">关联老师<span class="req-star">*</span></label>
+          <select class="select" id="new-pkg-teacher">
+            ${teachers.map((t) => `<option value="${t.id}" data-subject="${esc(t.subject)}">${esc(t.name)}（${esc(t.subject)} · ${esc(t.level)}级）</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">科目<span class="req-star">*</span></label>
+          <select class="select" id="new-pkg-subject">
+            <option value="数学">数学</option>
+            <option value="英语">英语</option>
+            <option value="物理">物理</option>
+            <option value="语文">语文</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">课程包名称<span class="req-star">*</span></label>
+          <input class="input" id="new-pkg-title" type="text" placeholder="例如：春季专题巩固包" />
+        </div>
+        <div class="btn-row-3" style="margin-bottom:10px;">
+          <div>
+            <label class="form-label">试课额度</label>
+            <input class="input" id="new-pkg-trial" type="number" min="0" value="1" />
+          </div>
+          <div>
+            <label class="form-label">补偿试课</label>
+            <input class="input" id="new-pkg-comp" type="number" min="0" value="0" />
+          </div>
+          <div>
+            <label class="form-label">正课课时</label>
+            <input class="input" id="new-pkg-reg" type="number" min="0" value="8" />
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" id="confirm-create-pkg-btn" data-action="confirm-create-pkg" data-student-id="${s.id}">确认建包</button>
       `;
     } else if (m.type === "regular-timeline") {
       const t = getTeacher(m.teacherId);
@@ -1432,32 +1689,40 @@
       if (found) {
         const { student: s, pkg: p } = found;
         const tch = getTeacher(p.teacherId);
+        const stLabel = PKG_STATUS_LABEL[p.status] || p.status;
+        const pillCls = p.status === "active" ? "pill-teal" : p.status === "pending_close" ? "pill-amber" : p.status === "closed" ? "pill-gray" : "pill-rose";
         body = `
           <div class="modal-header">
             <div class="modal-title">课程包详情 · ${esc(p.subject)}</div>
             <button class="btn btn-outline btn-sm" data-action="close-modal">关闭</button>
           </div>
 
-          <div class="notice" style="margin-bottom:12px;">
-            <div style="font-weight:700;color:var(--slate);margin-bottom:6px;">原始建包数据</div>
+          <div class="notice" style="margin-bottom:10px;">
+            <div class="pkg-status-bar">
+              <strong style="color:var(--slate);">${esc(p.title)}</strong>
+              <span class="pill ${pillCls}">${esc(stLabel)}</span>
+            </div>
             <div class="kv-list">
-              <div class="kv-row" style="padding:5px 0;"><span class="kv-key">建包编号</span><span class="kv-val num">${esc(p.packageId)}</span></div>
-              <div class="kv-row" style="padding:5px 0;"><span class="kv-key">关联老师 / 科目</span><span class="kv-val">${esc(tch ? tch.name : "未绑定")} · ${esc(p.subject)}</span></div>
-              <div class="kv-row" style="padding:5px 0;"><span class="kv-key">创建日期</span><span class="kv-val num">${esc(p.createdAt)}</span></div>
-              <div class="kv-row" style="padding:5px 0;"><span class="kv-key">初始课时构成</span><span class="kv-val num">试课 ${p.initialTrial} / 补偿 ${p.initialComp} / 正课 ${p.initialRegular}</span></div>
-              <div class="kv-row" style="padding:5px 0;"><span class="kv-key">当前状态</span><span class="kv-val"><span class="pill ${p.status === "使用中" ? "pill-teal" : "pill-rose"}">${esc(p.status)}</span></span></div>
+              <div class="kv-row" style="padding:4px 0;"><span class="kv-key">建包编号</span><span class="kv-val num">${esc(p.packageId)}</span></div>
+              <div class="kv-row" style="padding:4px 0;"><span class="kv-key">关联老师 / 科目</span><span class="kv-val">${esc(tch ? tch.name : "未绑定")} · ${esc(p.subject)}</span></div>
+              <div class="kv-row" style="padding:4px 0;"><span class="kv-key">原始合同快照（只读）</span><span class="kv-val num">试课 ${p.initialTrial} / 补偿 ${p.initialComp} / 正课 ${p.initialRegular}</span></div>
+            </div>
+            <div class="pkg-meta-grid">
+              <div class="pkg-meta-item"><div class="num" id="pkg-total-trial">${p.totalTrial != null ? p.totalTrial : p.initialTrial}</div><div class="lbl">总试课额度</div></div>
+              <div class="pkg-meta-item"><div class="num" id="pkg-total-comp">${p.totalComp != null ? p.totalComp : p.initialComp}</div><div class="lbl">总补偿试课</div></div>
+              <div class="pkg-meta-item"><div class="num" id="pkg-total-reg">${p.totalRegular != null ? p.totalRegular : p.initialRegular}</div><div class="lbl">总正课课时</div></div>
             </div>
           </div>
 
           <div class="form-label" style="margin-bottom:6px;">当前剩余课时构成</div>
-          <div class="stat-strip" style="margin-bottom:12px;">
+          <div class="stat-strip" style="margin-bottom:10px;">
             <div class="stat-tile"><div class="stat-num" id="pkg-trial-val">${p.trialCredits}</div><div class="stat-lbl">试课额度</div></div>
             <div class="stat-tile amber"><div class="stat-num" id="pkg-comp-val">${p.compCredits}</div><div class="stat-lbl">补偿试课额度</div></div>
             <div class="stat-tile accent"><div class="stat-num" id="pkg-reg-val">${p.regularCredits}</div><div class="stat-lbl">正课课时</div></div>
           </div>
 
-          <div class="card card-tight" style="background:var(--surface-muted);margin-bottom:12px;">
-            <div class="form-label" style="margin-bottom:8px;">追加课时</div>
+          <div class="card card-tight" style="background:var(--surface-muted);margin-bottom:10px;">
+            <div class="form-label" style="margin-bottom:6px;">追加课时（同步增减总课时）</div>
             <div class="btn-row" style="margin-bottom:8px;">
               <select class="select" id="append-credit-type">
                 <option value="regularCredits">正课课时</option>
@@ -1470,15 +1735,29 @@
             <button class="btn btn-primary btn-block btn-sm" id="confirm-append-credit-btn" data-action="confirm-append-credit" data-student-id="${s.id}" data-package-id="${p.packageId}">确认追加并写入时间轴</button>
           </div>
 
+          <div class="form-label" style="margin-bottom:6px;">状态与误操作管理</div>
+          <div class="action-wrap" style="margin-bottom:12px;">
+            ${p.status === "active" ? `<button class="btn btn-amber-soft btn-xs" data-action="set-pkg-status" data-student-id="${s.id}" data-package-id="${p.packageId}" data-next-status="frozen">停用/冻结</button>` : `<button class="btn btn-soft btn-xs" data-action="set-pkg-status" data-student-id="${s.id}" data-package-id="${p.packageId}" data-next-status="active">恢复使用中</button>`}
+            ${p.status === "active" ? `<button class="btn btn-outline btn-xs" data-action="set-pkg-status" data-student-id="${s.id}" data-package-id="${p.packageId}" data-next-status="pending_close">申请结单</button>` : ""}
+            ${p.status === "pending_close" ? `<button class="btn btn-primary btn-xs" data-action="set-pkg-status" data-student-id="${s.id}" data-package-id="${p.packageId}" data-next-status="closed">确认结单</button>` : ""}
+            <button class="btn btn-danger-soft btn-xs" id="delete-pkg-btn" data-action="confirm-delete-pkg" data-student-id="${s.id}" data-package-id="${p.packageId}">误操作删除订单/课时包</button>
+          </div>
+
           <div class="form-label" style="margin-bottom:8px;">管理端追加记录时间轴（${p.appendLogs.length} 条）</div>
           <div class="timeline">
-            ${p.appendLogs.map((l) => `
-              <div class="tl-item ${l.type === "init" ? "init" : l.type === "comp" ? "comp" : ""}">
-                <div class="tl-time">${esc(l.time)} · ${esc(l.operator)}</div>
-                <div class="tl-title">${esc(l.deltaText)}</div>
-                <div class="tl-note">${esc(l.note)}</div>
-              </div>
-            `).join("")}
+            ${p.appendLogs.map((l) => {
+              const canRevert = (l.type === "append" || l.type === "comp") && l.qty > 0;
+              return `
+                <div class="tl-item ${l.type === "init" ? "init" : l.type === "comp" ? "comp" : ""}">
+                  <div class="tl-head">
+                    <div class="tl-time">${esc(l.time)} · ${esc(l.operator)}</div>
+                    ${canRevert ? `<button class="btn btn-danger-soft btn-xs" data-action="confirm-revert-append" data-student-id="${s.id}" data-package-id="${p.packageId}" data-log-id="${esc(l.id)}">撤销/删除</button>` : `<span class="pill pill-gray">原始只读</span>`}
+                  </div>
+                  <div class="tl-title">${esc(l.deltaText)}</div>
+                  <div class="tl-note">${esc(l.note)}</div>
+                </div>
+              `;
+            }).join("")}
           </div>
         `;
       }
@@ -1504,7 +1783,7 @@
         <div class="kv-list" style="margin-bottom:10px;">
           <div class="kv-row"><span class="kv-key">记录标题</span><span class="kv-val">${esc(r.title)}</span></div>
           <div class="kv-row"><span class="kv-key">业务编号</span><span class="kv-val num">${esc(r.refId)}</span></div>
-          <div class="kv-row"><span class="kv-key">当前数据池</span><span class="kv-val">${esc(r.pool === "real" ? "真实数据" : r.pool === "demo" ? "演示数据" : r.pool === "anomaly" ? "异常未分类" : "已归档")}</span></div>
+          <div class="kv-row"><span class="kv-key">当前数据池</span><span class="kv-val">${esc(POOL_NAMES[r.pool] || r.pool)}</span></div>
           <div class="kv-row"><span class="kv-key">更新时间</span><span class="kv-val num">${esc(r.updatedAt)}</span></div>
         </div>
         <div class="notice" style="margin-bottom:10px;">${esc(r.detail)}</div>
@@ -1514,18 +1793,11 @@
             <strong>建议修复：</strong>${esc(r.suggestedFix)}
           </div>
         ` : ""}
-        ${r.pool === "anomaly" ? `
-          <div class="btn-row">
-            <button class="btn btn-primary btn-sm" data-action="classify-record" data-id="${r.id}" data-target-pool="real">归入真实数据</button>
-            <button class="btn btn-soft btn-sm" data-action="classify-record" data-id="${r.id}" data-target-pool="demo">归入演示数据</button>
-          </div>
-          <div style="margin-top:8px;">
-            <button class="btn btn-amber-soft btn-block btn-sm" data-action="classify-record" data-id="${r.id}" data-target-pool="archived">归档处理</button>
-          </div>
-        ` : ""}
+        ${renderRecordPoolActions(r)}
       `;
     } else if (m.type === "log-detail") {
       const l = DATA.operationLogs.find((x) => x.id === m.id);
+      const canUndo = l.undoId && state.undoMap[l.undoId] && !state.undoMap[l.undoId].used;
       body = `
         <div class="modal-header">
           <div class="modal-title">审计变更详情</div>
@@ -1538,8 +1810,9 @@
           <div class="kv-row"><span class="kv-key">操作对象</span><span class="kv-val">${esc(l.target)}</span></div>
         </div>
         <div class="notice" style="margin-bottom:8px;"><strong>变更前：</strong>${esc(l.beforeVal)}</div>
-        <div class="notice teal" style="margin-bottom:8px;"><strong>变更后：</strong>${esc(l.afterVal)}</div>
-        <div class="row-meta">${esc(l.detail)}</div>
+        <div class="notice teal" style="margin-bottom:10px;"><strong>变更后：</strong>${esc(l.afterVal)}</div>
+        <div class="row-meta" style="margin-bottom:12px;">${esc(l.detail)}</div>
+        ${canUndo ? `<button class="btn btn-amber-soft btn-block" data-action="run-undo" data-undo-id="${esc(l.undoId)}">撤销此操作</button>` : ""}
       `;
     } else if (m.type === "export-modal") {
       const txt = buildExportText();
@@ -1620,10 +1893,10 @@
     } else if (m.type === "invite-modal") {
       body = `
         <div class="modal-header">
-          <div class="modal-title">签发邀请码</div>
+          <div class="modal-title">签发邀请码（${state.dataMode === "real" ? "真实" : "演示"}）</div>
           <button class="btn btn-outline btn-sm" data-action="close-modal">关闭</button>
         </div>
-        <div class="notice amber" style="margin-bottom:10px;">管理员账号豁免且禁止自签发，仅可签发老师端或学生端邀请码。</div>
+        <div class="notice amber" style="margin-bottom:10px;">管理员账号豁免有效期且禁止自签发覆写身份，仅可签发老师端或学生端邀请码。</div>
         <div class="form-group">
           <label class="form-label">目标身份</label>
           <select class="select" id="inv-role">
@@ -1632,10 +1905,19 @@
           </select>
         </div>
         <div class="form-group">
+          <label class="form-label">有效天数</label>
+          <select class="select" id="inv-days">
+            <option value="7">7 天有效</option>
+            <option value="30" selected>30 天有效</option>
+            <option value="90">90 天有效</option>
+            <option value="forever">长期有效</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label class="form-label">用途备注</label>
           <input class="input" id="inv-note" type="text" placeholder="例如：春季英语体验学员" />
         </div>
-        <button class="btn btn-primary btn-block" data-action="confirm-issue-invite">立即签发演示邀请码</button>
+        <button class="btn btn-primary btn-block" data-action="confirm-issue-invite">立即签发邀请码</button>
       `;
     }
 
@@ -1654,9 +1936,7 @@
     const app = document.getElementById("app");
     let content = "";
 
-    if (state.dataMode === "real") {
-      content = renderRealIsolationEmpty();
-    } else if (state.role === "admin") {
+    if (state.role === "admin") {
       const sub = state.subnav.admin;
       content = sub === "overview" ? renderAdminOverview()
         : sub === "accounts" ? renderAdminAccounts()
@@ -1673,7 +1953,7 @@
       ${renderHeader()}
       <main class="main-content">
         ${content}
-        <div class="footer-note">青伴课堂管理小程序 v${esc(DATA.version)} · 独立 H5 演示预览</div>
+        <div class="footer-note">青伴课堂管理小程序 v${esc(DATA.version)} · 双数据池隔离预览</div>
       </main>
       ${renderBottomTabbar()}
     `;
@@ -1708,12 +1988,28 @@
       const b = getBooking(e.target.value);
       const disp = document.getElementById("cmp-teacher-display");
       if (disp) disp.value = b ? `${b.teacherName}（${b.subject}）` : "";
+    } else if (e.target.id === "new-pkg-teacher") {
+      const opt = e.target.options[e.target.selectedIndex];
+      const subSel = document.getElementById("new-pkg-subject");
+      if (opt && subSel && opt.dataset.subject) subSel.value = opt.dataset.subject;
     }
   });
 
   document.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-role],[data-subnav],[data-action],[data-account-filter],[data-teacher-tab],[data-teacher-course-tab],[data-data-main-tab],[data-data-pool],[data-data-collection],[data-log-module],[data-log-mode],[data-subject-filter],[data-export-format]");
+    const el = e.target.closest("[data-role],[data-subnav],[data-action],[data-set-data-mode],[data-account-filter],[data-teacher-tab],[data-teacher-course-tab],[data-data-main-tab],[data-data-pool],[data-data-collection],[data-log-module],[data-log-mode],[data-subject-filter],[data-export-format]");
     if (!el) return;
+
+    if (el.dataset.setDataMode) {
+      state.dataMode = el.dataset.setDataMode;
+      state.selectedAccountId = null;
+      state.selectedTeacherId = null;
+      state.selectedStudentId = null;
+      state.selectedReceiptBookingId = null;
+      state.modal = null;
+      showToast(state.dataMode === "real" ? "已切换至真实数据池" : "已切换至演示数据池");
+      render();
+      return;
+    }
 
     if (el.dataset.role) {
       state.role = el.dataset.role;
@@ -1745,10 +2041,14 @@
 
     const action = el.dataset.action;
 
-    if (action === "toggle-data-mode") {
-      state.dataMode = state.dataMode === "demo" ? "real" : "demo";
-      showToast(state.dataMode === "demo" ? "已切回演示数据" : "已进入真实数据隔离保护视图");
-      render();
+    if (action === "run-undo") {
+      runUndo(el.dataset.undoId);
+      state.modal = null;
+      showToast("已撤销该操作");
+    } else if (action === "confirm-modal-ok") {
+      const fn = state.modal && state.modal.onConfirm;
+      state.modal = null;
+      if (typeof fn === "function") fn();
     } else if (action === "dismiss-iso") {
       state.isoDismissed = true;
       render();
@@ -1771,60 +2071,90 @@
     } else if (action === "back-accounts") {
       state.selectedAccountId = null;
       render();
+    } else if (action === "open-create-account-modal") {
+      state.modal = { type: "create-account-modal" };
+      renderModal();
+    } else if (action === "confirm-create-account") {
+      const name = (document.getElementById("new-acc-name").value || "").trim();
+      const role = document.getElementById("new-acc-role").value;
+      const subject = (document.getElementById("new-acc-subject").value || "").trim() || (role === "teacher" ? "数学" : "七年级");
+      const validUntil = document.getElementById("new-acc-expiry").value || addDays(TODAY, 180);
+      const err = document.getElementById("create-account-error");
+      if (!name) { err.textContent = "请输入账号姓名。"; err.classList.add("show"); return; }
+      const id = uid("acc");
+      const newAcc = {
+        id,
+        dataMode: state.dataMode,
+        name,
+        role,
+        roleLabel: role === "teacher" ? "老师端账号" : "学生端账号",
+        subject,
+        status: "active",
+        validUntil,
+        phoneTail: String(Math.floor(1000 + Math.random() * 9000)),
+        logs: [{ time: nowTimeStr(), action: "新建账号", note: `归属 ${state.dataMode === "real" ? "真实" : "演示"} 数据池` }]
+      };
+      DATA.accounts.unshift(newAcc);
+      const undoId = registerUndo(() => {
+        const idx = DATA.accounts.findIndex((x) => x.id === id);
+        if (idx >= 0) DATA.accounts.splice(idx, 1);
+      });
+      addAuditLog({ module: "账号", dataMode: state.dataMode, target: `${name}（${id}）`, action: "新建账号", beforeVal: "无", afterVal: `${newAcc.roleLabel} · 有效期至 ${validUntil}`, detail: subject, undoId });
+      state.modal = null;
+      render();
+      showToast(`已创建账号 ${name}`, "撤销", undoId);
+    } else if (action === "confirm-delete-account") {
+      const a = getAccount(el.dataset.id);
+      if (!a || a.role === "admin") return;
+      openConfirmModal({
+        title: `误操作删除账号 · ${a.name}`,
+        desc: "删除定位为「误操作的后悔键」（常规最高管理动作为停用）。确认将移除该账号记录，执行后仍可通过提示栏撤销恢复。",
+        confirmLabel: "确认删除",
+        danger: true,
+        onConfirm: () => {
+          const idx = DATA.accounts.findIndex((x) => x.id === a.id);
+          if (idx < 0) return;
+          const removed = DATA.accounts.splice(idx, 1)[0];
+          const undoId = registerUndo(() => { DATA.accounts.splice(idx, 0, removed); });
+          addAuditLog({ module: "账号", dataMode: removed.dataMode, target: `${removed.name}（${removed.id}）`, action: "误操作删除账号", beforeVal: `存在（${removed.roleLabel}）`, afterVal: "已删除", detail: "后悔键兜底删除，支持撤销", undoId });
+          state.selectedAccountId = null;
+          render();
+          showToast(`已删除账号 ${removed.name}`, "撤销", undoId);
+        }
+      });
     } else if (action === "open-expiry-modal") {
       state.modal = { type: "expiry-modal", id: el.dataset.id };
       renderModal();
     } else if (action === "pick-expiry-preset") {
       const inp = document.getElementById("expiry-date-input");
-      const btns = document.querySelectorAll(".preset-btn[data-action='pick-expiry-preset']");
-      btns.forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".preset-btn[data-action='pick-expiry-preset']").forEach((b) => b.classList.remove("active"));
       el.classList.add("active");
       if (inp) {
-        if (el.dataset.days === "forever") {
-          inp.value = "";
-          inp.dataset.forever = "1";
-        } else {
-          inp.dataset.forever = "";
-          inp.value = addDays(TODAY, Number(el.dataset.days));
-        }
+        if (el.dataset.days === "forever") { inp.value = ""; inp.dataset.forever = "1"; }
+        else { inp.dataset.forever = ""; inp.value = addDays(TODAY, Number(el.dataset.days)); }
       }
     } else if (action === "save-expiry") {
       const a = getAccount(el.dataset.id);
       const inp = document.getElementById("expiry-date-input");
       const noteInp = document.getElementById("expiry-note-input");
-      const isForever = inp && inp.dataset.forever === "1";
-      const nextVal = isForever ? "长期有效" : (inp && inp.value ? inp.value : "长期有效");
+      const nextVal = inp && inp.dataset.forever === "1" ? "长期有效" : (inp && inp.value ? inp.value : "长期有效");
       const oldVal = a.validUntil;
       const note = (noteInp && noteInp.value.trim()) || "管理端手动调整有效期";
       a.validUntil = nextVal;
       a.logs.unshift({ time: nowTimeStr(), action: "调整有效期", note: `${oldVal} → ${nextVal}（${note}）` });
-      addAuditLog({
-        module: "账号",
-        dataMode: "demo",
-        target: `${a.name}（${a.id}）`,
-        action: "调整账号有效期",
-        beforeVal: `有效期至：${oldVal}`,
-        afterVal: `有效期至：${nextVal}`,
-        detail: note
-      });
+      const undoId = registerUndo(() => { a.validUntil = oldVal; });
+      addAuditLog({ module: "账号", dataMode: a.dataMode, target: `${a.name}（${a.id}）`, action: "调整账号有效期", beforeVal: `有效期至：${oldVal}`, afterVal: `有效期至：${nextVal}`, detail: note, undoId });
       state.modal = null;
-      showToast(`已更新有效期至 ${nextVal}`);
       render();
+      showToast(`已更新有效期至 ${nextVal}`, "撤销", undoId);
     } else if (action === "toggle-account-status") {
       const a = getAccount(el.dataset.id);
+      if (!a || a.role === "admin") return;
       const oldStatus = a.status === "active" ? "正常" : "已停用";
       a.status = a.status === "active" ? "disabled" : "active";
       const newStatus = a.status === "active" ? "正常" : "已停用";
       a.logs.unshift({ time: nowTimeStr(), action: a.status === "active" ? "恢复启用" : "停用冻结账号", note: `${oldStatus} → ${newStatus}` });
-      addAuditLog({
-        module: "账号",
-        dataMode: "demo",
-        target: `${a.name}（${a.id}）`,
-        action: a.status === "active" ? "恢复启用账号" : "停用冻结账号",
-        beforeVal: `状态：${oldStatus}`,
-        afterVal: `状态：${newStatus}`,
-        detail: a.status === "active" ? "恢复可用并解除课时冻结" : "已冻结剩余课时并取消未完课预约"
-      });
+      addAuditLog({ module: "账号", dataMode: a.dataMode, target: `${a.name}（${a.id}）`, action: a.status === "active" ? "恢复启用账号" : "停用冻结账号", beforeVal: `状态：${oldStatus}`, afterVal: `状态：${newStatus}`, detail: a.status === "active" ? "恢复可用并解除课时冻结" : "冻结剩余课时并取消未完课预约，已完课走48h自动消课" });
       showToast(`已将 ${a.name} 设为「${newStatus}」`);
       render();
     } else if (action === "open-teacher-detail") {
@@ -1838,33 +2168,51 @@
       const t = getTeacher(el.dataset.id);
       const oldLv = t.level;
       t.level = el.dataset.level;
-      addAuditLog({
-        module: "老师",
-        dataMode: "demo",
-        target: `${t.name}（${t.id}）`,
-        action: "调整老师等级",
-        beforeVal: `等级：${oldLv} 级`,
-        afterVal: `等级：${t.level} 级`,
-        detail: "管理端在教师详情页手动调整"
-      });
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: `${t.name}（${t.id}）`, action: "调整老师等级", beforeVal: `等级：${oldLv} 级`, afterVal: `等级：${t.level} 级`, detail: "管理端在教师详情页手动调整" });
       showToast(`已将 ${t.name} 调整为 ${t.level} 级`);
       render();
+    } else if (action === "toggle-teacher-listed") {
+      const t = getTeacher(el.dataset.id);
+      t.listed = t.listed === false;
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: `${t.name}（${t.id}）`, action: t.listed ? "重新上架老师" : "下架隐藏老师", beforeVal: t.listed ? "已下架" : "展示中", afterVal: t.listed ? "展示中" : "已下架", detail: "控制学生端约课广场可见性" });
+      showToast(t.listed ? "已重新上架展示" : "已下架隐藏");
+      render();
+    } else if (action === "toggle-teacher-status") {
+      const t = getTeacher(el.dataset.id);
+      const next = t.status === "disabled" ? "active" : "disabled";
+      const old = t.status === "disabled" ? "已停用" : "正常";
+      t.status = next;
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: `${t.name}（${t.id}）`, action: next === "disabled" ? "停用老师" : "恢复启用老师", beforeVal: old, afterVal: next === "disabled" ? "已停用" : "正常", detail: "常规最高管理动作" });
+      showToast(next === "disabled" ? `已停用 ${t.name}` : `已恢复启用 ${t.name}`);
+      render();
+    } else if (action === "confirm-delete-teacher") {
+      const t = getTeacher(el.dataset.id);
+      if (!t) return;
+      openConfirmModal({
+        title: `误操作删除老师 · ${t.name}`,
+        desc: "常规最高管理动作为「停用」或「下架」，删除仅用于错建无效档案。确认后支持通过提示栏撤销恢复。",
+        confirmLabel: "确认删除",
+        danger: true,
+        onConfirm: () => {
+          const idx = DATA.teachers.findIndex((x) => x.id === t.id);
+          if (idx < 0) return;
+          const removed = DATA.teachers.splice(idx, 1)[0];
+          const undoId = registerUndo(() => { DATA.teachers.splice(idx, 0, removed); });
+          addAuditLog({ module: "老师", dataMode: removed.dataMode, target: `${removed.name}（${removed.id}）`, action: "误操作删除老师", beforeVal: `在册（${removed.level}级）`, afterVal: "已删除", detail: "后悔键删除，支持撤销", undoId });
+          state.selectedTeacherId = null;
+          render();
+          showToast(`已删除老师 ${removed.name}`, "撤销", undoId);
+        }
+      });
     } else if (action === "open-approve-modal") {
       state.modal = { type: "approve-modal", id: el.dataset.id };
       renderModal();
     } else if (action === "approve-teacher") {
       const t = getTeacher(el.dataset.id);
       t.status = "active";
+      t.listed = true;
       t.level = el.dataset.level;
-      addAuditLog({
-        module: "老师",
-        dataMode: "demo",
-        target: `${t.name}（${t.id}）`,
-        action: "审核通过入驻",
-        beforeVal: "状态：待审核",
-        afterVal: `状态：正常 / 等级 ${t.level} 级`,
-        detail: "通过审核工作台确认入驻"
-      });
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: `${t.name}（${t.id}）`, action: "审核通过入驻", beforeVal: "状态：待审核", afterVal: `状态：正常 / 等级 ${t.level} 级`, detail: "通过审核工作台确认入驻" });
       state.modal = null;
       showToast(`${t.name} 已通过审核（${t.level} 级）`);
       render();
@@ -1877,9 +2225,77 @@
     } else if (action === "back-students") {
       state.selectedStudentId = null;
       render();
+    } else if (action === "toggle-student-status") {
+      const s = getStudent(el.dataset.id);
+      const next = s.status === "active" ? "disabled" : "active";
+      s.status = next;
+      s.packages.forEach((p) => { if (next === "disabled" && p.status === "active") p.status = "frozen"; else if (next === "active" && p.status === "frozen") p.status = "active"; });
+      addAuditLog({ module: "学生", dataMode: s.dataMode, target: `${s.name}（${s.id}）`, action: next === "disabled" ? "停用冻结学生" : "恢复启用学生", beforeVal: next === "disabled" ? "活跃" : "已冻结", afterVal: next === "disabled" ? "已冻结" : "活跃", detail: "联动课程包冻结/解冻状态" });
+      showToast(next === "disabled" ? "已停用并冻结该生剩余课时" : "已恢复启用并解冻课程包");
+      render();
+    } else if (action === "open-create-pkg-modal") {
+      state.modal = { type: "create-pkg-modal", studentId: el.dataset.studentId };
+      renderModal();
+    } else if (action === "confirm-create-pkg") {
+      const s = getStudent(el.dataset.studentId);
+      const teacherId = document.getElementById("new-pkg-teacher").value;
+      const subject = document.getElementById("new-pkg-subject").value;
+      const title = (document.getElementById("new-pkg-title").value || "").trim();
+      const tri = Math.max(0, parseInt(document.getElementById("new-pkg-trial").value || "0", 10));
+      const cmp = Math.max(0, parseInt(document.getElementById("new-pkg-comp").value || "0", 10));
+      const reg = Math.max(0, parseInt(document.getElementById("new-pkg-reg").value || "0", 10));
+      const err = document.getElementById("create-pkg-error");
+
+      if (!title) { err.textContent = "请填写课程包名称。"; err.classList.add("show"); return; }
+      const dup = s.packages.find((p) => p.teacherId === teacherId && p.subject === subject && p.status === "active");
+      if (dup) {
+        err.innerHTML = `同一「学生 + 老师 + 科目」已存在使用中课程包（${esc(dup.packageId)}），禁止重复新建，请直接走「追加录」。 <button class="btn btn-soft btn-xs" style="margin-left:4px;" data-action="open-package-detail" data-student-id="${s.id}" data-package-id="${dup.packageId}">去追加课时</button>`;
+        err.classList.add("show");
+        return;
+      }
+      const pkgId = `PKG-${TODAY.replace(/-/g, "")}-${Math.floor(10 + Math.random() * 89)}`;
+      const newPkg = {
+        packageId: pkgId,
+        dataMode: s.dataMode,
+        teacherId,
+        subject,
+        title,
+        createdAt: nowTimeStr(),
+        status: "active",
+        initialTrial: tri,
+        initialComp: cmp,
+        initialRegular: reg,
+        totalTrial: tri,
+        totalComp: cmp,
+        totalRegular: reg,
+        trialCredits: tri,
+        compCredits: cmp,
+        regularCredits: reg,
+        validUntil: s.validUntil,
+        appendLogs: [{ id: uid("ap"), time: nowTimeStr(), type: "init", creditKey: "init", qty: 0, deltaText: `试课 ${tri} / 补偿 ${cmp} / 正课 ${reg}`, note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }]
+      };
+      s.packages.unshift(newPkg);
+      const undoId = registerUndo(() => {
+        const idx = s.packages.findIndex((p) => p.packageId === pkgId);
+        if (idx >= 0) s.packages.splice(idx, 1);
+      });
+      addAuditLog({ module: "课时包", dataMode: s.dataMode, target: `${pkgId}（${s.name}）`, action: "新建课程包/订单", beforeVal: "无", afterVal: `${subject} · ${title}（试${tri}/补${cmp}/正${reg}）`, detail: "已通过单进行中包校验", undoId });
+      state.modal = null;
+      render();
+      showToast(`已创建课程包 ${pkgId}`, "撤销", undoId);
     } else if (action === "open-package-detail") {
       state.modal = { type: "package-detail", studentId: el.dataset.studentId, packageId: el.dataset.packageId };
       renderModal();
+    } else if (action === "set-pkg-status") {
+      const found = findPackage(el.dataset.studentId, el.dataset.packageId);
+      if (!found) return;
+      const { student: s, pkg: p } = found;
+      const oldSt = p.status;
+      const nextSt = el.dataset.nextStatus;
+      p.status = nextSt;
+      addAuditLog({ module: "课时包", dataMode: p.dataMode || s.dataMode, target: `${p.packageId}（${s.name}）`, action: `切换课程包状态：${PKG_STATUS_LABEL[nextSt]}`, beforeVal: PKG_STATUS_LABEL[oldSt] || oldSt, afterVal: PKG_STATUS_LABEL[nextSt] || nextSt, detail: "课程包生命周期流转" });
+      showToast(`已将 ${p.packageId} 设为「${PKG_STATUS_LABEL[nextSt]}」`);
+      render();
     } else if (action === "confirm-append-credit") {
       const found = findPackage(el.dataset.studentId, el.dataset.packageId);
       if (!found) return;
@@ -1888,51 +2304,121 @@
       const qty = Math.max(1, parseInt(document.getElementById("append-credit-qty").value || "1", 10));
       const note = (document.getElementById("append-credit-note").value || "").trim() || "管理端手动追加";
       const labelMap = { regularCredits: "正课课时", compCredits: "补偿试课额度", trialCredits: "试课额度" };
+      const totalKeyMap = { regularCredits: "totalRegular", compCredits: "totalComp", trialCredits: "totalTrial" };
       const label = labelMap[typeKey] || "正课课时";
+      const totalKey = totalKeyMap[typeKey] || "totalRegular";
       const oldVal = p[typeKey];
+      const oldTotal = p[totalKey] != null ? p[totalKey] : p[typeKey];
       p[typeKey] += qty;
-      p.appendLogs.unshift({
-        time: nowTimeStr(),
-        type: typeKey === "compCredits" ? "comp" : "append",
-        deltaText: `${label} +${qty}`,
-        note,
-        operator: "陈思远"
-      });
-      addAuditLog({
-        module: "课时包",
-        dataMode: "demo",
-        target: `${p.packageId}（${s.name}）`,
-        action: `追加${label}`,
-        beforeVal: `${label}：${oldVal} 节`,
-        afterVal: `${label}：${p[typeKey]} 节`,
-        detail: note
-      });
+      p[totalKey] = oldTotal + qty;
+      const logId = uid("ap");
+      p.appendLogs.unshift({ id: logId, time: nowTimeStr(), type: typeKey === "compCredits" ? "comp" : "append", creditKey: typeKey, qty, deltaText: `${label} +${qty}`, note, operator: "陈思远" });
+      addAuditLog({ module: "课时包", dataMode: p.dataMode || s.dataMode, target: `${p.packageId}（${s.name}）`, action: `追加${label}`, beforeVal: `${label}：${oldVal} / 总 ${oldTotal}`, afterVal: `${label}：${p[typeKey]} / 总 ${p[totalKey]}`, detail: note });
       showToast(`已为 ${s.name} 追加${label} +${qty}`);
       render();
+    } else if (action === "confirm-revert-append") {
+      const found = findPackage(el.dataset.studentId, el.dataset.packageId);
+      if (!found) return;
+      const { student: s, pkg: p } = found;
+      const apIdx = p.appendLogs.findIndex((x) => x.id === el.dataset.logId);
+      if (apIdx < 0) return;
+      const entry = p.appendLogs[apIdx];
+      const key = entry.creditKey;
+      const qty = entry.qty || 0;
+      const totalKeyMap = { regularCredits: "totalRegular", compCredits: "totalComp", trialCredits: "totalTrial" };
+      const totalKey = totalKeyMap[key];
+      const labelMap = { regularCredits: "正课课时", compCredits: "补偿试课额度", trialCredits: "试课额度" };
+      const label = labelMap[key] || "课时";
+
+      openConfirmModal({
+        title: `撤销/删除追加记录 · ${entry.deltaText}`,
+        desc: `确认撤销该条追加记录？将同步回滚当前剩余${label}（-${qty}）与总${label}（-${qty}），保留只读原始合同快照不变，并写入操作记录。`,
+        confirmLabel: "确认撤销回滚",
+        danger: true,
+        onConfirm: () => {
+          const oldRem = p[key] || 0;
+          const oldTot = totalKey && p[totalKey] != null ? p[totalKey] : oldRem;
+          p[key] = Math.max(0, oldRem - qty);
+          if (totalKey) p[totalKey] = Math.max(0, oldTot - qty);
+          p.appendLogs.splice(apIdx, 1);
+          addAuditLog({ module: "课时包", dataMode: p.dataMode || s.dataMode, target: `${p.packageId}（${s.name}）`, action: `撤销追加${label}`, beforeVal: `${label}：${oldRem} / 总 ${oldTot}`, afterVal: `${label}：${p[key]} / 总 ${totalKey ? p[totalKey] : p[key]}`, detail: `已回滚并删除追加记录：${entry.note}` });
+          state.modal = { type: "package-detail", studentId: s.id, packageId: p.packageId };
+          showToast(`已撤销追加，${label}已回滚 -${qty}`);
+          render();
+        }
+      });
+    } else if (action === "confirm-delete-pkg") {
+      const found = findPackage(el.dataset.studentId, el.dataset.packageId);
+      if (!found) return;
+      const { student: s, pkg: p } = found;
+      openConfirmModal({
+        title: `误操作删除课程包/订单 · ${p.packageId}`,
+        desc: `确认删除「${p.subject} · ${p.title}」整个课程包？删除定位为误操作后悔键，执行后写入操作记录并支持通过提示栏撤销恢复。`,
+        confirmLabel: "确认删除订单",
+        danger: true,
+        onConfirm: () => {
+          const idx = s.packages.findIndex((x) => x.packageId === p.packageId);
+          if (idx < 0) return;
+          const removed = s.packages.splice(idx, 1)[0];
+          const undoId = registerUndo(() => { s.packages.splice(idx, 0, removed); });
+          addAuditLog({ module: "课时包", dataMode: removed.dataMode || s.dataMode, target: `${removed.packageId}（${s.name}）`, action: "误操作删除订单/课时包", beforeVal: `存在（${removed.title}）`, afterVal: "已删除", detail: "后悔键兜底删除，支持撤销", undoId });
+          state.modal = null;
+          render();
+          showToast(`已删除课程包 ${removed.packageId}`, "撤销", undoId);
+        }
+      });
     } else if (action === "open-data-detail") {
       state.modal = { type: "data-detail", id: el.dataset.id };
       renderModal();
     } else if (action === "classify-record") {
       const r = getDataRecord(el.dataset.id);
       if (!r) return;
-      const poolNames = { real: "真实数据", demo: "演示数据", anomaly: "异常未分类", archived: "已归档" };
       const oldPool = r.pool;
+      const oldStatus = r.status;
       const nextPool = el.dataset.targetPool;
       r.pool = nextPool;
-      r.status = nextPool === "archived" ? "已归档" : "正常";
+      r.status = nextPool === "archived" ? "已归档" : nextPool === "anomaly" ? "待排查" : "正常";
       r.updatedAt = nowTimeStr();
+      syncLinkedEntityMode(r.refId, nextPool);
+      const undoId = registerUndo(() => {
+        r.pool = oldPool;
+        r.status = oldStatus;
+        r.updatedAt = nowTimeStr();
+        syncLinkedEntityMode(r.refId, oldPool);
+      });
       addAuditLog({
         module: "数据治理",
         dataMode: nextPool === "real" ? "real" : "demo",
         target: `${r.title}（${r.refId}）`,
-        action: `数据池归类：${poolNames[nextPool]}`,
-        beforeVal: `数据池：${poolNames[oldPool]}`,
-        afterVal: `数据池：${poolNames[nextPool]}`,
-        detail: `已从「${poolNames[oldPool]}」迁移至「${poolNames[nextPool]}」`
+        action: `数据池迁移：${POOL_NAMES[nextPool]}`,
+        beforeVal: `数据池：${POOL_NAMES[oldPool]}`,
+        afterVal: `数据池：${POOL_NAMES[nextPool]}`,
+        detail: `已从「${POOL_NAMES[oldPool]}」迁移至「${POOL_NAMES[nextPool]}」，支持随时迁回`,
+        undoId
       });
       state.modal = null;
-      showToast(`已将记录移至「${poolNames[nextPool]}」`);
       render();
+      showToast(`已将记录移至「${POOL_NAMES[nextPool]}」`, "撤销", undoId);
+    } else if (action === "confirm-delete-record") {
+      const r = getDataRecord(el.dataset.id);
+      if (!r) return;
+      const isPerm = el.dataset.permanent === "1";
+      openConfirmModal({
+        title: isPerm ? `永久删除记录 · ${r.refId}` : `误操作删除记录 · ${r.refId}`,
+        desc: isPerm ? `确认从「已归档」池永久删除「${r.title}」？此为最终兜底操作（当前会话仍支持提示栏撤销）。` : `确认删除「${r.title}」？执行后写入操作记录并支持撤销恢复。`,
+        confirmLabel: isPerm ? "确认永久删除" : "确认删除",
+        danger: true,
+        onConfirm: () => {
+          const idx = DATA.dataRecords.findIndex((x) => x.id === r.id);
+          if (idx < 0) return;
+          const removed = DATA.dataRecords.splice(idx, 1)[0];
+          const undoId = registerUndo(() => { DATA.dataRecords.splice(idx, 0, removed); });
+          addAuditLog({ module: "数据治理", dataMode: removed.pool === "real" ? "real" : "demo", target: `${removed.title}（${removed.refId}）`, action: isPerm ? "永久删除归档记录" : "误操作删除数据记录", beforeVal: `数据池：${POOL_NAMES[removed.pool]}`, afterVal: "已删除", detail: "后悔键删除，记录留痕", undoId });
+          state.modal = null;
+          render();
+          showToast(`已删除 ${removed.title}`, "撤销", undoId);
+        }
+      });
     } else if (action === "open-log-detail") {
       state.modal = { type: "log-detail", id: el.dataset.id };
       renderModal();
@@ -1946,70 +2432,95 @@
       renderModal();
     } else if (action === "confirm-archive-completed") {
       const targets = DATA.dataRecords.filter((r) => (r.pool === "real" || r.pool === "demo") && r.completed);
-      state.lastArchiveSnapshot = targets.map((r) => ({ id: r.id, pool: r.pool, status: r.status }));
-      targets.forEach((r) => {
-        r.pool = "archived";
-        r.status = "已归档";
-        r.updatedAt = nowTimeStr();
+      const snap = targets.map((r) => ({ id: r.id, pool: r.pool, status: r.status }));
+      targets.forEach((r) => { r.pool = "archived"; r.status = "已归档"; r.updatedAt = nowTimeStr(); });
+      const undoId = registerUndo(() => {
+        snap.forEach((s) => { const rr = getDataRecord(s.id); if (rr) { rr.pool = s.pool; rr.status = s.status; } });
       });
-      addAuditLog({
-        module: "数据治理",
-        dataMode: "demo",
-        target: `批量已完成记录（${targets.length} 条）`,
-        action: "归档已完成记录",
-        beforeVal: `待归档已完成记录：${targets.length} 条`,
-        afterVal: "全部转入已归档池",
-        detail: "支持通过通知栏撤销恢复原数据池"
-      });
+      addAuditLog({ module: "数据治理", dataMode: state.dataMode, target: `批量已完成记录（${targets.length} 条）`, action: "归档已完成记录", beforeVal: `待归档：${targets.length} 条`, afterVal: "已全部转入已归档池", detail: "支持通过操作记录或提示栏撤销恢复", undoId });
       state.modal = null;
       render();
-      showToast(`已归档 ${targets.length} 条已完成记录`, "撤销", "undo-archive-completed");
-    } else if (action === "undo-archive-completed") {
-      if (state.lastArchiveSnapshot) {
-        state.lastArchiveSnapshot.forEach((snap) => {
-          const r = getDataRecord(snap.id);
-          if (r) { r.pool = snap.pool; r.status = snap.status; }
-        });
-        state.lastArchiveSnapshot = null;
-        showToast("已撤销归档，记录已恢复原数据池");
-        render();
-      }
+      showToast(`已归档 ${targets.length} 条已完成记录`, "撤销", undoId);
     } else if (action === "open-invite-modal") {
       state.modal = { type: "invite-modal" };
       renderModal();
     } else if (action === "confirm-issue-invite") {
       const roleLabel = document.getElementById("inv-role").value;
-      const note = (document.getElementById("inv-note").value || "").trim() || "演示签发邀请码";
+      const daysVal = document.getElementById("inv-days").value;
+      const validUntil = daysVal === "forever" ? "长期有效" : addDays(TODAY, Number(daysVal));
+      const note = (document.getElementById("inv-note").value || "").trim() || "签发邀请码";
       const code = `QB-${roleLabel === "老师端" ? "T" : "S"}-${Math.floor(1000 + Math.random() * 9000)}`;
-      DATA.invites.unshift({ code, roleLabel, note, status: "未使用", createdAt: TODAY });
-      addAuditLog({
-        module: "账号",
-        dataMode: "demo",
-        target: `${code}（${roleLabel}）`,
-        action: "签发邀请码",
-        beforeVal: "无",
-        afterVal: `状态：未使用`,
-        detail: note
-      });
+      DATA.invites.unshift({ code, dataMode: state.dataMode, roleLabel, note, status: "未使用", validUntil, createdAt: TODAY });
+      addAuditLog({ module: "账号", dataMode: state.dataMode, target: `${code}（${roleLabel}）`, action: "签发邀请码", beforeVal: "无", afterVal: `未使用 · 有效期至 ${validUntil}`, detail: note });
       state.modal = null;
       showToast(`已签发邀请码 ${code}`);
       render();
+    } else if (action === "void-invite") {
+      const inv = DATA.invites.find((x) => x.code === el.dataset.code);
+      if (!inv) return;
+      inv.status = "已作废";
+      addAuditLog({ module: "账号", dataMode: inv.dataMode, target: inv.code, action: "作废邀请码", beforeVal: "未使用", afterVal: "已作废", detail: "可随时重发恢复" });
+      showToast(`已作废邀请码 ${inv.code}`);
+      render();
+    } else if (action === "reissue-invite") {
+      const inv = DATA.invites.find((x) => x.code === el.dataset.code);
+      if (!inv) return;
+      inv.status = "未使用";
+      inv.validUntil = addDays(TODAY, 30);
+      addAuditLog({ module: "账号", dataMode: inv.dataMode, target: inv.code, action: "重发恢复邀请码", beforeVal: "已作废", afterVal: `未使用 · 有效期至 ${inv.validUntil}`, detail: "延期 30 天重新启用" });
+      showToast(`已恢复邀请码 ${inv.code}（延期30天）`);
+      render();
+    } else if (action === "confirm-delete-invite") {
+      const inv = DATA.invites.find((x) => x.code === el.dataset.code);
+      if (!inv) return;
+      openConfirmModal({
+        title: `误操作删除邀请码 · ${inv.code}`,
+        desc: "常规作废请使用「作废」，确认删除将移除该邀请码记录。",
+        confirmLabel: "确认删除",
+        danger: true,
+        onConfirm: () => {
+          const idx = DATA.invites.findIndex((x) => x.code === inv.code);
+          if (idx >= 0) DATA.invites.splice(idx, 1);
+          addAuditLog({ module: "账号", dataMode: inv.dataMode, target: inv.code, action: "误操作删除邀请码", beforeVal: inv.status, afterVal: "已删除", detail: "后悔键删除" });
+          showToast(`已删除邀请码 ${inv.code}`);
+          render();
+        }
+      });
     } else if (action === "resolve-complaint") {
       const c = DATA.complaints.find((x) => x.id === el.dataset.id);
       if (c) {
         c.status = "已办结";
-        addAuditLog({
-          module: "投诉",
-          dataMode: "demo",
-          target: `${c.id}（${c.studentName} → ${c.teacherName}）`,
-          action: "投诉工单办结",
-          beforeVal: "状态：处理中",
-          afterVal: "状态：已办结",
-          detail: c.category
-        });
+        addAuditLog({ module: "投诉", dataMode: c.dataMode, target: `${c.id}（${c.studentName} → ${c.teacherName}）`, action: "投诉工单办结", beforeVal: "状态：处理中", afterVal: "状态：已办结", detail: c.category });
         showToast("投诉工单已标记办结");
         render();
       }
+    } else if (action === "reopen-complaint") {
+      const c = DATA.complaints.find((x) => x.id === el.dataset.id);
+      if (c) {
+        c.status = "处理中";
+        addAuditLog({ module: "投诉", dataMode: c.dataMode, target: `${c.id}（${c.studentName} → ${c.teacherName}）`, action: "重新打开投诉", beforeVal: "状态：已办结", afterVal: "状态：处理中", detail: "可继续跟进处理" });
+        showToast("投诉工单已重新打开");
+        render();
+      }
+    } else if (action === "confirm-delete-complaint" || action === "withdraw-complaint") {
+      const c = DATA.complaints.find((x) => x.id === el.dataset.id);
+      if (!c) return;
+      const isWithdraw = action === "withdraw-complaint";
+      openConfirmModal({
+        title: isWithdraw ? "撤回投诉工单" : "误操作删除投诉工单",
+        desc: isWithdraw ? "确认撤回您提交的该条投诉工单？" : "确认删除该条误建投诉工单？执行后写入操作记录。",
+        confirmLabel: isWithdraw ? "确认撤回" : "确认删除",
+        danger: true,
+        onConfirm: () => {
+          const idx = DATA.complaints.findIndex((x) => x.id === c.id);
+          if (idx < 0) return;
+          const removed = DATA.complaints.splice(idx, 1)[0];
+          const undoId = registerUndo(() => { DATA.complaints.splice(idx, 0, removed); });
+          addAuditLog({ module: "投诉", dataMode: removed.dataMode, target: `${removed.id}（${removed.studentName}）`, action: isWithdraw ? "学生撤回投诉" : "误操作删除投诉", beforeVal: removed.status, afterVal: "已撤回/删除", detail: removed.category, undoId });
+          render();
+          showToast(isWithdraw ? "已撤回投诉工单" : "已删除投诉工单", "撤销", undoId);
+        }
+      });
     } else if (action === "submit-receipt") {
       const errBox = document.getElementById("receipt-error");
       const attendance = (document.getElementById("rcp-attendance").value || "").trim();
@@ -2036,15 +2547,7 @@
       b.summary = summary;
       b.feedback = feedback;
       b.homework = homework;
-      addAuditLog({
-        module: "回执",
-        dataMode: "demo",
-        target: `${b.studentName} · ${b.lessonTitle}`,
-        action: "提交课堂回执",
-        beforeVal: "状态：待回执 / 回放未锚定",
-        afterVal: `状态：已回执 / 回放有效至 ${expire}`,
-        detail: `出勤：${attendance}；已完成 6 项必填校验`
-      });
+      addAuditLog({ module: "回执", dataMode: b.dataMode, target: `${b.studentName} · ${b.lessonTitle}`, action: "提交课堂回执", beforeVal: "状态：待回执 / 回放未锚定", afterVal: `状态：已回执 / 回放有效至 ${expire}`, detail: `出勤：${attendance}；已完成 6 项必填校验` });
       showToast(`回执已提交，回放有效期至 ${expire}`);
       render();
     } else if (action === "open-replay-modal") {
@@ -2060,12 +2563,14 @@
       renderModal();
     } else if (action === "confirm-booking") {
       const t = getTeacher(el.dataset.teacherId);
-      const s = getStudent(DATA.currentStudentId);
+      const s = currentStudent();
       const dt = document.getElementById("book-date").value || addDays(TODAY, 2);
       const slot = document.getElementById("book-slot").value || "18:30-19:30";
       const creditType = el.dataset.creditType;
+      const id = uid("bk");
       DATA.bookings.unshift({
-        id: `bk_${Date.now()}`,
+        id,
+        dataMode: state.dataMode,
         studentId: s.id,
         studentName: s.name,
         teacherId: t.id,
@@ -2078,15 +2583,7 @@
         coverTheme: t.subject === "英语" ? "theme-eng" : t.subject === "物理" ? "theme-phy" : "theme-math",
         duration: "60 分钟"
       });
-      addAuditLog({
-        module: "学生",
-        dataMode: "demo",
-        target: `${s.name} → ${t.name}`,
-        action: "新建课程预约",
-        beforeVal: "无",
-        afterVal: `${dt} ${slot}（${creditType}）`,
-        detail: `${t.subject} · 学生端预约确认`
-      });
+      addAuditLog({ module: "学生", dataMode: state.dataMode, target: `${s.name} → ${t.name}`, action: "新建课程预约", beforeVal: "无", afterVal: `${dt} ${slot}（${creditType}）`, detail: `${t.subject} · 学生端预约确认` });
       state.modal = null;
       state.subnav.student = "courses";
       showToast(`已预约 ${t.name} 老师 ${dt} ${slot}`);
@@ -2096,17 +2593,10 @@
       if (idx >= 0) {
         const b = DATA.bookings[idx];
         DATA.bookings.splice(idx, 1);
-        addAuditLog({
-          module: "学生",
-          dataMode: "demo",
-          target: `${b.studentName} · ${b.lessonTitle}`,
-          action: "取消未开课预约",
-          beforeVal: `已预约（${b.dateTime}）`,
-          afterVal: "已取消",
-          detail: "学生端主动取消预约"
-        });
-        showToast("已取消该预约");
+        const undoId = registerUndo(() => { DATA.bookings.splice(idx, 0, b); });
+        addAuditLog({ module: "学生", dataMode: b.dataMode, target: `${b.studentName} · ${b.lessonTitle}`, action: "取消未开课预约", beforeVal: `已预约（${b.dateTime}）`, afterVal: "已取消", detail: "学生端主动取消预约", undoId });
         render();
+        showToast("已取消该预约", "撤销", undoId);
       }
     } else if (action === "submit-complaint") {
       const errBox = document.getElementById("complaint-error");
@@ -2120,10 +2610,11 @@
       }
       errBox.classList.remove("show");
       const b = getBooking(bookingId);
-      const s = getStudent(DATA.currentStudentId);
-      const cmpId = `cmp_${Date.now()}`;
+      const s = currentStudent();
+      const cmpId = uid("cmp");
       DATA.complaints.unshift({
         id: cmpId,
+        dataMode: state.dataMode,
         studentId: s.id,
         studentName: s.name,
         bookingId: b.id,
@@ -2135,15 +2626,7 @@
         status: "处理中",
         createdAt: nowTimeStr()
       });
-      addAuditLog({
-        module: "投诉",
-        dataMode: "demo",
-        target: `关联${b.teacherName}（${b.id}）`,
-        action: "提交课程投诉",
-        beforeVal: "无",
-        afterVal: `新建工单 ${cmpId}（处理中）`,
-        detail: `分类：${category}；${desc}`
-      });
+      addAuditLog({ module: "投诉", dataMode: state.dataMode, target: `关联${b.teacherName}（${b.id}）`, action: "提交课程投诉", beforeVal: "无", afterVal: `新建工单 ${cmpId}（处理中）`, detail: `分类：${category}；${desc}` });
       showToast("投诉已提交，教务将尽快核实处理");
       render();
     }

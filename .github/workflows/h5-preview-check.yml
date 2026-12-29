@@ -87,7 +87,16 @@ jobs:
             await page.goto(url, { waitUntil: "networkidle" });
             assert.ok((await page.title()).includes("青伴课堂"), "Unexpected page title");
 
-            // 1. Admin Accounts: adjust expiry modal saves & updates value
+            // 1. Real dual-mode isolation switch (NO empty placeholder!)
+            await page.click('[data-set-data-mode="real"]');
+            const realHero = await page.textContent('.main-content');
+            assert.ok(realHero.includes("真实数据池"), "Expected real mode hero tag");
+            await page.click('.bottom-tabbar [data-subnav="accounts"]');
+            const realAccText = await page.textContent('.main-content');
+            assert.ok(realAccText.includes("顾安宁"), "Expected real teacher account 顾安宁 in real mode");
+            await page.click('[data-set-data-mode="demo"]');
+
+            // 2. Admin Accounts: adjust expiry modal saves & updates value
             await page.click('.bottom-tabbar [data-subnav="accounts"]');
             await page.click('[data-action="open-account-detail"][data-id="acc_tch_01"]');
             await page.click('[data-action="open-expiry-modal"][data-id="acc_tch_01"]');
@@ -97,43 +106,78 @@ jobs:
             const expiryText = await page.textContent('#account-expiry-value');
             assert.ok(expiryText && /^\d{4}-\d{2}-\d{2}$/.test(expiryText.trim()), `Expected updated date, got: ${expiryText}`);
 
-            // 2. Admin Teachers: 正课 / 试课 tab switch
+            // 3. Admin Teachers: 正课 / 试课 tab switch
             await page.click('.bottom-tabbar [data-subnav="teachers"]');
             await page.click('[data-action="open-teacher-detail"][data-id="tch_01"]');
             await page.click('[data-teacher-course-tab="trial"]');
             const trialBody = await page.textContent('.main-content');
             assert.ok(trialBody.includes("已转化") && trialBody.includes("试课次数"), "Expected trial conversion list");
 
-            // 3. Admin Students: drill into teacher -> package -> append credit
+            // 4. Admin Students: append credit -> revert/delete append log -> credits roll back
             await page.click('.bottom-tabbar [data-subnav="students"]');
             await page.click('[data-action="open-student-detail"][data-id="stu_01"]');
             await page.click('[data-action="open-package-detail"][data-package-id="PKG-20261210-01"]');
             await page.waitForSelector('#pkg-reg-val');
             const regBefore = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totBefore = parseInt(await page.textContent('#pkg-total-reg'), 10);
             await page.click('#confirm-append-credit-btn');
             const regAfter = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totAfter = parseInt(await page.textContent('#pkg-total-reg'), 10);
             assert.strictEqual(regAfter, regBefore + 2, "Expected regular credits to increment by 2");
+            assert.strictEqual(totAfter, totBefore + 2, "Expected total regular credits to increment by 2");
+            // Revert the newly added first append log entry
+            await page.click('.tl-item [data-action="confirm-revert-append"]');
+            await page.click('#confirm-modal-ok-btn');
+            const regRolled = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totRolled = parseInt(await page.textContent('#pkg-total-reg'), 10);
+            assert.strictEqual(regRolled, regBefore, "Expected regular credits to roll back accurately");
+            assert.strictEqual(totRolled, totBefore, "Expected total regular credits to roll back accurately");
             await page.click('[data-action="close-modal"]');
 
-            // 4. Admin Data Governance: switch pools, resolve anomaly, check audit log
+            // 5. Create package: single-active-package rule + create & delete order
+            await page.click('#open-create-pkg-btn');
+            await page.fill('#new-pkg-title', '测试重复包');
+            await page.click('#confirm-create-pkg-btn');
+            const dupErr = await page.textContent('#create-pkg-error');
+            assert.ok(dupErr && dupErr.includes("禁止重复新建"), "Expected duplicate active package block");
+            // Switch to 语文 to create a valid distinct package, then delete it
+            await page.selectOption('#new-pkg-subject', '语文');
+            await page.fill('#new-pkg-title', '语文临时测试包');
+            await page.click('#confirm-create-pkg-btn');
+            const afterCreate = await page.textContent('.main-content');
+            assert.ok(afterCreate.includes('语文临时测试包'), "Expected new package to appear");
+            await page.click('.pkg-card:has-text("语文临时测试包")');
+            await page.click('#delete-pkg-btn');
+            await page.click('#confirm-modal-ok-btn');
+            const afterDelete = await page.textContent('.main-content');
+            assert.ok(!afterDelete.includes('语文临时测试包'), "Expected deleted package to be removed");
+
+            // 6. Bidirectional Data Governance: anomaly -> demo -> verify visible -> 转回真实 -> verify visible
             await page.click('.bottom-tabbar [data-subnav="data"]');
             const badgeBefore = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
             assert.ok(badgeBefore >= 1, "Expected anomaly badge >= 1");
             await page.click('[data-action="classify-record"][data-id="dr_anom_01"][data-target-pool="demo"]');
             const badgeAfter = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
             assert.strictEqual(badgeAfter, badgeBefore - 1, "Expected anomaly badge to decrement");
+            await page.click('[data-data-pool="demo"]');
+            const demoPoolText = await page.textContent('.main-content');
+            assert.ok(demoPoolText.includes('周予安'), "Expected moved record inside demo pool");
+            await page.click('[data-record-card="dr_anom_01"] [data-target-pool="real"]');
+            await page.click('[data-data-pool="real"]');
+            const realPoolText = await page.textContent('.main-content');
+            assert.ok(realPoolText.includes('周予安'), "Expected record moved back into real pool (not trapped)");
             await page.click('[data-data-main-tab="logs"]');
             const logsText = await page.textContent('.main-content');
-            assert.ok(logsText.includes("数据池归类") && logsText.includes("调整账号有效期"), "Expected live entries in audit logs");
+            assert.ok(logsText.includes("数据池迁移") && logsText.includes("撤销追加正课课时") && logsText.includes("误操作删除订单/课时包"), "Expected live lifecycle entries in audit logs");
 
-            // 5. Teacher: pending receipt validation
+            // 7. Teacher: pending receipt validation
             await page.click('[data-role="teacher"]');
             await page.click('.bottom-tabbar [data-subnav="receipts"]');
             await page.click('#submit-receipt-btn');
             const receiptErr = await page.textContent('#receipt-error');
             assert.ok(receiptErr && receiptErr.includes("必填"), "Expected receipt validation error");
 
-            // 6. Student: 16:9 replay modal + 3-element complaint validation
+            // 8. Student: 16:9 replay modal + 3-element complaint validation
             await page.click('[data-role="student"]');
             await page.click('.bottom-tabbar [data-subnav="replays"]');
             await page.click('.video-card[data-booking-id="bk_02"]');
@@ -147,7 +191,7 @@ jobs:
 
             assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
             await browser.close();
-            console.log("Playwright smoke check PASSED (mobile 390x844, all redesigned flows, 0 errors).");
+            console.log("Playwright smoke check PASSED (mobile 390x844, bidirectional + lifecycle CRUD, 0 errors).");
           })();
           EOF
           kill $SERVER_PID || true

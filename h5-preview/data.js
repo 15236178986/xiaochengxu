@@ -3,10 +3,14 @@ window.QINGBAN_DEMO_DATA = {
   today: "2026-12-29",
   currentTeacherId: "tch_01",
   currentStudentId: "stu_01",
+  currentRealTeacherId: "rtch_01",
+  currentRealStudentId: "rstu_01",
 
   accounts: [
+    /* ---------------- DEMO ACCOUNTS ---------------- */
     {
       id: "acc_adm_01",
+      dataMode: "demo",
       name: "陈思远",
       role: "admin",
       roleLabel: "管理员",
@@ -15,11 +19,12 @@ window.QINGBAN_DEMO_DATA = {
       validUntil: "长期有效",
       phoneTail: "0812",
       logs: [
-        { time: "2026-12-01 09:00", action: "账号初始化", note: "管理员豁免且禁止自签发邀请码" }
+        { time: "2026-12-01 09:00", action: "账号初始化", note: "管理员豁免有效期且禁止自签发邀请码" }
       ]
     },
     {
       id: "acc_tch_01",
+      dataMode: "demo",
       name: "林知夏",
       role: "teacher",
       roleLabel: "老师端账号",
@@ -35,6 +40,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "acc_tch_02",
+      dataMode: "demo",
       name: "周明远",
       role: "teacher",
       roleLabel: "老师端账号",
@@ -49,6 +55,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "acc_tch_03",
+      dataMode: "demo",
       name: "苏晚晴",
       role: "teacher",
       roleLabel: "老师端账号",
@@ -63,6 +70,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "acc_stu_01",
+      dataMode: "demo",
       name: "王语桐",
       role: "student",
       roleLabel: "学生端账号",
@@ -77,6 +85,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "acc_stu_02",
+      dataMode: "demo",
       name: "李泽宇",
       role: "student",
       roleLabel: "学生端账号",
@@ -91,6 +100,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "acc_stu_03",
+      dataMode: "demo",
       name: "赵心悦",
       role: "student",
       roleLabel: "学生端账号",
@@ -102,12 +112,59 @@ window.QINGBAN_DEMO_DATA = {
       logs: [
         { time: "2026-12-20 18:30", action: "停用账号", note: "家长申请休学暂停，已冻结剩余课时" }
       ]
+    },
+    /* ---------------- REAL ACCOUNTS ---------------- */
+    {
+      id: "racc_adm_01",
+      dataMode: "real",
+      name: "青伴主管理员",
+      role: "admin",
+      roleLabel: "管理员",
+      subject: "真实教务总控",
+      status: "active",
+      validUntil: "长期有效",
+      phoneTail: "0001",
+      logs: [
+        { time: "2026-12-01 08:30", action: "账号初始化", note: "真实库管理员豁免有效期与自签发防锁" }
+      ]
+    },
+    {
+      id: "racc_tch_01",
+      dataMode: "real",
+      name: "顾安宁",
+      role: "teacher",
+      roleLabel: "老师端账号",
+      teacherId: "rtch_01",
+      subject: "数学",
+      status: "active",
+      validUntil: "2027-12-31",
+      phoneTail: "6618",
+      logs: [
+        { time: "2026-12-04 11:20", action: "审核通过", note: "真实库老师，评级 A 级" }
+      ]
+    },
+    {
+      id: "racc_stu_01",
+      dataMode: "real",
+      name: "林梓轩",
+      role: "student",
+      roleLabel: "学生端账号",
+      studentId: "rstu_01",
+      subject: "九年级 · 数学",
+      status: "active",
+      validUntil: "2027-08-31",
+      phoneTail: "2385",
+      logs: [
+        { time: "2026-12-12 15:40", action: "建包开通", note: "真实在读学员建包" }
+      ]
     }
   ],
 
   teachers: [
+    /* ---------------- DEMO TEACHERS ---------------- */
     {
       id: "tch_01",
+      dataMode: "demo",
       name: "林知夏",
       avatarBg: "teal",
       subject: "数学",
@@ -115,6 +172,7 @@ window.QINGBAN_DEMO_DATA = {
       school: "师范数学 · 教龄 4 年",
       level: "A",
       status: "active",
+      listed: true,
       giftCredits: 3,
       intro: "擅长几何压轴拆解与函数图像建模，注重课后错题闭环。",
       tags: ["几何压轴", "函数专项", "错题复盘"],
@@ -171,6 +229,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "tch_02",
+      dataMode: "demo",
       name: "周明远",
       avatarBg: "blue",
       subject: "英语",
@@ -178,6 +237,7 @@ window.QINGBAN_DEMO_DATA = {
       school: "英语语言文学 · 教龄 3 年",
       level: "B",
       status: "active",
+      listed: true,
       giftCredits: 2,
       intro: "聚焦阅读理解定位法、完形语义网络与中考写作框架。",
       tags: ["阅读技巧", "写作框架", "词汇记忆"],
@@ -216,6 +276,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "tch_03",
+      dataMode: "demo",
       name: "苏晚晴",
       avatarBg: "slate",
       subject: "物理",
@@ -223,6 +284,7 @@ window.QINGBAN_DEMO_DATA = {
       school: "应用物理 · 教龄 5 年",
       level: "A",
       status: "active",
+      listed: true,
       giftCredits: 4,
       intro: "擅长力学受力分析与电学实验题建模，步骤清晰易复现。",
       tags: ["力学受力", "电学实验", "图像题"],
@@ -248,6 +310,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "tch_04",
+      dataMode: "demo",
       name: "许嘉言",
       avatarBg: "amber",
       subject: "语文",
@@ -255,6 +318,7 @@ window.QINGBAN_DEMO_DATA = {
       school: "汉语言文学 · 教龄 2 年",
       level: "C",
       status: "pending",
+      listed: false,
       giftCredits: 0,
       intro: "现代文阅读与记叙文结构梳理，表达温和细致。",
       tags: ["现代文阅读", "作文结构"],
@@ -265,6 +329,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "tch_05",
+      dataMode: "demo",
       name: "陆景行",
       avatarBg: "slate",
       subject: "数学",
@@ -272,6 +337,7 @@ window.QINGBAN_DEMO_DATA = {
       school: "统计学 · 教龄 3 年",
       level: "B",
       status: "pending",
+      listed: false,
       giftCredits: 0,
       intro: "专注函数与不等式题型归类，擅长高分冲刺训练。",
       tags: ["题型归类", "函数冲刺"],
@@ -279,155 +345,255 @@ window.QINGBAN_DEMO_DATA = {
       trialNote: "节奏紧凑、例题典型，互动提问稍少，建议 B 级通过。",
       regularRecords: [],
       trialRecords: []
+    },
+    /* ---------------- REAL TEACHERS ---------------- */
+    {
+      id: "rtch_01",
+      dataMode: "real",
+      name: "顾安宁",
+      avatarBg: "teal",
+      subject: "数学",
+      grades: ["八年级", "九年级"],
+      school: "应用数学 · 教龄 6 年",
+      level: "A",
+      status: "active",
+      listed: true,
+      giftCredits: 3,
+      intro: "真实库授课老师，聚焦中考压轴函数与几何综合。",
+      tags: ["中考压轴", "几何建模"],
+      regularRecords: [
+        {
+          studentId: "rstu_01",
+          studentName: "林梓轩",
+          grade: "九年级",
+          completedCount: 6,
+          remainingRegular: 10,
+          lastClassDate: "2026-12-28",
+          receiptStatus: "已回执",
+          timeline: [
+            { date: "2026-12-28", topic: "圆综合与动点问题", status: "已回执 · 回放有效剩 6 天" }
+          ]
+        }
+      ],
+      trialRecords: [
+        { studentId: "rstu_01", studentName: "林梓轩", grade: "九年级", trialCount: 1, converted: "converted", lastDate: "2026-12-12", note: "真实试课已转正课" }
+      ]
     }
   ],
 
   students: [
+    /* ---------------- DEMO STUDENTS ---------------- */
     {
       id: "stu_01",
+      dataMode: "demo",
       name: "王语桐",
       grade: "八年级",
       status: "active",
       validUntil: "2027-06-30",
+      trialUsedCount: 3,
       packages: [
         {
           packageId: "PKG-20261210-01",
+          dataMode: "demo",
           teacherId: "tch_01",
           subject: "数学",
           title: "八年级数学同步与几何包",
           createdAt: "2026-12-10 14:20",
-          status: "使用中",
+          status: "active",
           initialTrial: 3,
           initialComp: 0,
           initialRegular: 8,
+          totalTrial: 3,
+          totalComp: 1,
+          totalRegular: 12,
           trialCredits: 2,
           compCredits: 1,
           regularCredits: 12,
           validUntil: "2027-06-30",
           appendLogs: [
-            { time: "2026-12-10 14:20", type: "init", deltaText: "试课额度 +3 / 正课课时 +8", note: "初始化建包录入", operator: "陈思远" },
-            { time: "2026-12-22 19:05", type: "append", deltaText: "正课课时 +4", note: "管理端追加寒假衔接课时", operator: "陈思远" },
-            { time: "2026-12-26 11:30", type: "comp", deltaText: "补偿试课额度 +1", note: "网络波动影响半节，补偿试课", operator: "陈思远" }
+            { id: "ap_01", time: "2026-12-26 11:30", type: "comp", creditKey: "compCredits", qty: 1, deltaText: "补偿试课额度 +1", note: "网络波动影响半节，补偿试课", operator: "陈思远" },
+            { id: "ap_02", time: "2026-12-22 19:05", type: "append", creditKey: "regularCredits", qty: 4, deltaText: "正课课时 +4", note: "管理端追加寒假衔接课时", operator: "陈思远" },
+            { id: "ap_00", time: "2026-12-10 14:20", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +3 / 正课课时 +8", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
           ]
         },
         {
           packageId: "PKG-20261212-03",
+          dataMode: "demo",
           teacherId: "tch_02",
           subject: "英语",
           title: "八年级英语阅读写作包",
           createdAt: "2026-12-12 10:15",
-          status: "使用中",
+          status: "active",
           initialTrial: 2,
           initialComp: 0,
           initialRegular: 10,
+          totalTrial: 2,
+          totalComp: 0,
+          totalRegular: 10,
           trialCredits: 1,
           compCredits: 0,
           regularCredits: 10,
           validUntil: "2027-06-30",
           appendLogs: [
-            { time: "2026-12-12 10:15", type: "init", deltaText: "试课额度 +2 / 正课课时 +10", note: "初始化建包录入", operator: "陈思远" }
+            { id: "ap_03", time: "2026-12-12 10:15", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +2 / 正课课时 +10", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
           ]
         }
       ]
     },
     {
       id: "stu_02",
+      dataMode: "demo",
       name: "李泽宇",
       grade: "九年级",
       status: "active",
       validUntil: "2027-05-31",
+      trialUsedCount: 2,
       packages: [
         {
           packageId: "PKG-20261211-02",
+          dataMode: "demo",
           teacherId: "tch_01",
           subject: "数学",
           title: "九年级数学压轴冲刺包",
           createdAt: "2026-12-11 16:00",
-          status: "使用中",
+          status: "active",
           initialTrial: 2,
           initialComp: 0,
           initialRegular: 12,
+          totalTrial: 2,
+          totalComp: 0,
+          totalRegular: 16,
           trialCredits: 1,
           compCredits: 0,
           regularCredits: 8,
           validUntil: "2027-05-31",
           appendLogs: [
-            { time: "2026-12-11 16:00", type: "init", deltaText: "试课额度 +2 / 正课课时 +12", note: "初始化建包录入", operator: "陈思远" },
-            { time: "2026-12-23 15:10", type: "append", deltaText: "正课课时 +4", note: "模考前追加专题训练", operator: "陈思远" }
+            { id: "ap_05", time: "2026-12-23 15:10", type: "append", creditKey: "regularCredits", qty: 4, deltaText: "正课课时 +4", note: "模考前追加专题训练", operator: "陈思远" },
+            { id: "ap_04", time: "2026-12-11 16:00", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +2 / 正课课时 +12", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
           ]
         },
         {
           packageId: "PKG-20261213-05",
+          dataMode: "demo",
           teacherId: "tch_03",
           subject: "物理",
           title: "九年级物理电学实验包",
           createdAt: "2026-12-13 09:40",
-          status: "使用中",
+          status: "active",
           initialTrial: 1,
           initialComp: 0,
           initialRegular: 10,
+          totalTrial: 1,
+          totalComp: 1,
+          totalRegular: 10,
           trialCredits: 0,
           compCredits: 1,
           regularCredits: 9,
           validUntil: "2027-05-31",
           appendLogs: [
-            { time: "2026-12-13 09:40", type: "init", deltaText: "试课额度 +1 / 正课课时 +10", note: "初始化建包录入", operator: "陈思远" },
-            { time: "2026-12-21 20:00", type: "comp", deltaText: "补偿试课额度 +1", note: "调课顺延赠送一次体验复盘", operator: "陈思远" }
+            { id: "ap_07", time: "2026-12-21 20:00", type: "comp", creditKey: "compCredits", qty: 1, deltaText: "补偿试课额度 +1", note: "调课顺延赠送一次体验复盘", operator: "陈思远" },
+            { id: "ap_06", time: "2026-12-13 09:40", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +1 / 正课课时 +10", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
           ]
         }
       ]
     },
     {
       id: "stu_03",
+      dataMode: "demo",
       name: "赵心悦",
       grade: "七年级",
       status: "disabled",
       validUntil: "2027-01-15",
+      trialUsedCount: 2,
       packages: [
         {
           packageId: "PKG-20261208-04",
+          dataMode: "demo",
           teacherId: "tch_02",
           subject: "英语",
           title: "七年级英语基础巩固包",
           createdAt: "2026-12-08 13:25",
-          status: "已冻结",
+          status: "frozen",
           initialTrial: 2,
           initialComp: 0,
           initialRegular: 6,
+          totalTrial: 2,
+          totalComp: 0,
+          totalRegular: 6,
           trialCredits: 0,
           compCredits: 0,
           regularCredits: 4,
           validUntil: "2027-01-15",
           appendLogs: [
-            { time: "2026-12-08 13:25", type: "init", deltaText: "试课额度 +2 / 正课课时 +6", note: "初始化建包录入", operator: "陈思远" },
-            { time: "2026-12-20 18:30", type: "comp", deltaText: "冻结保护", note: "账号停用，剩余 4 节正课课时已冻结", operator: "陈思远" }
+            { id: "ap_09", time: "2026-12-20 18:30", type: "comp", creditKey: "none", qty: 0, deltaText: "冻结保护", note: "账号停用，剩余 4 节正课课时已冻结", operator: "陈思远" },
+            { id: "ap_08", time: "2026-12-08 13:25", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +2 / 正课课时 +6", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
           ]
         }
       ]
     },
     {
       id: "stu_04",
+      dataMode: "demo",
       name: "孙浩然",
       grade: "八年级",
       status: "active",
       validUntil: "2027-04-30",
+      trialUsedCount: 2,
       packages: [
         {
           packageId: "PKG-20261213-06",
+          dataMode: "demo",
           teacherId: "tch_01",
           subject: "数学",
           title: "八年级数学基础提升包",
           createdAt: "2026-12-13 17:10",
-          status: "使用中",
+          status: "active",
           initialTrial: 2,
           initialComp: 0,
           initialRegular: 8,
+          totalTrial: 2,
+          totalComp: 0,
+          totalRegular: 8,
           trialCredits: 1,
           compCredits: 0,
           regularCredits: 6,
           validUntil: "2027-04-30",
           appendLogs: [
-            { time: "2026-12-13 17:10", type: "init", deltaText: "试课额度 +2 / 正课课时 +8", note: "初始化建包录入", operator: "陈思远" }
+            { id: "ap_10", time: "2026-12-13 17:10", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +2 / 正课课时 +8", note: "初始化建包录入（原始合同快照只读）", operator: "陈思远" }
+          ]
+        }
+      ]
+    },
+    /* ---------------- REAL STUDENTS ---------------- */
+    {
+      id: "rstu_01",
+      dataMode: "real",
+      name: "林梓轩",
+      grade: "九年级",
+      status: "active",
+      validUntil: "2027-08-31",
+      trialUsedCount: 1,
+      packages: [
+        {
+          packageId: "RPKG-20261212-01",
+          dataMode: "real",
+          teacherId: "rtch_01",
+          subject: "数学",
+          title: "真实在读 · 九年级中考冲刺包",
+          createdAt: "2026-12-12 15:40",
+          status: "active",
+          initialTrial: 1,
+          initialComp: 0,
+          initialRegular: 16,
+          totalTrial: 1,
+          totalComp: 0,
+          totalRegular: 16,
+          trialCredits: 0,
+          compCredits: 0,
+          regularCredits: 10,
+          validUntil: "2027-08-31",
+          appendLogs: [
+            { id: "rap_01", time: "2026-12-12 15:40", type: "init", creditKey: "init", qty: 0, deltaText: "试课额度 +1 / 正课课时 +16", note: "真实库初始建包录入", operator: "青伴主管理员" }
           ]
         }
       ]
@@ -435,8 +601,10 @@ window.QINGBAN_DEMO_DATA = {
   ],
 
   bookings: [
+    /* ---------------- DEMO BOOKINGS ---------------- */
     {
       id: "bk_01",
+      dataMode: "demo",
       studentId: "stu_02",
       studentName: "李泽宇",
       teacherId: "tch_01",
@@ -451,6 +619,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "bk_02",
+      dataMode: "demo",
       studentId: "stu_01",
       studentName: "王语桐",
       teacherId: "tch_01",
@@ -473,6 +642,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "bk_03",
+      dataMode: "demo",
       studentId: "stu_01",
       studentName: "王语桐",
       teacherId: "tch_02",
@@ -495,6 +665,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "bk_04",
+      dataMode: "demo",
       studentId: "stu_01",
       studentName: "王语桐",
       teacherId: "tch_01",
@@ -517,6 +688,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "bk_05",
+      dataMode: "demo",
       studentId: "stu_01",
       studentName: "王语桐",
       teacherId: "tch_02",
@@ -531,6 +703,7 @@ window.QINGBAN_DEMO_DATA = {
     },
     {
       id: "bk_06",
+      dataMode: "demo",
       studentId: "stu_04",
       studentName: "孙浩然",
       teacherId: "tch_01",
@@ -542,12 +715,37 @@ window.QINGBAN_DEMO_DATA = {
       status: "upcoming",
       coverTheme: "theme-math",
       duration: "60 分钟"
+    },
+    /* ---------------- REAL BOOKINGS ---------------- */
+    {
+      id: "rbk_01",
+      dataMode: "real",
+      studentId: "rstu_01",
+      studentName: "林梓轩",
+      teacherId: "rtch_01",
+      teacherName: "顾安宁",
+      subject: "数学",
+      lessonTitle: "圆综合与动点问题",
+      creditType: "正课课时",
+      dateTime: "2026-12-28 19:30-20:30",
+      status: "completed_replay",
+      coverTheme: "theme-math",
+      duration: "60 分钟",
+      receiptSentAt: "2026-12-28 20:40",
+      replayExpireDate: "2027-01-04",
+      replayDaysLeft: 6,
+      replayUrl: "https://meeting.tencent.com/v2/cloud-record/real-math-01",
+      replayCode: "6201",
+      summary: "完成圆周角与切线综合训练，规范证明步骤。",
+      feedback: "基础扎实，建议关注分类讨论完整性。",
+      homework: "完成讲义第 8-10 题。"
     }
   ],
 
   complaints: [
     {
       id: "cmp_01",
+      dataMode: "demo",
       studentId: "stu_01",
       studentName: "王语桐",
       bookingId: "bk_04",
@@ -562,17 +760,18 @@ window.QINGBAN_DEMO_DATA = {
   ],
 
   invites: [
-    { code: "QB-T-8492", roleLabel: "老师端", note: "数学储备老师入驻", status: "未使用", createdAt: "2026-12-27" },
-    { code: "QB-S-3105", roleLabel: "学生端", note: "八年级春季体验学员", status: "已核销", createdAt: "2026-12-24" }
+    { code: "QB-T-8492", dataMode: "demo", roleLabel: "老师端", note: "数学储备老师入驻", status: "未使用", validUntil: "2027-01-28", createdAt: "2026-12-27" },
+    { code: "QB-S-3105", dataMode: "demo", roleLabel: "学生端", note: "八年级春季体验学员", status: "已核销", validUntil: "2027-01-23", createdAt: "2026-12-24" },
+    { code: "QB-R-9102", dataMode: "real", roleLabel: "学生端", note: "真实库老带新学员", status: "未使用", validUntil: "2027-01-12", createdAt: "2026-12-28" }
   ],
 
   /* ---------------- DATA GOVERNANCE POOLS ---------------- */
   dataRecords: [
     // Real pool
-    { id: "dr_real_01", pool: "real", collection: "账号", title: "林知夏（老师端账号）", refId: "acc_tch_01", updatedAt: "2026-12-28 19:30", status: "正常", completed: false, detail: "dataMode=real，手机号尾号 3641，有效期长期有效。" },
-    { id: "dr_real_02", pool: "real", collection: "老师", title: "林知夏 · 数学 A 级档案", refId: "tch_01", updatedAt: "2026-12-28 20:18", status: "正常", completed: false, detail: "已关联 3 名在读学生，赠课额度 3 节。" },
-    { id: "dr_real_03", pool: "real", collection: "课时包", title: "PKG-20261210-01 · 数学几何包", refId: "PKG-20261210-01", updatedAt: "2026-12-26 11:30", status: "正常", completed: false, detail: "初始试课 3 / 正课 8，当前剩余试课 2 / 补偿 1 / 正课 12。" },
-    { id: "dr_real_04", pool: "real", collection: "回执", title: "一次函数与几何综合 · 回执", refId: "bk_02", updatedAt: "2026-12-28 20:18", status: "已完成", completed: true, detail: "已确认发送，回放有效期至 2027-01-04。" },
+    { id: "dr_real_01", pool: "real", collection: "账号", title: "顾安宁（老师端账号）", refId: "racc_tch_01", updatedAt: "2026-12-28 19:30", status: "正常", completed: false, detail: "dataMode=real，手机号尾号 6618，有效期至 2027-12-31。" },
+    { id: "dr_real_02", pool: "real", collection: "老师", title: "顾安宁 · 数学 A 级档案", refId: "rtch_01", updatedAt: "2026-12-28 20:18", status: "正常", completed: false, detail: "真实在读老师，已关联 1 名在读学生，赠课额度 3 节。" },
+    { id: "dr_real_03", pool: "real", collection: "课时包", title: "RPKG-20261212-01 · 中考冲刺包", refId: "RPKG-20261212-01", updatedAt: "2026-12-26 11:30", status: "正常", completed: false, detail: "初始试课 1 / 正课 16，当前剩余正课 10 节。" },
+    { id: "dr_real_04", pool: "real", collection: "回执", title: "圆综合与动点问题 · 回执", refId: "rbk_01", updatedAt: "2026-12-28 20:40", status: "已完成", completed: true, detail: "已确认发送，回放有效期至 2027-01-04。" },
     // Demo pool
     { id: "dr_demo_01", pool: "demo", collection: "学生", title: "王语桐（演示学员）", refId: "stu_01", updatedAt: "2026-12-28 14:20", status: "正常", completed: false, detail: "dataMode=demo，与真实业务集合严格隔离。" },
     { id: "dr_demo_02", pool: "demo", collection: "课时包", title: "PKG-20261212-03 · 英语阅读包", refId: "PKG-20261212-03", updatedAt: "2026-12-12 10:15", status: "正常", completed: false, detail: "演示环境初始建包数据，无外部同步。" },
@@ -590,7 +789,7 @@ window.QINGBAN_DEMO_DATA = {
       completed: false,
       issueType: "缺少 dataMode 字段",
       missingFields: ["dataMode", "validUntil"],
-      suggestedFix: "核对来源后一键归入真实数据或演示数据，并补齐账号有效期。",
+      suggestedFix: "核对来源后归入真实或演示数据，支持随时双向迁移与撤销。",
       detail: "从旧版表格导入的试课学员账号，未写入隔离池标识。"
     },
     {
@@ -636,18 +835,18 @@ window.QINGBAN_DEMO_DATA = {
       detail: "课堂总结已填写，但未检测到 7 天回放锚定所需的链接字段。"
     },
     // Archived pool
-    { id: "dr_arch_01", pool: "archived", collection: "回执", title: "分式方程易错梳理 · 历史回执", refId: "bk_hist_19", updatedAt: "2026-12-19 20:30", status: "已归档", completed: true, detail: "已过 7 天回放期并完成对账核验，转入归档池留存。" },
-    { id: "dr_arch_02", pool: "archived", collection: "学生", title: "历史测试学员 · 样本 07", refId: "demo_old_07", updatedAt: "2026-12-15 10:00", status: "已归档", completed: true, detail: "旧版 H5 联调样本，已停止写入并归档保留。" }
+    { id: "dr_arch_01", pool: "archived", collection: "回执", title: "分式方程易错梳理 · 历史回执", refId: "bk_hist_19", updatedAt: "2026-12-19 20:30", status: "已归档", completed: true, detail: "已过 7 天回放期并完成对账核验，转入归档池留存（可恢复至真实/演示）。" },
+    { id: "dr_arch_02", pool: "archived", collection: "学生", title: "历史测试学员 · 样本 07", refId: "demo_old_07", updatedAt: "2026-12-15 10:00", status: "已归档", completed: true, detail: "旧版 H5 联调样本，已停止写入并归档保留（可恢复或永久删除）。" }
   ],
 
   operationLogs: [
     {
       id: "log_01",
-      time: "2026-12-28 20:18",
-      operator: "林知夏",
+      time: "2026-12-28 20:40",
+      operator: "顾安宁",
       module: "回执",
       dataMode: "real",
-      target: "王语桐 · 一次函数与几何综合",
+      target: "林梓轩 · 圆综合与动点问题",
       action: "提交课堂回执",
       beforeVal: "状态：待回执 / 回放有效期：未锚定",
       afterVal: "状态：已回执 / 回放有效期至 2027-01-04",
@@ -682,7 +881,7 @@ window.QINGBAN_DEMO_DATA = {
       time: "2026-12-22 19:05",
       operator: "陈思远",
       module: "课时包",
-      dataMode: "real",
+      dataMode: "demo",
       target: "PKG-20261210-01（王语桐）",
       action: "追加正课课时",
       beforeVal: "正课课时：8 节",
@@ -694,7 +893,7 @@ window.QINGBAN_DEMO_DATA = {
       time: "2026-12-20 18:30",
       operator: "陈思远",
       module: "账号",
-      dataMode: "real",
+      dataMode: "demo",
       target: "赵心悦（acc_stu_03）",
       action: "停用冻结账号",
       beforeVal: "状态：正常 / 剩余 4 节可用",
