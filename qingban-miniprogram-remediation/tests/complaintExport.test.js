@@ -17,7 +17,7 @@ test('complaint export is a real readable XLSX workbook and formula-like text re
   const sheet=workbook.Sheets['投诉登记'];
   assert.ok(sheet);
   assert.equal(XLSX.utils.sheet_to_json(sheet,{header:1})[0][0],'投诉编号');
-  assert.equal(sheet.B2.v,'c1');
+  assert.equal(sheet.A2.v,'c1');
   assert.equal(sheet.G2.t,'s');
   assert.equal(sheet.G2.f,undefined);
 });
