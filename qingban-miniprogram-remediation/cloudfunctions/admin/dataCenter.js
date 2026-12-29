@@ -121,6 +121,8 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
       giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
       compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
       complaintCount:complaintRecords.length,
+      totalLessons:studentPackages.reduce((n,p)=>n+count(p.totalLessons),0),
+      remainingLessons:studentPackages.reduce((n,p)=>n+count(p.remainingLessons),0),
       pendingLessons:studentPackages.reduce((n,p)=>n+count(p.pendingLessons),0),
       usedLessons:studentPackages.reduce((n,p)=>n+count(p.usedLessons),0),
       noShowLessons:studentPackages.reduce((n,p)=>n+count(p.noShowLessons),0),
