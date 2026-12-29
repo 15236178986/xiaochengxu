@@ -138,7 +138,7 @@ test('teacher demo preview can accept bookings and submit teacher-gift records w
       courseDate: '2026-12-30',
       courtesySubject: '数学',
       courtesyHours: 1,
-      form: {}
+      form: { dateDuration:'2026-12-30 · 1小时', knowledgePoints:'示例知识点', performanceTags:['专注认真'], performanceNote:'课堂表现良好', weakPoints:'基础概念需巩固', homework:'完成练习', nextPlan:'下次复习', replayLink:'https://meeting.tencent.com/dm/demo' }
     };
     await page.onSubmitLog();
     assert.equal(demo.calls.some(x => x.payload.action === 'createCourtesyLesson'), true);
