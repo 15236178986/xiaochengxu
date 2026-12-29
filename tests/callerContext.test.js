@@ -106,3 +106,18 @@ test('test identity injection is available only in NODE_ENV=test', async () => {
     else process.env.NODE_ENV = oldEnv;
   }
 });
+
+test('all interactive cloud services use server-resolved caller identity', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const services = [
+    'accountService', 'authService', 'bookingService',
+    'complaintService', 'dataService', 'studentService', 'teacherService'
+  ];
+  for (const service of services) {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'cloudfunctions', service, 'index.js'), 'utf8');
+    assert.match(source, /resolveCallerContext\\(cloud, db, event\\)/, service + ' must resolve caller from CloudBase context');
+    assert.doesNotMatch(source, /event\\.__testCaller\\s*\\|\\|/, service + ' must not have a client-controlled/default identity fallback');
+    assert.doesNotMatch(source, /isRealAdmin:\\s*true,\\s*accountId:/, service + ' must not hard-code an administrator identity');
+  }
+});
