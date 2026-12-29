@@ -50,7 +50,7 @@ test('complaint read and write endpoints validate mode and the exact student-boo
   assert.match(student,/assertTeacherForMode\(tx, booking\.teacherId, mode\)/);
   assert.match(student,/tx\.collection\('complaints'\)\.add/);
   assert.match(helper,/booking\.studentId !== student\._id/);
-  assert.match(helper,/booking\.teacherId !== teacher\._id/);
+  assert.match(helper,/teacher._id !== booking.teacherId/);
   assert.match(helper,/dataOrigin === 'demo'/);
   assert.match(helper,/dataOrigin === 'real'/);
 });
