@@ -1,0 +1,26 @@
+<view class="page-wrap">
+ <view wx:if="{{teacher}}" class="card">
+  <view class="section-title">老师资料卡 · {{teacher.name}}</view>
+  <view class="section-sub">{{teacher.schoolTag||'院校未填写'}} · {{(teacher.subjects||[]).join(' / ')}}</view>
+  <view class="section-sub">学历：{{teacher.education||'未填写'}} · 学位：{{teacher.degree||'未填写'}} · 年级：{{(teacher.grades||[]).join(' / ')||'未填写'}}</view>
+  <view class="section-sub">教学经历：{{teacher.teachingExperience||'未填写'}}</view>
+  <view class="section-sub">教学风格：{{teacher.bio||'未填写'}}</view>
+  <view class="section-sub">教学特长：{{(teacher.specialties||[]).join(' / ')||'未填写'}}</view>
+  <view class="section-title">形象照片</view>
+  <view wx:if="{{teacher.portfolioImages.length}}" class="media-grid"><image wx:for="{{teacher.portfolioImages}}" wx:key="id" src="{{item.displayUrl||item.url}}" mode="aspectFill"/></view>
+  <view wx:else class="empty-state">未上传形象照片</view>
+  <view class="section-title">多授课视频作品集</view>
+  <view wx:for="{{teacher.portfolioVideos}}" wx:key="id" class="data-row">
+   <view class="row-between"><view class="row-title">{{item.title||'授课视频'}}</view><view class="section-sub">{{item.linkLabel||'外部链接'}}</view></view>
+   <view class="section-sub">{{item.description||'暂无简介'}}</view>
+   <image wx:if="{{item.coverDisplayUrl||item.coverUrl}}" src="{{item.coverDisplayUrl||item.coverUrl}}" mode="aspectFill" class="video-cover"/>
+   <view class="row">
+    <button class="btn btn-outline btn-sm" data-text="{{item.url}}" bindtap="onCopy">复制链接</button>
+    <button wx:if="{{item.code}}" class="btn btn-outline btn-sm" data-text="{{item.code}}" bindtap="onCopy">复制访问密码</button>
+   </view>
+  </view>
+  <view wx:if="{{!teacher.portfolioVideos.length}}" class="empty-state">暂无授课视频</view>
+ </view>
+ <view wx:elif="{{loading}}" class="card empty-state">正在读取教师资料…</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">老师资料卡</view></view>
+</view>
