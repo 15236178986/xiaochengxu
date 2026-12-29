@@ -20,8 +20,8 @@
     <view class="complaint-description">{{item.description}}</view>
     <textarea class="input complaint-note" value="{{item.draftNote||item.resolutionNote}}" data-id="{{item._id}}" maxlength="1000" placeholder="处理记录（可填写跟进情况）" bindinput="onNoteInput" auto-height="true"/>
     <view class="row complaint-actions">
-      <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-status="processing" loading="{{updatingId===item._id}}" disabled="{{!!updatingId}}" bindtap="onUpdateComplaint">标记处理中</button>
-      <button class="btn btn-primary btn-sm" data-id="{{item._id}}" data-status="resolved" loading="{{updatingId===item._id}}" disabled="{{!!updatingId}}" bindtap="onUpdateComplaint">标记已处理</button>
+      <button class="btn btn-outline btn-sm" data-id="{{item._id}}" data-status="processing" loading="{{updatingId===item._id}}" disabled="{{updatingId}}" bindtap="onUpdateComplaint">标记处理中</button>
+      <button class="btn btn-primary btn-sm" data-id="{{item._id}}" data-status="resolved" loading="{{updatingId===item._id}}" disabled="{{updatingId}}" bindtap="onUpdateComplaint">标记已处理</button>
     </view>
   </view>
   <view wx:if="{{loadingMore}}" class="empty-box">正在加载…</view>
