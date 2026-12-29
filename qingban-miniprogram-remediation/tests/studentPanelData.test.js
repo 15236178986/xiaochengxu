@@ -52,3 +52,13 @@ test('student detail includes only mode-scoped selected and favorite teacher rel
   assert.equal(result.teacherRelations[1].isSelected,true);
   assert.equal(result.teacherRelations[2].status,'missing');
 });
+
+
+test('student detail panel includes independent complaint collection rows',()=>{
+  const result=buildStudentPanelData({
+    student:{_id:'s1',role:'student'},
+    complaints:[{_id:'c1',studentId:'s1',teacherId:'t1',bookingId:'b1',status:'pending'}]
+  });
+  assert.equal(result.stats.complaintCount,1);
+  assert.equal(result.complaintRecords[0]._id,'c1');
+});
