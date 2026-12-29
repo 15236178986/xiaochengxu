@@ -603,6 +603,34 @@ exports.main = async (event) => {
       };
     }
 
+    if (action === 'getTeacherReceiptManagementData') {
+      const teacherId=String(event.teacherId||'').trim();
+      const mode=event.dataMode||dataMode;
+      if(!teacherId)return {ok:false,message:'缺少教师ID'};
+      if(mode!=='real'&&mode!=='demo')return {ok:false,message:'invalid data mode: expected real or demo'};
+      const [uRes,tRes,pRes,bRes,vRes]=await Promise.all([
+        getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'packages'),
+        getAllRows(db,'bookings'),getAllRows(db,'lesson_log_versions')
+      ]);
+      const scoped=demoData.filterDataForMode({users:uRes.data||[],teachers:tRes.data||[],packages:pRes.data||[],bookings:bRes.data||[]},mode);
+      const teacher=scoped.teachers.find(row=>row._id===teacherId);
+      if(!teacher)return {ok:false,message:'教师不存在或不属于当前数据模式'};
+      const bookings=scoped.bookings.filter(row=>row.teacherId===teacherId);
+      const bookingIds=new Set(bookings.map(row=>row._id));
+      const versions=filterLessonLogVersionsForMode(vRes.data||[],bookingIds,mode);
+      const byBooking=new Map();
+      for(const version of versions){const list=byBooking.get(version.bookingId)||[];list.push(version);byBooking.set(version.bookingId,list);}
+      const rows=bookings.map(row=>({
+        bookingId:row._id,studentId:row.studentId,studentName:row.studentName||'',subject:row.subject||'',
+        type:row.type||'',status:row.status||'',scheduledAt:row.scheduledAt||'',submittedAt:row.submittedAt||'',
+        reviewedAt:row.reviewedAt||'',releasedAt:row.releasedAt||'',confirmedAt:row.confirmedAt||'',
+        lessonLog:row.lessonLog||null,lessonLogVersions:(byBooking.get(row._id)||[]).sort((a,b)=>Number(a.version||0)-Number(b.version||0)),
+        operationHistory:Array.isArray(row.operationHistory)?row.operationHistory:[]
+      })).sort((a,b)=>String(b.submittedAt||b.scheduledAt).localeCompare(String(a.submittedAt||a.scheduledAt)));
+      return {ok:true,dataMode:mode,teacher:{_id:teacher._id,name:teacher.name||''},total:rows.length,
+        pendingReceiptCount:rows.filter(row=>['pending_review','revision_required'].includes(row.status)).length,rows};
+    }
+
     if (action === 'auditTeacher') {
       const { teacherId, auditStatus, internalGrade, internalScore, trialEvalNote } = event;
       await db.runTransaction(async tx => {
