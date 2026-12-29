@@ -4,7 +4,7 @@ const {buildAccountAccessTransition}=require('../cloudfunctions/admin/accountLif
 const real={isDemo:false,dataOrigin:'real'};
 test('disabling an account freezes only remaining packages and cancels only future uncompleted bookings',()=>{
  const user={_id:'s1',role:'student',...real};
- const result=buildAccountAccessTransition({user,by:'admin',at:'2026-12-29T10:00:00.000Z',mode:'real',
+ const result=buildAccountAccessTransition({user,action:'disable',by:'admin',at:'2026-12-29T10:00:00.000Z',mode:'real',
   packages:[{_id:'p1',...real,remainingLessons:3},{_id:'p2',...real,remainingLessons:0},{_id:'p3',isDemo:true,dataOrigin:'demo',remainingLessons:8}],
   bookings:[
    {_id:'b1',...real,status:'confirmed',scheduledAt:'2026-12-30T10:00:00.000Z'},
