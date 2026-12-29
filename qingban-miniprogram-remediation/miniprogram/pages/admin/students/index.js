@@ -1,13 +1,13 @@
 const {callCloud,ensureRole}=require('../../../utils/api');
 Page({
- data:{rows:[],query:'',status:'all',page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,selected:null,detail:null,showManager:false,busy:false,dataMode:'real'},
+ data:{rows:[],query:'',status:'all',sort:'updatedAt',sortLabel:'最近更新',sortOptions:['最近更新','姓名','预约数量','课时余额','待处理投诉'],page:1,pageSize:20,total:0,totalPages:0,loading:false,loadingMore:false,selected:null,detail:null,showManager:false,busy:false,dataMode:'real'},
  onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.load(true);},
  async load(reset){
   if(this.data.loading||this.data.loadingMore)return;
   const page=reset?1:this.data.page+1;
   this.setData(reset?{loading:true}:{loadingMore:true});
   try{
-   const result=await callCloud('admin',{action:'getStudentManagementList',query:this.data.query,status:this.data.status,page,pageSize:this.data.pageSize});
+   const result=await callCloud('admin',{action:'getStudentManagementList',query:this.data.query,status:this.data.status,sort:this.data.sort,page,pageSize:this.data.pageSize});
    if(!result.ok)throw new Error(result.message||'学员列表读取失败');
    this.setData({dataMode:result.dataMode,rows:reset?(result.rows||[]):this.data.rows.concat(result.rows||[]),page:result.page||page,total:result.total||0,totalPages:result.totalPages||0});
   }catch(error){wx.showModal({title:'学员列表读取失败',content:error.message||'请稍后重试',showCancel:false});}
@@ -16,6 +16,7 @@ Page({
  onSearchInput(e){this.setData({query:e.detail.value||''});},
  onSearch(){this.load(true);},
  onSelectStatus(e){this.setData({status:e.currentTarget.dataset.status||'all'},()=>this.load(true));},
+ onSortChange(e){const values=['updatedAt','name','bookings','remainingLessons','pendingComplaints'];const labels=this.data.sortOptions;const index=Number(e.detail.value)||0;this.setData({sort:values[index],sortLabel:labels[index]},()=>this.load(true));},
  onReachBottom(){if(this.data.page<this.data.totalPages)this.load(false);},
  async onOpenManager(e){
   const studentId=e.currentTarget.dataset.id;
