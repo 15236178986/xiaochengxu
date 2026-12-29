@@ -1,0 +1,26 @@
+<view class="page-wrap">
+ <view wx:if="{{detail}}" class="card">
+  <view class="section-title">课程数据 · {{detail.teacher.name}}</view>
+  <view class="stats-grid">
+   <view class="stat-box">订单 {{detail.stats.totalBookings}}</view><view class="stat-box">已完成 {{detail.stats.completedBookings}}</view><view class="stat-box">待处理 {{detail.stats.pendingBookings}}</view>
+   <view class="stat-box">课时包 {{detail.stats.totalPackages}}</view><view class="stat-box">总课时 {{detail.stats.totalLessons}}</view><view class="stat-box">剩余 {{detail.stats.remainingLessons}}</view>
+  </view>
+  <view class="section-title">课时包与完整追加记录</view>
+  <view wx:for="{{detail.packages}}" wx:key="_id" class="data-row">
+   <view class="row-between"><view class="row-title">{{item.studentName}} · {{item.subject}}</view><view class="status-tag">{{item.status}}</view></view>
+   <view class="section-sub">总 {{item.totalLessons}} · 剩余 {{item.remainingLessons}} · 待确认 {{item.pendingLessons}} · 已消 {{item.usedLessons}} · 爽约 {{item.noShowLessons}} · 作废 {{item.voidedLessons}}</view>
+   <view wx:for="{{item.operationHistory}}" wx:key="index" class="history-row">{{item.action}} · {{item.at}} · {{item.by}} · {{item.remainingBefore||item.totalBefore||item.pendingBefore||'—'}} → {{item.remainingAfter||item.totalAfter||item.pendingAfter||'—'}}</view>
+  </view>
+  <view wx:if="{{!detail.packages.length}}" class="empty-state">暂无课时包</view>
+  <view class="section-title">关联学员</view>
+  <view wx:for="{{detail.students}}" wx:key="_id" class="data-row">{{item.name}} · {{item.grade||'未填写年级'}} · 订单 {{item.bookingCount}} · 课时包 {{item.packageCount}}</view>
+  <view class="section-title">最近课程记录</view>
+  <view wx:for="{{detail.recentBookings}}" wx:key="_id" class="data-row">
+   <view class="row-between"><view class="row-title">{{item.studentName}} · {{item.subject}} · {{item.lessonTag}}</view><view class="status-tag">{{item.status}}</view></view>
+   <view class="section-sub">{{item.scheduledAt}}</view>
+   <view wx:for="{{item.operationHistory}}" wx:key="index" class="history-row">{{item.action}} · {{item.at}}</view>
+  </view>
+ </view>
+ <view wx:elif="{{loading}}" class="card empty-state">正在读取课程数据…</view>
+ <view class="bottom-nav"><view class="nav-item" bindtap="goBack">返回</view><view class="nav-item active">课程数据</view></view>
+</view>
