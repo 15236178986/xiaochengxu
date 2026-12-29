@@ -37,7 +37,10 @@ jobs:
             "h5-preview/data.js",
             "h5-preview/app.js"
           ];
-          const forbidden = ["价格", "支付", "退款", "可退费", "五星好评", "在线收费", "充值"];
+          const forbidden = [
+            "价格", "支付", "退款", "可退费", "五星好评", "五星", "星级", "好评",
+            "在线收费", "收费", "购买", "充值", "退费", "可退", "佣金", "结算"
+          ];
           const hits = [];
           for (const f of files) {
             const text = fs.readFileSync(f, "utf8");
@@ -84,38 +87,67 @@ jobs:
             await page.goto(url, { waitUntil: "networkidle" });
             assert.ok((await page.title()).includes("青伴课堂"), "Unexpected page title");
 
-            // Admin: open teacher drawer
-            await page.click('[data-subnav="teachers"]');
-            await page.click('.row-item[data-teacher-id="tch_01"]');
+            // 1. Admin Accounts: adjust expiry modal saves & updates value
+            await page.click('.bottom-tabbar [data-subnav="accounts"]');
+            await page.click('[data-action="open-account-detail"][data-id="acc_tch_01"]');
+            await page.click('[data-action="open-expiry-modal"][data-id="acc_tch_01"]');
             await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="pick-expiry-preset"][data-days="180"]');
+            await page.click('#save-expiry-btn');
+            const expiryText = await page.textContent('#account-expiry-value');
+            assert.ok(expiryText && /^\d{4}-\d{2}-\d{2}$/.test(expiryText.trim()), `Expected updated date, got: ${expiryText}`);
+
+            // 2. Admin Teachers: 正课 / 试课 tab switch
+            await page.click('.bottom-tabbar [data-subnav="teachers"]');
+            await page.click('[data-action="open-teacher-detail"][data-id="tch_01"]');
+            await page.click('[data-teacher-course-tab="trial"]');
+            const trialBody = await page.textContent('.main-content');
+            assert.ok(trialBody.includes("已转化") && trialBody.includes("试课次数"), "Expected trial conversion list");
+
+            // 3. Admin Students: drill into teacher -> package -> append credit
+            await page.click('.bottom-tabbar [data-subnav="students"]');
+            await page.click('[data-action="open-student-detail"][data-id="stu_01"]');
+            await page.click('[data-action="open-package-detail"][data-package-id="PKG-20261210-01"]');
+            await page.waitForSelector('#pkg-reg-val');
+            const regBefore = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            await page.click('#confirm-append-credit-btn');
+            const regAfter = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            assert.strictEqual(regAfter, regBefore + 2, "Expected regular credits to increment by 2");
             await page.click('[data-action="close-modal"]');
 
-            // Admin: open student drawer
-            await page.click('[data-subnav="students"]');
-            await page.click('.row-item[data-student-id="stu_01"]');
-            await page.waitForSelector('.modal-sheet');
-            await page.click('[data-action="close-modal"]');
+            // 4. Admin Data Governance: switch pools, resolve anomaly, check audit log
+            await page.click('.bottom-tabbar [data-subnav="data"]');
+            const badgeBefore = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
+            assert.ok(badgeBefore >= 1, "Expected anomaly badge >= 1");
+            await page.click('[data-action="classify-record"][data-id="dr_anom_01"][data-target-pool="demo"]');
+            const badgeAfter = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
+            assert.strictEqual(badgeAfter, badgeBefore - 1, "Expected anomaly badge to decrement");
+            await page.click('[data-data-main-tab="logs"]');
+            const logsText = await page.textContent('.main-content');
+            assert.ok(logsText.includes("数据池归类") && logsText.includes("调整账号有效期"), "Expected live entries in audit logs");
 
-            // Teacher: validate required receipt form
+            // 5. Teacher: pending receipt validation
             await page.click('[data-role="teacher"]');
+            await page.click('.bottom-tabbar [data-subnav="receipts"]');
             await page.click('#submit-receipt-btn');
             const receiptErr = await page.textContent('#receipt-error');
-            assert.ok(receiptErr && receiptErr.includes("必填"), "Expected required field validation on receipt form");
+            assert.ok(receiptErr && receiptErr.includes("必填"), "Expected receipt validation error");
 
-            // Student: open replay copy modal & validate 3-element complaint form
+            // 6. Student: 16:9 replay modal + 3-element complaint validation
             await page.click('[data-role="student"]');
-            await page.click('[data-subnav="bookings"]');
+            await page.click('.bottom-tabbar [data-subnav="replays"]');
             await page.click('.video-card[data-booking-id="bk_02"]');
             await page.waitForSelector('.modal-sheet');
             await page.click('[data-action="close-modal"]');
 
+            await page.click('.bottom-tabbar [data-subnav="complaint"]');
             await page.click('#submit-complaint-btn');
             const cmpErr = await page.textContent('#complaint-error');
-            assert.ok(cmpErr && cmpErr.includes("必填"), "Expected required field validation on complaint form");
+            assert.ok(cmpErr && cmpErr.includes("必填"), "Expected complaint validation error");
 
             assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
             await browser.close();
-            console.log("Playwright smoke check PASSED (mobile 390x844, 0 errors).");
+            console.log("Playwright smoke check PASSED (mobile 390x844, all redesigned flows, 0 errors).");
           })();
           EOF
           kill $SERVER_PID || true
