@@ -125,9 +125,6 @@ exports.main = async (event = {}) => {
       }
 
       const now = Date.now();
-      const suffix = crypto.randomBytes(4).toString('hex');
-      const rolePrefix = event.targetRole === 'teacher' ? 'tch' : 'stu';
-      const accountId = rolePrefix + '_' + now.toString(36) + '_' + suffix;
       const result = await db.runTransaction(async transaction => {
         const existing = await transaction.collection('accounts')
           .where({ openidHash: openid, isDeleted: false }).limit(1).get();
@@ -145,6 +142,9 @@ exports.main = async (event = {}) => {
           return { ok: false, code: 'INVITE_EXPIRED', error: '邀请码已过期或已作废' };
         }
 
+        const suffix = crypto.randomBytes(4).toString('hex');
+        const rolePrefix = invite.targetRole === 'teacher' ? 'tch' : 'stu';
+        const accountId = rolePrefix + '_' + now.toString(36) + '_' + suffix;
         const records = buildRegistrationRecords({
           invite,
           openid,
