@@ -47,7 +47,8 @@ Page({
     giftQuotaInput: '1',
     giftGranting: false,
     giftGrantRequestId: '',
-    giftGrantDelta: null
+    giftGrantDelta: null,
+    accountValidUntil: ''
   },
   onLoad(options) {
     if (options && options.teacherId) this.pendingPanel = { teacherId: options.teacherId, panel: options.panel || 'management' };
@@ -121,7 +122,8 @@ Page({
       evalNoteInput: (teacher.internal && teacher.internal.trialEvalNote) || '',
       giftQuotaInput: '1',
       giftGrantRequestId: '',
-      giftGranting: false
+      giftGranting: false,
+      accountValidUntil: teacher.accountValidUntil || ''
     });
     if (panel === 'data') this.loadTeacherPanelData(teacher._id);
     if (panel === 'profile') this.loadTeacherProfileMedia(teacher);
@@ -139,6 +141,23 @@ Page({
     const teacher = this.data.teachers.find((x) => x._id === id);
     if (!teacher) return;
     this.openTeacherPanel(teacher, panel);
+  },
+  onAccountValidUntilChange(e) { this.setData({ accountValidUntil:e.detail.value||'' }); },
+  async onSetTeacherAccountAccess(e) {
+    if(this.data.giftGranting)return;
+    const selected=this.data.selected;
+    const accessAction=e.currentTarget.dataset.action;
+    if(!selected||!selected.userId)return wx.showToast({title:'教师账号关联信息缺失',icon:'none'});
+    if(accessAction==='renew'&&!this.data.accountValidUntil)return wx.showToast({title:'请选择续期截止日期',icon:'none'});
+    const disable=accessAction==='disable';
+    const modal=await wx.showModal({title:disable?'停用教师账号':'恢复教师登录并续期',content:disable?'停用后禁止教师登录、冻结剩余正课课时并取消尚未开始的预约；已完成课程的回执与确认流程继续。':'恢复教师登录并恢复因账号停用冻结的剩余课时；已取消预约不会自动恢复。'});
+    if(!modal.confirm)return;
+    try{
+      const result=await callCloud('admin',{action:'setAccountAccess',userId:selected.userId,accessAction,validUntil:this.data.accountValidUntil});
+      if(!result.ok)throw new Error(result.message||'账号状态调整失败');
+      wx.showToast({title:result.message||'账号状态已更新',icon:'success'});
+      await this.loadData();
+    }catch(error){wx.showModal({title:'操作失败',content:error.message||'请稍后重试',showCancel:false});}
   },
   async loadTeacherProfileMedia(teacher) {
     const images = Array.isArray(teacher.portfolioImages) && teacher.portfolioImages.length
