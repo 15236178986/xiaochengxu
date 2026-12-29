@@ -124,13 +124,13 @@ function normalizeDataMode(requestedMode, caller) {
 }
 
 function assertRealAdmin(caller) {
-  if (!caller || caller.role !== ROLES.ADMIN || caller.isRealAdmin !== true) {
+  if (!caller || caller.role !== ROLES.ADMIN || caller.isRealAdmin !== true || !isAccountLoginAllowed(caller)) {
     throw createError('FORBIDDEN', '仅真实管理员可执行此操作');
   }
 }
 
 function assertRole(caller, allowedRoles) {
-  if (!caller || !allowedRoles.includes(caller.role)) {
+  if (!caller || !allowedRoles.includes(caller.role) || !isAccountLoginAllowed(caller)) {
     throw createError('FORBIDDEN', '当前账号无权执行此操作');
   }
 }
@@ -180,6 +180,7 @@ function isAccountExpired(account, nowMs = Date.now()) {
 
 function isAccountLoginAllowed(account, nowMs = Date.now()) {
   if (!account || account.isDeleted === true) return false;
+  if (![ROLES.ADMIN, ROLES.TEACHER, ROLES.STUDENT].includes(account.role)) return false;
   if (account.role === ROLES.ADMIN) return account.status !== 'disabled';
   if (account.status === 'disabled' || account.status === 'expired') return false;
   if (isAccountExpired(account, nowMs)) return false;
@@ -190,6 +191,9 @@ function isAccountLoginAllowed(account, nowMs = Date.now()) {
  * 邀请码防自锁校验：禁止管理员给自己发放/核销覆盖身份的邀请码
  */
 function assertCanIssueOrRedeemInvite({ actor, targetAccountId, targetRole, action = 'issue' }) {
+  if (actor && actor.role !== 'guest' && !isAccountLoginAllowed(actor)) {
+    throw createError('ACCOUNT_DISABLED', '当前账号已停用或到期');
+  }
   if (action === 'issue') {
     assertRealAdmin(actor);
     if (targetAccountId && actor.accountId && targetAccountId === actor.accountId && targetRole !== ROLES.ADMIN) {
@@ -554,7 +558,89 @@ function buildEmptyStatePrompt(type, name = '') {
   return { tip: '暂无内容' };
 }
 
+async function resolveCallerContext(cloud, db, event = {}) {
+  if (process.env.NODE_ENV === 'test' && event && event.__testCaller) {
+    return event.__testCaller;
+  }
+
+  let openid = '';
+  try {
+    const context = cloud.getWXContext();
+    openid = context && context.OPENID ? String(context.OPENID) : '';
+  } catch (err) {
+    openid = '';
+  }
+
+  const guest = {
+    accountId: 'guest',
+    name: '访客',
+    role: 'guest',
+    isRealAdmin: false,
+    boundDataMode: DATA_MODES.REAL,
+    status: 'guest',
+    expiresAt: null
+  };
+  if (!openid) return guest;
+
+  const result = await db.collection('accounts')
+    .where({ openidHash: openid, isDeleted: false })
+    .limit(1)
+    .get();
+  if (!result.data || result.data.length === 0) return guest;
+
+  const account = result.data[0];
+  const isRealAdmin = account.role === ROLES.ADMIN && account.isRealAdmin === true;
+  if (isRealAdmin && !isAccountLoginAllowed(account)) {
+    return Object.assign({}, account, { isRealAdmin: true, operatorIsRealAdmin: true });
+  }
+
+  const requestedView = event.viewRole;
+  if (isRealAdmin && (requestedView === ROLES.TEACHER || requestedView === ROLES.STUDENT)) {
+    const requestedMode = event.dataMode === DATA_MODES.REAL ? DATA_MODES.REAL : DATA_MODES.DEMO;
+    const previewResult = await db.collection('accounts')
+      .where({
+        role: requestedView,
+        dataMode: requestedMode,
+        status: 'active',
+        isDeleted: false
+      })
+      .limit(1)
+      .get();
+    if (!previewResult.data || previewResult.data.length === 0) {
+      throw createError('PREVIEW_ACCOUNT_NOT_FOUND', '当前数据模式没有可用于预览的' + (requestedView === ROLES.TEACHER ? '教师' : '学生') + '账号');
+    }
+    const previewAccount = previewResult.data[0];
+    if (!isAccountLoginAllowed(previewAccount)) {
+      throw createError('PREVIEW_ACCOUNT_DISABLED', '当前预览账号不可用');
+    }
+    return {
+      accountId: previewAccount.accountId,
+      name: previewAccount.name,
+      role: previewAccount.role,
+      isRealAdmin: false,
+      operatorIsRealAdmin: true,
+      isAdminPreview: true,
+      realAdminAccountId: account.accountId,
+      boundDataMode: requestedMode,
+      status: previewAccount.status,
+      expiresAt: previewAccount.expiresAt || null
+    };
+  }
+
+  return {
+    accountId: account.accountId,
+    name: account.name,
+    role: account.role,
+    isRealAdmin,
+    operatorIsRealAdmin: isRealAdmin,
+    boundDataMode: account.dataMode || DATA_MODES.REAL,
+    status: account.status,
+    expiresAt: account.expiresAt || null
+  };
+}
+
 module.exports = {
+  resolveCallerContext,
   APP_VERSION,
   DATA_MODES,
   ROLES,

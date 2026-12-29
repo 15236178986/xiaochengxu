@@ -1,5 +1,6 @@
 {
   "pages": [
+    "pages/auth/index",
     "pages/admin/preview/index",
     "pages/admin/accounts/index",
     "pages/admin/account-detail/index",
@@ -12,6 +13,7 @@
     "pages/admin/student-packages/index",
     "pages/admin/student-bookings/index",
     "pages/admin/data/index",
+    "pages/admin/operation-log/index",
     "pages/teacher/workspace/index",
     "pages/teacher/packages/index",
     "pages/teacher/profile/index",

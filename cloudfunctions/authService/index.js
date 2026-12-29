@@ -2,39 +2,15 @@
 
 const cloud = require('wx-server-sdk');
 const h = require('./helpers');
+const crypto = require('crypto');
+const { buildRegistrationRecords } = require('./registration');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
-async function getCallerContext(event) {
-  const { OPENID } = cloud.getWXContext();
-  const res = await db.collection('accounts').where({ openidHash: OPENID || '', isDeleted: false }).limit(1).get();
-  if (res.data && res.data.length > 0) {
-    const acc = res.data[0];
-    return {
-      accountId: acc.accountId,
-      name: acc.name,
-      role: acc.role,
-      isRealAdmin: acc.role === h.ROLES.ADMIN && acc.isRealAdmin === true,
-      boundDataMode: acc.dataMode || h.DATA_MODES.REAL,
-      status: acc.status,
-      expiresAt: acc.expiresAt
-    };
-  }
-  return event && event.__testCaller ? event.__testCaller : {
-    accountId: 'guest',
-    name: '访客',
-    role: h.ROLES.STUDENT,
-    isRealAdmin: false,
-    boundDataMode: h.DATA_MODES.REAL,
-    status: 'active',
-    expiresAt: null
-  };
-}
-
 exports.main = async (event = {}) => {
   const { action } = event;
-  const caller = await getCallerContext(event);
+  const caller = await h.resolveCallerContext(cloud, db, event);
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
@@ -43,7 +19,8 @@ exports.main = async (event = {}) => {
         ok: true,
         version: h.APP_VERSION,
         dataMode,
-        isRealAdmin: caller.isRealAdmin,
+        isRealAdmin: caller.isRealAdmin === true || caller.operatorIsRealAdmin === true,
+        isAdminPreview: caller.isAdminPreview === true,
         role: caller.role,
         name: caller.name,
         loginAllowed: h.isAccountLoginAllowed(caller),
@@ -52,7 +29,9 @@ exports.main = async (event = {}) => {
     }
 
     if (action === 'switchView') {
-      h.assertRealAdmin(caller);
+      if (caller.operatorIsRealAdmin !== true || !h.isAccountLoginAllowed(caller)) {
+        return { ok: false, code: 'FORBIDDEN', error: '仅有效真实管理员可切换三端视角' };
+      }
       const targetRole = [h.ROLES.ADMIN, h.ROLES.TEACHER, h.ROLES.STUDENT].includes(event.viewRole)
         ? event.viewRole
         : h.ROLES.ADMIN;
@@ -65,6 +44,9 @@ exports.main = async (event = {}) => {
     }
 
     if (action === 'issueInviteCode') {
+      if (!['teacher', 'student'].includes(event.targetRole)) {
+        return { ok: false, code: 'INVALID_TARGET_ROLE', error: '邀请码只能发放给教师或学生' };
+      }
       h.assertCanIssueOrRedeemInvite({
         actor: caller,
         targetAccountId: event.targetAccountId,
@@ -140,14 +122,78 @@ exports.main = async (event = {}) => {
     if (action === 'redeemInviteCode') {
       h.assertCanIssueOrRedeemInvite({ actor: caller, action: 'redeem' });
       const code = String(event.code || '').trim();
-      const res = await db.collection('inviteCodes').where(h.buildDataModeQuery({ code }, dataMode)).limit(1).get();
-      if (!res.data || res.data.length === 0) return { ok: false, error: '邀请码不存在' };
-      const invite = res.data[0];
-      if (!h.isInviteCodeValid(invite)) return { ok: false, error: '邀请码已过期或已作废' };
-      await db.collection('inviteCodes').doc(invite._id).update({
-        data: { status: 'used', redeemedBy: caller.accountId, redeemedAt: Date.now() }
+      if (!code) return { ok: false, code: 'INVITE_CODE_REQUIRED', error: '请输入邀请码' };
+      const context = cloud.getWXContext();
+      const openid = context && context.OPENID ? String(context.OPENID) : '';
+      if (!openid) return { ok: false, code: 'OPENID_REQUIRED', error: '无法取得当前微信身份，请重新进入小程序' };
+      if (typeof db.runTransaction !== 'function') {
+        return { ok: false, code: 'TRANSACTION_UNAVAILABLE', error: '当前云数据库不支持安全核销事务，未执行注册' };
+      }
+
+      const now = Date.now();
+      const result = await db.runTransaction(async transaction => {
+        const existing = await transaction.collection('accounts')
+          .where({ openidHash: openid, isDeleted: false }).limit(1).get();
+        if (existing.data && existing.data.length) {
+          return { ok: false, code: 'ACCOUNT_ALREADY_BOUND', error: '当前微信已绑定账号，请勿重复注册' };
+        }
+
+        const inviteResult = await transaction.collection('inviteCodes')
+          .where({ code, status: 'active', isDeleted: false }).limit(1).get();
+        if (!inviteResult.data || inviteResult.data.length === 0) {
+          return { ok: false, code: 'INVITE_NOT_FOUND', error: '邀请码不存在或已被使用' };
+        }
+        const invite = inviteResult.data[0];
+        if (!h.isInviteCodeValid(invite)) {
+          return { ok: false, code: 'INVITE_EXPIRED', error: '邀请码已过期或已作废' };
+        }
+
+        const suffix = crypto.randomBytes(4).toString('hex');
+        const rolePrefix = invite.targetRole === 'teacher' ? 'tch' : 'stu';
+        const accountId = rolePrefix + '_' + now.toString(36) + '_' + suffix;
+        const records = buildRegistrationRecords({
+          invite,
+          openid,
+          name: event.name,
+          phone: event.phone,
+          gradeLevel: event.gradeLevel,
+          school: event.school,
+          subjects: event.subjects,
+          accountId,
+          now
+        });
+        await transaction.collection('accounts').add({ data: records.account });
+        await transaction.collection(records.profileCollection).add({ data: records.profile });
+        await transaction.collection('inviteCodes').doc(invite._id).update({
+          data: { status: 'used', redeemedBy: accountId, redeemedAt: now, updatedAt: now }
+        });
+        await transaction.collection('operationHistory').add({
+          data: h.buildOperationLog({
+            actor: {
+              accountId,
+              name: records.account.name,
+              role: records.account.role,
+              isRealAdmin: false
+            },
+            action: 'invite_redeem',
+            targetType: 'account',
+            targetId: accountId,
+            dataMode: records.account.dataMode,
+            after: { role: records.account.role, inviteCode: code }
+          })
+        });
+        return {
+          ok: true,
+          data: {
+            accountId,
+            role: records.account.role,
+            name: records.account.name,
+            dataMode: records.account.dataMode,
+            profileCollection: records.profileCollection
+          }
+        };
       });
-      return { ok: true, data: { targetRole: invite.targetRole, code } };
+      return result;
     }
 
     return { ok: false, error: `未知操作: ${action}` };

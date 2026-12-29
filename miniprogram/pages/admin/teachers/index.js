@@ -1,11 +1,16 @@
 const { callCloud } = require('../../../utils/request');
 Page({
-  data: { tab: 'normal', list: [], selected: null },
+  data: { tab: 'normal', list: [], selected: null, deepLinkTeacherId: '' },
+  onLoad(query) { this.setData({ deepLinkTeacherId: query.teacherId || '' }); },
   onShow() { this.load(); },
   switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); this.load(); },
   load() {
     callCloud('teacherService', { action: 'listTeachers', tab: this.data.tab }).then((res) => {
-      if (res && res.ok) this.setData({ list: res.data || [] });
+      if (res && res.ok) {
+        const list = res.data || [];
+        const selected = this.data.deepLinkTeacherId ? (list.find(item => item.teacherId === this.data.deepLinkTeacherId) || null) : this.data.selected;
+        this.setData({ list, selected, deepLinkTeacherId: '' });
+      }
     });
   },
   openModal(e) { this.setData({ selected: e.currentTarget.dataset.item }); },
