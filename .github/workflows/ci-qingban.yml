@@ -16,6 +16,7 @@ on:
     paths:
       - qingban-miniprogram-remediation/**
       - .github/workflows/ci-qingban.yml
+      - cloudbase-deploy.json
   pull_request:
     branches:
       - main
@@ -194,6 +195,26 @@ jobs:
             /tmp/qingban-project-source.zip
           if-no-files-found: error
           retention-days: 14
+      - name: Upload CloudBase function ZIPs when a short-lived deployment manifest is present
+        if: \${{ hashFiles('cloudbase-deploy.json') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fn in admin auth autoConfirm student teacher; do
+            url="$(jq -r ".\${fn}.uploadUrl" cloudbase-deploy.json)"
+            auth="$(jq -r ".\${fn}.authorization" cloudbase-deploy.json)"
+            test -n "$url" && test "$url" != "null"
+            test -n "$auth" && test "$auth" != "null"
+            echo "::add-mask::$url"
+            echo "::add-mask::$auth"
+            curl --fail --silent --show-error --retry 2 \
+              -X PUT \
+              -H "Authorization: $auth" \
+              -H "Content-Type: application/zip" \
+              --data-binary "@/tmp/qingban-deploy/$fn.zip" \
+              "$url" >/dev/null
+            echo "Uploaded $fn package to the signed CloudBase staging object."
+          done
       - name: Commit generated dependency lockfiles
         shell: bash
         run: |
