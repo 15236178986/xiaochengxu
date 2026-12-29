@@ -130,7 +130,7 @@ function assertRealAdmin(caller) {
 }
 
 function assertRole(caller, allowedRoles) {
-  if (!caller || !allowedRoles.includes(caller.role)) {
+  if (!caller || !allowedRoles.includes(caller.role) || !isAccountLoginAllowed(caller)) {
     throw createError('FORBIDDEN', '当前账号无权执行此操作');
   }
 }
@@ -191,6 +191,9 @@ function isAccountLoginAllowed(account, nowMs = Date.now()) {
  * 邀请码防自锁校验：禁止管理员给自己发放/核销覆盖身份的邀请码
  */
 function assertCanIssueOrRedeemInvite({ actor, targetAccountId, targetRole, action = 'issue' }) {
+  if (actor && actor.role !== 'guest' && !isAccountLoginAllowed(actor)) {
+    throw createError('ACCOUNT_DISABLED', '当前账号已停用或到期');
+  }
   if (action === 'issue') {
     assertRealAdmin(actor);
     if (targetAccountId && actor.accountId && targetAccountId === actor.accountId && targetRole !== ROLES.ADMIN) {
