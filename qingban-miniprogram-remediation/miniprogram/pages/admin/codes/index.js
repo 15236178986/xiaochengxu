@@ -35,11 +35,12 @@ Page({
   },
   onExpiryChange(e){this.setData({validUntil:e.detail.value||''});},
   async onReissue(e){
-    const item=e.currentTarget.dataset.item;
-    if(!item)return;
+    const codeId=e.currentTarget.dataset.id;
+    const validUntil=e.currentTarget.dataset.validUntil;
+    if(!codeId)return;
     const modal=await wx.showModal({title:'作废并重发邀请码',content:'原邀请码将立即作废，系统生成一个新邀请码；未核销的旧码不能再使用。'});
     if(!modal.confirm)return;
-    const result=await callCloud('admin',{action:'reissueInviteCode',codeId:item._id,validUntil:this.data.validUntil||item.validUntil});
+    const result=await callCloud('admin',{action:'reissueInviteCode',codeId,validUntil:this.data.validUntil||validUntil});
     if(result.ok){wx.setClipboardData({data:result.code});wx.showModal({title:'已作废并重发',content:result.code,showCancel:false});this.loadData();}
     else wx.showModal({title:'重发失败',content:result.message||'请稍后重试',showCancel:false});
   },
