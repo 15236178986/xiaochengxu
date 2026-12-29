@@ -123,3 +123,73 @@ test('all interactive cloud services use server-resolved caller identity', () =>
     assert.doesNotMatch(source, /isRealAdmin:\\s*true,\\s*accountId:/, service + ' must not hard-code an administrator identity');
   }
 });
+
+test('real administrator preview resolves a real teacher account for the selected mode without admin privileges', async () => {
+  const adminAccount = {
+    accountId: 'admin-1', name: '管理员', role: 'admin',
+    isRealAdmin: true, dataMode: 'real', status: 'active', isDeleted: false
+  };
+  const teacherAccount = {
+    accountId: 'teacher-demo-1', name: '示例教师', role: 'teacher',
+    isRealAdmin: false, dataMode: 'demo', status: 'active', isDeleted: false
+  };
+  const calls = [];
+  const db = {
+    collection(name) {
+      return {
+        where(query) {
+          calls.push({ name, query });
+          return {
+            limit() {
+              return {
+                async get() {
+                  if (query.openidHash === 'admin-openid') return { data: [adminAccount] };
+                  if (query.role === 'teacher' && query.dataMode === 'demo') return { data: [teacherAccount] };
+                  return { data: [] };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  };
+  const cloud = { getWXContext: () => ({ OPENID: 'admin-openid' }) };
+  const caller = await helpers.resolveCallerContext(cloud, db, { viewRole: 'teacher', dataMode: 'demo' });
+  assert.equal(caller.accountId, 'teacher-demo-1');
+  assert.equal(caller.role, 'teacher');
+  assert.equal(caller.isRealAdmin, false);
+  assert.equal(caller.operatorIsRealAdmin, true);
+  assert.equal(caller.isAdminPreview, true);
+  assert.equal(caller.boundDataMode, 'demo');
+  assert.equal(helpers.isAccountLoginAllowed(caller), true);
+  assert.throws(() => helpers.assertRealAdmin(caller), /仅真实管理员/);
+  assert.deepEqual(calls[1].query, { role: 'teacher', dataMode: 'demo', status: 'active', isDeleted: false });
+});
+
+test('administrator preview fails closed when the selected mode has no active account for that role', async () => {
+  const adminAccount = {
+    accountId: 'admin-1', name: '管理员', role: 'admin',
+    isRealAdmin: true, dataMode: 'real', status: 'active', isDeleted: false
+  };
+  const db = {
+    collection() {
+      return {
+        where(query) {
+          return {
+            limit() {
+              return {
+                async get() { return query.openidHash ? { data: [adminAccount] } : { data: [] }; }
+              };
+            }
+          };
+        }
+      };
+    }
+  };
+  const cloud = { getWXContext: () => ({ OPENID: 'admin-openid' }) };
+  await assert.rejects(
+    helpers.resolveCallerContext(cloud, db, { viewRole: 'student', dataMode: 'real' }),
+    /没有可用于预览的学生账号/
+  );
+});
