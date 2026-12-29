@@ -51,7 +51,7 @@
   <view class="section-title">学生数据</view>
   <view wx:for="{{studentRows}}" wx:key="_id" class="data-center-row">
    <view class="row-between"><view class="data-center-row-title">{{item.name}}</view><view class="section-sub">{{item.grade}}</view></view>
-   <view class="section-sub">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 试课 {{item.trialCount}} · 赠课 {{item.giftCount}} · 补偿 {{item.compensationCount}} · 投诉 {{item.complaintCount}}</view>
+   <view class="section-sub">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 试课 {{item.trialCount}} · 赠课 {{item.giftCount}} · 补偿 {{item.compensationCount}} · 投诉 {{item.complaintCount}}（待处理 {{item.pendingComplaintCount}}） · 待确认 {{item.pendingConfirmCount}}</view>
    <view class="section-sub">课时余额 {{item.remainingLessons}} · 待上 {{item.pendingLessons}} · 已用 {{item.usedLessons}} · 爽约 {{item.noShowLessons}} · 作废 {{item.voidedLessons}}</view>
    <view class="row data-center-actions"><button class="btn btn-outline btn-sm" data-id="{{item._id}}" bindtap="onOpenStudent">学生资料、订单及课程详情</button><button class="btn btn-danger btn-sm" data-id="{{item._id}}" bindtap="onDeleteStudent">删除误创建学员</button></view>
   </view>
