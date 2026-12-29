@@ -39,7 +39,7 @@ App({
       const session = response && response.result;
       if (!session || !session.ok) throw new Error((session && session.error) || '无法取得账号状态');
 
-      const isRealAdmin = session.role === 'admin' && session.isRealAdmin === true;
+      const isRealAdmin = session.isRealAdmin === true;
       this.globalData.isRealAdmin = isRealAdmin;
       this.globalData.userRole = session.role || 'guest';
       this.globalData.userName = session.name || '';
