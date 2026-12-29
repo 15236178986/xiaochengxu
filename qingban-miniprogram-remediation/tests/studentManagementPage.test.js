@@ -45,3 +45,16 @@ test('student tertiary pages expose profile, course/package, booking and indepen
  assert.match(bookings,/约课与投诉记录/);
  assert.match(bookings,/complaintRecords/);
 });
+
+
+test('student course page can assign a package or append to the existing active package',()=>{
+ const page=read('miniprogram/pages/admin/students/courses/index.js');
+ const wxml=read('miniprogram/pages/admin/students/courses/index.wxml');
+ const admin=read('cloudfunctions/admin/index.js');
+ assert.match(page,/action:'assignOrRenewPackage',studentId/);
+ assert.match(page,/action:'assignOrRenewPackage',packageId/);
+ assert.match(wxml,/新建正课课时包/);
+ assert.match(wxml,/追加录/);
+ assert.match(admin,/assertNoActivePackageDuplicate/);
+ assert.match(admin,/assertPackageCanReceiveRenewal/);
+});
