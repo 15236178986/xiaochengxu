@@ -1,5 +1,5 @@
 const {callCloud,ensureRole}=require('../../../utils/api');
-const TYPES=['全部','学员','教师账号','用户账号','教师','课时包','预约/课程','邀请码','教师内部档案'];
+const TYPES=['全部','学员','教师账号','用户账号','教师','课时包','预约/课程','邀请码','教师内部档案','投诉记录'];
 Page({
  data:{dataMode:'real',query:'',objectType:'all',types:TYPES,rows:[],summary:{},page:1,pageSize:30,total:0,totalPages:0,loading:false,loadingMore:false,requestSeq:0,exporting:false},
  onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.loadData(true);},
