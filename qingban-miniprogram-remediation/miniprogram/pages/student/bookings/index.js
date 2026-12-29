@@ -67,5 +67,6 @@ Page({
   },
   onCopyApology(e){wx.setClipboardData({data:e.currentTarget.dataset.text||''});},
   goNav(e){wx.reLaunch({url:e.currentTarget.dataset.url});},
+  noop(){},
   onBackToAdmin(){getApp().switchViewRole('admin');}
 });
