@@ -720,6 +720,29 @@ exports.main = async (event) => {
       return { ok: true, code, message: `已生成一次性邀请码：${code}` };
     }
 
+    if (action === 'reissueInviteCode') {
+      const codeId=String(event.codeId||'').trim();
+      if(!codeId)return {ok:false,message:'缺少原邀请码ID'};
+      const result=await db.runTransaction(async tx=>{
+        const oldRef=tx.collection('invite_codes').doc(codeId);
+        const oldRes=await oldRef.get();
+        const old=oldRes&&oldRes.data;
+        if(!old||!demoData.belongsToMode(old,dataMode)||old.status!=='unused')throw Error('仅当前数据模式下尚未使用的邀请码可以作废重发');
+        const validUntil=String(event.validUntil||old.validUntil||'').trim();
+        const expiry=Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)?validUntil+'T23:59:59.999+08:00':validUntil);
+        if(!Number.isFinite(expiry)||expiry<=now.getTime())throw Error('请设置有效的未来邀请码截止日期');
+        const prefix=old.role==='teacher'?'TCH':'STU';
+        const code=makeCode(prefix);
+        await oldRef.update({data:{status:'revoked',revokedAt:nowIso,revokedBy:openid,operationHistory:[...(Array.isArray(old.operationHistory)?old.operationHistory:[]),{action:'admin_revoke_invite_code',by:openid,at:nowIso,dataMode}]}});
+        const newCode={...old,_id:undefined,code,status:'unused',validUntil,usedByOpenid:'',usedAt:'',createdBy:openid,createdAt:nowIso,reissuedFrom:codeId,
+          operationHistory:[{action:'admin_reissue_invite_code',by:openid,at:nowIso,dataMode,reissuedFrom:codeId}]};
+        delete newCode._id;
+        const added=await tx.collection('invite_codes').add({data:newCode});
+        return {code,codeId:added._id,validUntil};
+      });
+      return {ok:true,...result,message:'旧邀请码已作废，新邀请码已生成并复制'};
+    }
+
     if (action === 'adjustStudentQuota') {
       const studentId = event.studentId;
       const delta = Number(event.trialQuotaDelta ?? 1);
