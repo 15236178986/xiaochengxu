@@ -130,7 +130,7 @@
           <view class="row">
             <button class="btn btn-outline btn-sm" data-type="profile" bindtap="onNavigateTeacherDetail">老师资料卡</button>
             <button class="btn btn-outline btn-sm" data-type="courses" bindtap="onNavigateTeacherDetail">课程数据</button>
-            <button class="btn btn-outline btn-sm" data-type="receipts" bindtap="onNavigateTeacherDetail">回执管理</button>
+            <button class="btn btn-outline btn-sm" data-type="receipts" bindtap="onNavigateTeacherDetail">回执管理（{{selected.pendingReceiptCount||0}}）</button>
           </view>
           <view class="section-sub" wx:if="{{teacherPanelData && teacherPanelData.stats.pendingBookings}}">待回执/待处理 {{teacherPanelData.stats.pendingBookings}} 条</view>
         </view>
