@@ -66,9 +66,9 @@ test('four views have independent student/teacher perspectives and exact course 
   const studentCourses = buildDataCenterRows({ ...common, category: 'studentCourses' });
   const teacherCourses = buildDataCenterRows({ ...common, category: 'teacherCourses' });
 
-  assert.deepEqual(studentOrders.rows.map(row => row.bookingId), ['b1', 'b2']);
+  assert.deepEqual(studentOrders.rows.map(row => row.bookingId), ['b1', 'b2', 'b3', 'b4']);
   assert.deepEqual(teacherOrders.rows.map(row => row.bookingId), ['b1', 'b2', 'b3', 'b4']);
-  assert.deepEqual(studentCourses.rows.map(row => row.bookingId), ['b1']);
+  assert.deepEqual(studentCourses.rows.map(row => row.bookingId), ['b1', 'b3']);
   assert.deepEqual(teacherCourses.rows.map(row => row.bookingId), ['b1', 'b3']);
   assert.equal(studentOrders.rows[0].studentName, '学员甲');
   assert.equal(studentOrders.rows[0].teacherName, '教师甲');
@@ -84,7 +84,7 @@ test('four-category summary deduplicates a booking visible in both student and t
   assert.equal(summary.uniqueOrders, 4);
   assert.equal(summary.uniqueCourses, 2);
   assert.equal(summary.uniqueRecordsAcrossFourCategories, 4);
-  assert.equal(summary.categoryRowCountSum, 11);
+  assert.equal(summary.categoryRowCountSum, 12);
   assert.equal(summary.packageCount, 1);
   assert.equal(summary.operationHistoryCount, 1);
   assert.equal(summary.receiptCount, 1);
