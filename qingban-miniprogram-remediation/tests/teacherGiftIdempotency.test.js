@@ -210,7 +210,7 @@ test('teacher-gift request id cannot be reused with changed lesson content for t
     subject: '数学',
     durationHours: 1,
     scheduledAt: '2026-12-27T12:00:00.000Z',
-    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+    lessonLog: validLessonLog()
   };
   const first = await teacher.main(base);
   const second = await teacher.main({
@@ -236,7 +236,7 @@ test('teacher courtesy idempotency refuses to reuse an existing demo or unclassi
     studentId: 'student-1',
     subject: '数学',
     durationHours: 1,
-    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' },
+    lessonLog: validLessonLog(),
     isDemo: true,
     dataOrigin: 'demo'
   });
@@ -247,7 +247,7 @@ test('teacher courtesy idempotency refuses to reuse an existing demo or unclassi
     studentId: 'student-1',
     subject: '数学',
     durationHours: 1,
-    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+    lessonLog: validLessonLog()
   });
   assert.equal(result.ok, false);
   assert.match(result.message, /其他或未分类数据模式/);
