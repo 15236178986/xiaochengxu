@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 
+function validLessonLog(knowledgePoints='一次函数') {
+  return {
+    dateDuration: '2026-12-27 · 1小时',
+    knowledgePoints,
+    performanceTags: ['专注认真'],
+    performanceNote: '课堂表现良好',
+    weakPoints: '需要加强基础概念',
+    homework: '完成课后练习',
+    nextPlan: '下次复习并巩固',
+    replayLink: 'https://meeting.tencent.com/dm/demo-replay'
+  };
+}
+
 function makeHarness() {
   const state = {
     users: [
@@ -82,7 +95,7 @@ test('repeating the same teacher-gift request does not create a duplicate bookin
     subject: '数学',
     durationHours: 1,
     scheduledAt: '2026-12-27T12:00:00.000Z',
-    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+    lessonLog: validLessonLog()
   };
 
   const first = await teacher.main(event);
@@ -108,7 +121,7 @@ test('teacher-gift request id cannot be reused for a different student', async (
     studentId: 'student-1',
     subject: '数学',
     durationHours: 1,
-    lessonLog: { knowledgePoints: '一次函数', replayLink: 'https://example.com/replay' }
+    lessonLog: validLessonLog()
   };
   const first = await teacher.main(base);
   state.users.push({ _id: 'student-2', role: 'student', name: '学员乙', isDemo: false, dataOrigin: 'real' });
@@ -202,7 +215,7 @@ test('teacher-gift request id cannot be reused with changed lesson content for t
   const first = await teacher.main(base);
   const second = await teacher.main({
     ...base,
-    lessonLog: { ...base.lessonLog, knowledgePoints: '二次函数' }
+    lessonLog: validLessonLog('二次函数')
   });
 
   assert.equal(first.ok, true, first.message);
