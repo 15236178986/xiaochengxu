@@ -24,7 +24,7 @@
  <view wx:if="{{showManager}}" class="modal-mask" bindtap="onCloseManager">
   <view class="modal-card student-manager-modal" catchtap="noop">
    <view class="row-between"><view class="section-title">{{detail.student.name}} · 学员管理</view><view class="section-sub">{{detail.student.status}}</view></view>
-   <view class="student-stats">订单 {{detail.stats.bookingCount}} · 课程 {{detail.stats.courseCount}} · 试课 {{detail.stats.trialCount}} · 赠课 {{detail.stats.giftCount}} · 补偿 {{detail.stats.compensationCount}} · 投诉 {{detail.stats.complaintCount}}</view>
+   <view class="student-stats">订单 {{detail.stats.bookingCount}} · 课程 {{detail.stats.courseCount}} · 试课 {{detail.stats.trialCount}} · 赠课 {{detail.stats.giftCount}} · 补偿 {{detail.stats.compensationCount}} · 投诉 {{detail.stats.complaintCount}}（待处理 {{detail.stats.pendingComplaintCount}}） · 待确认消课 {{detail.stats.pendingConfirmCount}}</view>
    <view class="student-stats">正课余额 {{detail.stats.remainingLessons}} · 待上 {{detail.stats.pendingLessons}} · 已用 {{detail.stats.usedLessons}}</view>
    <view class="section-title">独立详情页面</view>
    <view class="row panel-actions">
