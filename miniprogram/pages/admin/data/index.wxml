@@ -1,29 +1,165 @@
-<view class="page-wrap">
-
-  <view class="card row-between">
-    <view>
-      <view class="card-title" style="margin:0;">当前数据模式</view>
-      <view class="muted">严格隔离演示数据与真实数据</view>
+<view class="page-wrap data-center-page">
+  <view class="card data-center-header">
+    <view class="section-title">业务数据中心</view>
+    <view class="muted">管理范围：真实业务数据。示例数据验证与真实数据管理分开运行。</view>
+    <view class="summary-grid">
+      <view class="summary-cell"><view class="summary-number">{{summary.studentCount || 0}}</view><view class="muted">学生</view></view>
+      <view class="summary-cell"><view class="summary-number">{{summary.teacherCount || 0}}</view><view class="muted">教师</view></view>
+      <view class="summary-cell"><view class="summary-number">{{summary.uniqueOrders || 0}}</view><view class="muted">唯一订单</view></view>
+      <view class="summary-cell"><view class="summary-number">{{summary.uniqueCourses || 0}}</view><view class="muted">唯一课程</view></view>
+      <view class="summary-cell"><view class="summary-number">{{summary.packageCount || 0}}</view><view class="muted">课时包</view></view>
+      <view class="summary-cell"><view class="summary-number">{{summary.operationHistoryCount || 0}}</view><view class="muted">操作记录</view></view>
     </view>
-    <view class="row-gap">
-      <button class="{{dataMode === 'demo' ? 'btn-primary' : 'btn-ghost'}}" data-mode="demo" bindtap="switchMode">演示数据</button>
-      <button class="{{dataMode === 'real' ? 'btn-primary' : 'btn-ghost'}}" data-mode="real" bindtap="switchMode">真实数据</button>
+    <view class="summary-foot">四类视角行数 {{summary.categoryRowCountSum || 0}}（跨学生/教师视角按约课编号去重） · 回执 {{summary.receiptCount || 0}} · 投诉 {{summary.complaintCount || 0}}</view>
+    <view class="header-actions">
+      <button class="btn-ghost" bindtap="onOpenOperationLogs">独立操作记录总览</button>
+      <button class="btn-ghost" loading="{{scanning}}" disabled="{{scanning}}" bindtap="onScanUnclassified">只读盘点未分类数据</button>
     </view>
-  </view>
-  <view class="card">
-    <view class="card-title">四分类数据中心</view>
-    <view class="muted">学生订单：{{overview.studentOrders}} · 教师订单：{{overview.teacherOrders}} · 学生课程：{{overview.studentCourses}} · 教师课程：{{overview.teacherCourses}}</view>
-  </view>
-  <view class="card">
-    <view class="row-between">
-      <view class="card-title" style="margin:0;">存量未分类记录排查</view>
-      <button class="btn-ghost" bindtap="scan">执行只读盘点</button>
-    </view>
-  </view>
-  <view class="card">
-    <view class="card-title">独立操作记录总览（{{logs.length}}）</view>
-    <view wx:for="{{logs}}" wx:key="logId" class="muted" style="margin-top:6rpx;">{{item.actorName}} · {{item.action}} · {{item.targetType}}({{item.targetId}})</view>
   </view>
 
+  <view class="card">
+    <view class="section-title">订单与课程总览</view>
+    <view class="muted">四个页面分别按学生、教师主体展示；同一约课记录可在两个主体视角出现，综合数量按唯一编号去重。</view>
+    <view class="data-tabs">
+      <view wx:for="{{tabs}}" wx:key="key" class="data-tab {{pageType === item.key ? 'data-tab-active' : ''}}" data-key="{{item.key}}" bindtap="onSelectTab">{{item.label}}</view>
+    </view>
+    <view class="stats-grid">
+      <view class="stat-cell"><view class="stat-number">{{currentStats.count || 0}}</view><view class="muted">本类记录</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.completed || 0}}</view><view class="muted">已完成</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.pending || 0}}</view><view class="muted">待处理</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.voided || 0}}</view><view class="muted">作废</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.noShow || 0}}</view><view class="muted">爽约</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.operationCount || 0}}</view><view class="muted">操作记录</view></view>
+      <view class="stat-cell"><view class="stat-number">{{currentStats.receiptCount || 0}}</view><view class="muted">回执</view></view>
+    </view>
+    <view class="search-row">
+      <input class="search-input" value="{{query}}" placeholder="搜索编号、学生、教师、科目或状态" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearch"/>
+      <button class="btn-ghost small-button" bindtap="onSearch">搜索</button>
+      <button class="btn-ghost small-button" bindtap="onClearSearch">清空</button>
+    </view>
+    <view class="list-toolbar">
+      <view class="muted">共 {{total}} 条 · 第 {{page}}/{{totalPages || 1}} 页</view>
+      <button class="btn-primary export-button" loading="{{exporting}}" disabled="{{exporting}}" bindtap="onExport">导出当前分类 Excel</button>
+    </view>
+    <view wx:if="{{loading && rows.length === 0}}" class="empty-state">正在读取真实业务记录…</view>
+    <view wx:elif="{{rows.length === 0}}" class="empty-state">当前分类暂无真实业务记录</view>
+    <view wx:for="{{rows}}" wx:key="bookingId" class="data-record">
+      <view class="record-top">
+        <view class="record-subject">{{item.subject || '未填写科目'}}</view>
+        <view class="record-status">{{item.status || '未记录状态'}}</view>
+      </view>
+      <view class="muted">约课编号：{{item.bookingId}}</view>
+      <view class="record-line">学生：{{item.studentName || '未关联'}}（{{item.studentId || '无编号'}}）</view>
+      <view class="record-line">教师：{{item.teacherName || '未关联'}}（{{item.teacherId || '无编号'}}）</view>
+      <view class="record-line">课时类型：{{item.quotaType || '未记录'}} · 课时包：{{item.packageId || '未关联'}}</view>
+      <view class="record-line">预约时间：{{item.scheduledAt || '未记录'}} · 完成时间：{{item.completedAt || '未记录'}}</view>
+      <view class="record-line">操作记录 {{item.operationCount}} 条 · 回执 {{item.receiptId || '无'}}</view>
+      <view class="record-actions">
+        <button class="btn-outline small-button" data-id="{{item.bookingId}}" bindtap="onOpenDetail">查看完整详情</button>
+        <button wx:if="{{item.studentId}}" class="btn-outline small-button" data-id="{{item.studentId}}" bindtap="onOpenStudent">学员档案与数据</button>
+      </view>
+    </view>
+    <view wx:if="{{loadingMore}}" class="empty-state">正在加载下一页…</view>
+    <view wx:elif="{{rows.length > 0 && page >= totalPages}}" class="empty-state">已显示全部记录</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">学生数据</view>
+    <view class="muted">资料、订单和课程分开查看；课时包余额独立统计，不混入订单/课程数量。</view>
+    <view wx:if="{{studentRows.length === 0}}" class="empty-state">暂无真实学生档案</view>
+    <view wx:for="{{studentRows}}" wx:key="studentId" class="directory-record">
+      <view class="record-top">
+        <view class="record-subject">{{item.name}}（{{item.gradeLevel || '年级未记录'}}）</view>
+        <view class="record-status">{{item.status || '状态未记录'}}</view>
+      </view>
+      <view class="record-line">学生编号：{{item.studentId}} · 科目：{{item.subjects}}</view>
+      <view class="record-line">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 试课 {{item.trialCount}} · 赠课 {{item.giftCount}} · 补偿 {{item.compensationCount}} · 投诉 {{item.complaintCount}}</view>
+      <view class="record-line">课时包 {{item.packageCount}} · 剩余 {{item.remainingLessons}} · 待上 {{item.pendingLessons}} · 已用 {{item.usedLessons}} · 作废 {{item.voidedLessons}}</view>
+      <view class="record-actions">
+        <button class="btn-outline small-button" data-id="{{item.studentId}}" bindtap="onOpenStudentProfile">资料</button>
+        <button class="btn-outline small-button" data-id="{{item.studentId}}" bindtap="onOpenStudentOrders">订单/课时包</button>
+        <button class="btn-outline small-button" data-id="{{item.studentId}}" bindtap="onOpenStudentCourses">课程/投诉</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">教师数据</view>
+    <view class="muted">每位教师分别提供管理、业务数据、公开资料入口。</view>
+    <view wx:if="{{teacherRows.length === 0}}" class="empty-state">暂无真实教师档案</view>
+    <view wx:for="{{teacherRows}}" wx:key="teacherId" class="directory-record">
+      <view class="record-top">
+        <view class="record-subject">{{item.name}}（{{item.internalLevel || '未评级'}}）</view>
+        <view class="record-status">{{item.status || '状态未记录'}}</view>
+      </view>
+      <view class="record-line">教师编号：{{item.teacherId}} · {{item.school}} · {{item.grade}}</view>
+      <view class="record-line">订单 {{item.bookingCount}} · 课程 {{item.courseCount}} · 完成 {{item.completedCount}} · 待处理 {{item.pendingCount}}</view>
+      <view class="record-line">课时包 {{item.packageCount}} · 剩余课时 {{item.remainingLessons}} · 已用 {{item.usedLessons}} · 作废 {{item.voidedLessons}}</view>
+      <view class="record-actions">
+        <button class="btn-outline small-button" data-id="{{item.teacherId}}" bindtap="onOpenTeacherManagement">管理</button>
+        <button class="btn-outline small-button" data-id="{{item.teacherId}}" bindtap="onOpenTeacherData">数据</button>
+        <button class="btn-outline small-button" data-id="{{item.teacherId}}" bindtap="onOpenTeacherProfile">资料</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showDetail}}" class="modal-mask" bindtap="onCloseDetail">
+    <view class="modal-sheet detail-sheet" catchtap="noop">
+      <view class="modal-title">约课记录详情</view>
+      <view class="detail-line">编号：{{detail.bookingId}}</view>
+      <view class="detail-line">学生：{{detail.studentName}}（{{detail.studentId}}）</view>
+      <view class="detail-line">教师：{{detail.teacherName}}（{{detail.teacherId}}）</view>
+      <view class="detail-line">科目：{{detail.subject}} · 类型：{{detail.quotaType}} · 状态：{{detail.status}}</view>
+      <view class="detail-line">预约时间：{{detail.scheduledAt || '未记录'}}</view>
+      <view class="detail-line">完成时间：{{detail.completedAt || '未记录'}}</view>
+      <view class="detail-line">课时包：{{detail.packageId}} · 总课时 {{detail.packageTotalLessons}} · 剩余 {{detail.packageRemainingLessons}}</view>
+      <view class="detail-subtitle">回执信息</view>
+      <view wx:if="{{detail.receipt}}">
+        <view class="detail-line">回执编号：{{detail.receipt.receiptId}} · 状态：{{detail.receipt.status}}</view>
+        <view class="detail-line">课程：{{detail.receipt.classInfo}} · 时长：{{detail.receipt.durationMinutes}} 分钟</view>
+        <view class="detail-line">反馈：{{detail.receipt.classFeedback}}</view>
+        <view class="detail-line">学生表现：{{detail.receipt.studentPerformance}}</view>
+        <view class="detail-line">作业：{{detail.receipt.homework}}</view>
+        <view class="detail-line">回放链接：{{detail.receipt.replayUrl}}</view>
+      </view>
+      <view wx:else class="muted">暂无关联回执</view>
+      <view class="detail-subtitle">操作记录（{{detail.operationHistory.length}}）</view>
+      <view wx:for="{{detail.operationHistory}}" wx:key="logId" class="detail-history">
+        <view>{{item.actorName || '未记录操作人'}} · {{item.action}}</view>
+        <view class="muted">时间：{{item.createdAt || '未记录'}}</view>
+        <view class="muted">变更前：{{item.beforeSummary || '未记录'}}</view>
+        <view class="muted">变更后：{{item.afterSummary || '未记录'}}</view>
+      </view>
+      <button class="btn-primary modal-close" bindtap="onCloseDetail">关闭</button>
+    </view>
+  </view>
+
+  <view wx:if="{{showStudentDetail}}" class="modal-mask" bindtap="onCloseStudent">
+    <view class="modal-sheet detail-sheet" catchtap="noop">
+      <view class="modal-title">学生资料与数据详情</view>
+      <view class="detail-line">{{studentDetail.profile.name}}（{{studentDetail.profile.gradeLevel}}）</view>
+      <view class="detail-line">编号：{{studentDetail.profile.studentId}} · 状态：{{studentDetail.profile.status}}</view>
+      <view class="detail-line">学校：{{studentDetail.profile.school}} · 联系方式：{{studentDetail.profile.phone}}</view>
+      <view class="detail-line">订单 {{studentDetail.student.bookingCount}} · 课程 {{studentDetail.student.courseCount}} · 课时包 {{studentDetail.student.packageCount}}</view>
+      <view class="detail-line">试课 {{studentDetail.student.trialCount}} · 赠课 {{studentDetail.student.giftCount}} · 补偿 {{studentDetail.student.compensationCount}} · 投诉 {{studentDetail.student.complaintCount}}</view>
+      <view class="detail-subtitle">课时包</view>
+      <view wx:for="{{studentDetail.packages}}" wx:key="packageId" class="detail-history">
+        <view>{{item.subject}} · {{item.status}}</view>
+        <view class="muted">总课时 {{item.totalLessons}} · 剩余 {{item.remainingLessons}}</view>
+      </view>
+      <view class="detail-subtitle">投诉记录</view>
+      <view wx:for="{{studentDetail.complaints}}" wx:key="complaintId" class="detail-history">
+        <view>{{item.complaintId}} · {{item.status}}</view>
+        <view class="muted">{{item.issueDescription}}</view>
+      </view>
+      <view wx:if="{{studentDetail.complaints.length === 0}}" class="muted">当前学员暂无投诉记录</view>
+      <view class="record-actions">
+        <button class="btn-outline small-button" data-id="{{studentDetail.profile.studentId}}" bindtap="onOpenStudentProfile">完整资料</button>
+        <button class="btn-outline small-button" data-id="{{studentDetail.profile.studentId}}" bindtap="onOpenStudentOrders">订单/课时包</button>
+        <button class="btn-outline small-button" data-id="{{studentDetail.profile.studentId}}" bindtap="onOpenStudentCourses">课程/投诉</button>
+      </view>
+      <button class="btn-primary modal-close" bindtap="onCloseStudent">关闭</button>
+    </view>
+  </view>
 </view>
 <view-switcher />
