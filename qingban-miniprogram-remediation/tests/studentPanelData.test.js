@@ -62,3 +62,13 @@ test('student detail panel includes independent complaint collection rows',()=>{
   assert.equal(result.stats.complaintCount,1);
   assert.equal(result.complaintRecords[0]._id,'c1');
 });
+
+test('student panel exposes pending complaint and parent confirmation counters',()=>{
+  const result=buildStudentPanelData({
+    student:{_id:'s1',role:'student'},
+    bookings:[{_id:'b1',studentId:'s1',status:'pending_parent_confirm'}],
+    complaints:[{_id:'c1',studentId:'s1',bookingId:'b1',teacherId:'t1',status:'pending'}]
+  });
+  assert.equal(result.stats.pendingComplaintCount,1);
+  assert.equal(result.stats.pendingConfirmCount,1);
+});
