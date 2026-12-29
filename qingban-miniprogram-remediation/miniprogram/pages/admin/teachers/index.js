@@ -160,7 +160,7 @@ Page({
     const modal=await wx.showModal({title:disable?'停用教师账号':'恢复教师登录并续期',content:disable?'停用后禁止教师登录、冻结剩余正课课时并取消尚未开始的预约；已完成课程的回执与确认流程继续。':'恢复教师登录并恢复因账号停用冻结的剩余课时；已取消预约不会自动恢复。'});
     if(!modal.confirm)return;
     try{
-      const result=await callCloud('admin',{action:'setAccountAccess',userId:selected.userId,accessAction,validUntil:this.data.accountValidUntil});
+      const result=await this.callAdmin({action:'setAccountAccess',userId:selected.userId,accessAction,validUntil:this.data.accountValidUntil});
       if(!result.ok)throw new Error(result.message||'账号状态调整失败');
       wx.showToast({title:result.message||'账号状态已更新',icon:'success'});
       await this.loadData();
@@ -212,7 +212,7 @@ Page({
     if (!prompt) return;
     const modal = await wx.showModal({ title:prompt.title, content:prompt.content });
     if (!modal.confirm) return;
-    const res = await callCloud('admin', { action:'setTeacherLifecycle', teacherId:teacher._id, lifecycleAction });
+    const res = await this.callAdmin({ action:'setTeacherLifecycle', teacherId:teacher._id, lifecycleAction });
     if (!res.ok) return wx.showToast({ title:res.message || '教师状态更新失败', icon:'none' });
     wx.showToast({ title:res.message || '教师状态已更新', icon:'success' });
     if (lifecycleAction === 'delete') this.setData({ detailModalVisible:false, selected:null });
@@ -231,7 +231,7 @@ Page({
   },
   async onAudit(e) {
     const status = e.currentTarget.dataset.status;
-    const res = await callCloud('admin', {
+    const res = await this.callAdmin({
       action: 'auditTeacher',
       teacherId: this.data.selected._id,
       auditStatus: status,
@@ -253,7 +253,7 @@ Page({
     const requestId = this.data.giftGrantRequestId || ('ag_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
     this.setData({ giftGranting: true, giftGrantRequestId: requestId, giftGrantDelta: delta });
     try {
-      const r = await callCloud('admin', { action: 'adjustTeacherGiftQuota', teacherId, delta, requestId, reason: '管理员分配老师赠课额度' });
+      const r = await this.callAdmin({ action: 'adjustTeacherGiftQuota', teacherId, delta, requestId, reason: '管理员分配老师赠课额度' });
       if (r.ok) {
         const refreshed = await this.loadData();
         if (refreshed) {
@@ -274,7 +274,7 @@ Page({
   },
   async onViolation(e) {
     const vType = e.currentTarget.dataset.type;
-    const res = await callCloud('admin', {
+    const res = await this.callAdmin({
       action: 'recordViolation',
       teacherId: this.data.selected._id,
       violationType: vType,
