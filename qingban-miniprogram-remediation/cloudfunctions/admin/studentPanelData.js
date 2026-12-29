@@ -71,6 +71,8 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
       _id:student._id,name:student.name||'',grade:student.grade||'',
       phone:student.phone||'',school:student.school||'',avatarUrl:student.avatarUrl||'',
       status:student.status||'active',
+      validUntil:student.validUntil||'',
+      accountAccessHistory:Array.isArray(student.accountAccessHistory)?student.accountAccessHistory:[],
       favoriteTeacherIds,
       selectedTeacherIds,
       selectedTeacherId:student.selectedTeacherId||''
