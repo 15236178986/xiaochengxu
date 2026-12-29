@@ -2359,7 +2359,7 @@
     }
 
     if (el.dataset.accountFilter) { state.accountFilter = el.dataset.accountFilter; render(); return; }
-    if (el.dataset.teacherTab) { state.teacherTab = el.dataset.teacherTab; render(); return; }
+    if (!el.dataset.action && el.dataset.teacherTab) { state.teacherTab = el.dataset.teacherTab; render(); return; }
     if (el.dataset.teacherCourseTab) { state.teacherCourseTab = el.dataset.teacherCourseTab; render(); return; }
     if (el.dataset.dataMainTab) { state.dataMainTab = el.dataset.dataMainTab; render(); return; }
     if (el.dataset.dataPool) { state.dataPool = el.dataset.dataPool; state.dataCollectionFilter = "全部"; render(); return; }
