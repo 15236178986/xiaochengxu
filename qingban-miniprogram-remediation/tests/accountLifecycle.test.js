@@ -27,7 +27,7 @@ test('renewal restores only account-frozen packages and requires a future expiry
 });
 test('account transition rejects cross-mode identities and does not alter completed course workflows',()=>{
  const user={_id:'s1',role:'student',isDemo:true,dataOrigin:'demo'};
- assert.throws(()=>buildAccountAccessTransition({user,by:'admin',at:'2026-12-29T10:00:00.000Z',mode:'real'}),/不属于/);
+ assert.throws(()=>buildAccountAccessTransition({user,action:'disable',by:'admin',at:'2026-12-29T10:00:00.000Z',mode:'real'}),/不属于/);
  const result=buildAccountAccessTransition({user,by:'admin',at:'2026-12-29T10:00:00.000Z',mode:'demo',bookings:[
   {_id:'b1',isDemo:true,dataOrigin:'demo',status:'pending_review',scheduledAt:'2026-12-30T10:00:00.000Z'},
   {_id:'b2',isDemo:true,dataOrigin:'demo',status:'pending_parent_confirm',scheduledAt:'2026-12-30T10:00:00.000Z'}
