@@ -554,7 +554,50 @@ function buildEmptyStatePrompt(type, name = '') {
   return { tip: '暂无内容' };
 }
 
+async function resolveCallerContext(cloud, db, event = {}) {
+  if (process.env.NODE_ENV === 'test' && event && event.__testCaller) {
+    return event.__testCaller;
+  }
+
+  let openid = '';
+  try {
+    const context = cloud.getWXContext();
+    openid = context && context.OPENID ? String(context.OPENID) : '';
+  } catch (err) {
+    openid = '';
+  }
+
+  const guest = {
+    accountId: 'guest',
+    name: '访客',
+    role: 'guest',
+    isRealAdmin: false,
+    boundDataMode: DATA_MODES.REAL,
+    status: 'guest',
+    expiresAt: null
+  };
+  if (!openid) return guest;
+
+  const result = await db.collection('accounts')
+    .where({ openidHash: openid, isDeleted: false })
+    .limit(1)
+    .get();
+  if (!result.data || result.data.length === 0) return guest;
+
+  const account = result.data[0];
+  return {
+    accountId: account.accountId,
+    name: account.name,
+    role: account.role,
+    isRealAdmin: account.role === ROLES.ADMIN && account.isRealAdmin === true,
+    boundDataMode: account.dataMode || DATA_MODES.REAL,
+    status: account.status,
+    expiresAt: account.expiresAt || null
+  };
+}
+
 module.exports = {
+  resolveCallerContext,
   APP_VERSION,
   DATA_MODES,
   ROLES,
