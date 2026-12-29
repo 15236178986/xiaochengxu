@@ -32,6 +32,13 @@
     <button class="btn btn-outline btn-sm" data-page="courses" bindtap="onOpenPanel">课程与课时记录</button>
     <button class="btn btn-outline btn-sm" data-page="bookings" bindtap="onOpenPanel">约课与投诉记录</button>
    </view>
+   <view class="section-title">账号状态与有效期</view>
+   <view class="student-stats">状态：{{detail.student.status}} · 有效期至：{{detail.student.validUntil||'未设置'}}</view>
+   <picker mode="date" value="{{validUntil}}" bindchange="onValidUntilChange"><view class="input">续期截止日期：{{validUntil||'请选择日期'}}</view></picker>
+   <view class="row panel-actions">
+    <button wx:if="{{detail.student.status!=='disabled'}}" class="btn btn-warning btn-sm" loading="{{busy}}" disabled="{{busy}}" data-action="disable" bindtap="onAccountAccess">停用账号</button>
+    <button wx:if="{{detail.student.status==='disabled'}}" class="btn btn-primary btn-sm" loading="{{busy}}" disabled="{{busy}}" data-action="renew" bindtap="onAccountAccess">恢复登录并续期</button>
+   </view>
    <view class="section-title">额度管理</view>
    <view class="row panel-actions">
     <button class="btn btn-outline btn-sm" data-action="trial" loading="{{busy}}" disabled="{{busy}}" bindtap="onQuotaAction">追加试课 +1</button>
