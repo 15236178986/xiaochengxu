@@ -26,6 +26,7 @@ test('student management list is filtered by server-selected data mode and suppo
  assert.match(admin,/demoData\.filterDataForMode/);
  assert.match(admin,/event\.status/);
  assert.match(admin,/event\.sort/);
+ assert.match(admin,/requestId && history\.find/);
  assert.match(builder,/associatedTeacherCount/);
  assert.match(builder,/pendingComplaintCount/);
  assert.match(page,/adjustStudentQuota/);
