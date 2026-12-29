@@ -3,7 +3,7 @@ const {callCloud,ensureRole,isRealAdmin,formatDateTime,STATUS_MAP,TYPE_MAP}=requ
 const {getBookingPresentation}=require('../../../utils/bookingPresentation');
 const {filterBookings}=require('../../../utils/bookingFilters');
 Page({
-  data:{isRealAdmin:false,isDemoPreview:false,canWriteStudentActions:true,bookings:[],rawBookings:[],filteredBookings:[],searchKeyword:'',activeFilter:'all',statusMap:STATUS_MAP,typeMap:TYPE_MAP},
+  data:{isRealAdmin:false,isDemoPreview:false,canWriteStudentActions:true,bookings:[],rawBookings:[],filteredBookings:[],searchKeyword:'',activeFilter:'all',statusMap:STATUS_MAP,typeMap:TYPE_MAP,complaintProblemTypes:['课堂质量','老师沟通','预约履约','回执内容','其他'],showComplaintModal:false,complaintBookingId:'',complaintBookingTitle:'',complaintProblemType:'课堂质量',complaintDescription:'',complaintSubmitting:false},
   onShow(){if(!ensureRole('student'))return;const adminPreview=isRealAdmin();const app=getApp();const isDemoPreview=adminPreview&&app.globalData.dataMode==='demo';this.setData({isRealAdmin:adminPreview,isDemoPreview,canWriteStudentActions:!adminPreview||isDemoPreview});this.loadData();this.startRefreshTimer();},
   onHide(){this.stopRefreshTimer();},
   onUnload(){this.stopRefreshTimer();},
@@ -39,6 +39,31 @@ Page({
       if(res.warning)wx.showModal({title:'外部回放链接',content:res.warning,showCancel:false});
       else wx.showToast({title:'临时回放链接已复制',icon:'success'});
     }});
+  },
+  onOpenComplaint(e){
+    const bookingId=e.currentTarget.dataset.id;
+    const booking=(this.data.bookings||[]).find(row=>row._id===bookingId);
+    if(!booking)return wx.showToast({title:'约课记录不存在',icon:'none'});
+    this.setData({showComplaintModal:true,complaintBookingId:bookingId,complaintBookingTitle:(booking.teacherName||'老师')+' · '+(booking.subject||'课程'),complaintProblemType:'课堂质量',complaintDescription:''});
+  },
+  onComplaintTypeChange(e){const index=Number(e.detail.value||0);this.setData({complaintProblemType:this.data.complaintProblemTypes[index]||'其他'});},
+  onComplaintDescriptionInput(e){this.setData({complaintDescription:e.detail.value||''});},
+  onCloseComplaint(){if(this.data.complaintSubmitting)return;this.setData({showComplaintModal:false,complaintBookingId:'',complaintDescription:''});},
+  async onSubmitComplaint(){
+    if(this.data.complaintSubmitting)return;
+    const description=String(this.data.complaintDescription||'').trim();
+    if(!this.data.complaintBookingId)return wx.showToast({title:'缺少约课记录',icon:'none'});
+    if(!description)return wx.showToast({title:'请填写具体问题',icon:'none'});
+    this.setData({complaintSubmitting:true});
+    try{
+      const result=await callCloud('student',{action:'createComplaint',bookingId:this.data.complaintBookingId,problemType:this.data.complaintProblemType,description});
+      if(!result.ok)throw new Error(result.message||'投诉提交失败');
+      this.setData({showComplaintModal:false,complaintBookingId:'',complaintDescription:'',complaintSubmitting:false});
+      wx.showToast({title:'投诉已提交',icon:'success'});
+    }catch(error){
+      this.setData({complaintSubmitting:false});
+      wx.showModal({title:'提交失败',content:error.message||'请稍后重试',showCancel:false});
+    }
   },
   onCopyApology(e){wx.setClipboardData({data:e.currentTarget.dataset.text||''});},
   goNav(e){wx.reLaunch({url:e.currentTarget.dataset.url});},
