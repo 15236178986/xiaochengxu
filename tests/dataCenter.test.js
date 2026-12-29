@@ -104,3 +104,20 @@ test('search and pagination apply after real-mode and category filtering', () =>
   assert.equal(result.page, 1);
   assert.equal(result.totalPages, 1);
 });
+
+test('student and teacher directories expose operational summaries without mixing packages into orders', () => {
+  const { buildStudentRows, buildTeacherRows } = require('../cloudfunctions/dataService/dataCenter');
+  const students = buildStudentRows(source);
+  const teachers = buildTeacherRows(source);
+  const student = students.find(row => row.studentId === 's1');
+  const teacher = teachers.find(row => row.teacherId === 't1');
+  assert.equal(student.bookingCount, 2);
+  assert.equal(student.courseCount, 1);
+  assert.equal(student.packageCount, 1);
+  assert.equal(student.remainingLessons, 4);
+  assert.equal(teacher.bookingCount, 1);
+  assert.equal(teacher.courseCount, 1);
+  assert.equal(teacher.packageCount, 1);
+  assert.equal(teacher.remainingLessons, 4);
+  assert.equal(buildDataCenterSummary(source).uniqueOrders, 4);
+});
