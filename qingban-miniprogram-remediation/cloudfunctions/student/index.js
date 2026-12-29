@@ -380,8 +380,23 @@ exports.main = async (event) => {
 
     if (action === 'listMyComplaints') {
       const mode = isPreviewAdmin ? previewMode : 'real';
-      const rows = await getAllRows(db.collection('complaints').where({ studentId: student._id }));
-      return { ok:true, complaints: rows.filter(row => isRecordForMode(row, mode)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))) };
+      const [rows,bookings,teachers,teacherUsers] = await Promise.all([
+        getAllRows(db.collection('complaints').where({ studentId: student._id })),
+        getAllRows(db.collection('bookings').where({ studentId: student._id })),
+        getAllRows(db.collection('teachers')),
+        getAllRows(db.collection('users').where({ role:'teacher' }))
+      ]);
+      const bookingById=new Map(bookings.filter(row=>isRecordForMode(row,mode)).map(row=>[row._id,row]));
+      const teacherById=new Map(teachers.filter(row=>isRecordForMode(row,mode)).map(row=>[row._id,row]));
+      const ownerById=new Map(teacherUsers.filter(row=>isRecordForMode(row,mode)).map(row=>[row._id,row]));
+      const safeRows=rows.filter(row=>{
+        const booking=bookingById.get(row.bookingId),teacher=teacherById.get(row.teacherId),owner=teacher&&ownerById.get(teacher.userId);
+        return isRecordForMode(row,mode)&&row.studentId===student._id&&Boolean(booking)&&Boolean(teacher)&&booking.studentId===student._id&&booking.teacherId===row.teacherId&&teacher.userId&&owner&&owner.role==='teacher'&&owner.teacherId===teacher._id;
+      }).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      return { ok:true, complaints:safeRows.map(row=>({
+        _id:row._id,bookingId:row.bookingId,problemType:row.problemType,description:row.description,
+        status:row.status,createdAt:row.createdAt,updatedAt:row.updatedAt,resolutionNote:row.resolutionNote||''
+      })) };
     }
 
     if (action === 'getReplayAccess') {
