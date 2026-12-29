@@ -95,3 +95,32 @@ test('forged client administrator identity is rejected outside test mode', async
     else process.env.NODE_ENV = oldEnv;
   }
 });
+
+test('category and operation-log exports upload real XLSX files and return file IDs', async () => {
+  const XLSX = require('xlsx');
+  const uploads = [];
+  const cloud = {
+    getWXContext: () => ({ OPENID: '' }),
+    async uploadFile(args) {
+      uploads.push(args);
+      return { fileID: 'cloud://test/' + uploads.length };
+    }
+  };
+  const handler = createDataServiceHandler({ cloud, db: makeDb(seed()), XLSX });
+  const oldEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'test';
+  try {
+    const category = await handler({ action: 'exportDataCenterXlsx', pageType: 'studentOrders', __testCaller: admin });
+    assert.equal(category.ok, true);
+    assert.equal(category.fileID, 'cloud://test/1');
+    assert.equal(category.rowCount, 1);
+    const logs = await handler({ action: 'exportOperationLogsXlsx', __testCaller: admin });
+    assert.equal(logs.ok, true);
+    assert.equal(logs.fileID, 'cloud://test/2');
+    assert.equal(logs.rowCount, 1);
+    assert.ok(uploads.every(item => Buffer.isBuffer(item.fileContent)));
+  } finally {
+    if (oldEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = oldEnv;
+  }
+});
