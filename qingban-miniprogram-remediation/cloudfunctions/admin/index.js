@@ -191,6 +191,37 @@ exports.main = async (event) => {
       const page=Math.max(1,Number(event.page)||1);
       return {ok:true,dataMode,total:filtered.length,page,pageSize,totalPages:Math.ceil(filtered.length/pageSize),rows:filtered.slice((page-1)*pageSize,page*pageSize)};
     }
+    if (action === 'exportComplaintsXlsx') {
+      const [all,studentRows,teacherRows,bookingRows]=await Promise.all([
+        getAllRows(db,'complaints'),getAllRows(db,'users'),getAllRows(db,'teachers'),getAllRows(db,'bookings')
+      ]);
+      const scoped=demoData.filterDataForMode({users:studentRows,teachers:teacherRows,bookings:bookingRows},dataMode);
+      const studentIds=new Set(scoped.users.filter(row=>row.role==='student').map(row=>row._id));
+      const teacherIds=new Set(scoped.teachers.map(row=>row._id));
+      const bookingById=new Map(scoped.bookings.map(row=>[row._id,row]));
+      const status=String(event.status||'all'),query=String(event.query||'').trim().toLowerCase();
+      const rows=all.filter(row=>{
+        const booking=bookingById.get(row.bookingId);
+        if(!demoData.belongsToMode(row,dataMode)||!booking||!studentIds.has(row.studentId)||!teacherIds.has(row.teacherId)||booking.studentId!==row.studentId||booking.teacherId!==row.teacherId)return false;
+        if(status!=='all'&&row.status!==status)return false;
+        return !query||[row.studentName,row.teacherName,row.subject,row.problemType,row.description,row.bookingId].some(value=>String(value||'').toLowerCase().includes(query));
+      });
+      const XLSX=require('xlsx');
+      const sheet=XLSX.utils.json_to_sheet(rows.map(row=>({
+        投诉编号:row._id,学员:row.studentName||'',教师:row.teacherName||'',约课编号:row.bookingId||'',
+        科目:row.subject||'',问题类型:row.problemType||'',问题描述:row.description||'',
+        状态:row.status==='pending'?'待处理':row.status==='processing'?'处理中':row.status==='resolved'?'已处理':row.status||'',
+        提交时间:row.createdAt||'',处理时间:row.handledAt||'',处理记录:row.resolutionNote||''
+      })));
+      const workbook=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook,sheet,'投诉登记');
+      const buffer=XLSX.write(workbook,{bookType:'xlsx',type:'buffer'});
+      const datePart=now.toISOString().slice(0,10).replace(/-/g,'');
+      const fileName=`青伴课堂_投诉登记_${datePart}.xlsx`;
+      const uploaded=await cloud.uploadFile({cloudPath:`complaint-exports/${Date.now()}-${fileName}`,fileContent:buffer});
+      return {ok:true,fileID:uploaded.fileID,fileName,count:rows.length,dataMode};
+    }
+
     if (action === 'updateComplaint') {
       const {complaintId,status,note}=event;
       if(!complaintId||!['pending','processing','resolved'].includes(status))return {ok:false,message:'投诉处理状态无效'};
