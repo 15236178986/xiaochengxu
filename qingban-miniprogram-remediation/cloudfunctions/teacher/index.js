@@ -118,6 +118,10 @@ exports.main = async (event) => {
 
   try {
     const { user, teacher, teacherOwner, isPreviewAdmin, previewMode, canWritePreview } = await requireTeacher(openid, event.previewTeacherId, event.dataMode);
+    const accountExpiry=user&&user.validUntil?Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(user.validUntil))?String(user.validUntil)+'T23:59:59.999+08:00':String(user.validUntil)):null;
+    const accountBlocked=!isPreviewAdmin&&Boolean(user&&(user.status==='disabled'||user.status==='expired'||(Number.isFinite(accountExpiry)&&accountExpiry<=Date.parse(nowIso))));
+    if(accountBlocked&&['respondBooking','createCourtesyLesson','updateProfile'].includes(action))return {ok:false,message:'教师账号已停用或已过期，不能接收新预约或新增业务；已完成课程的回执流程仍可继续。'};
+
 
     if (action === 'getDashboard') {
       const [rawPackages, rawBookings, students, cfgRes] = await Promise.all([
