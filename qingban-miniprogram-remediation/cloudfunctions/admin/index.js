@@ -18,6 +18,8 @@ const { assertMiscreatedStudentDeletable, assertMiscreatedBookingDeletable } = r
 const { assertTeacherModeOwnership } = require('./teacherModeGuard');
 const { buildTeacherLifecycleUpdate } = require('./teacherLifecycle');
 const { buildAccountAccessTransition } = require('./accountLifecycle');
+const { buildDataClassificationOverview } = require('./dataClassification');
+const COLLECTIONS = ['users','teachers','teacher_internal','packages','bookings','invite_codes','complaints','lesson_log_versions'];
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
