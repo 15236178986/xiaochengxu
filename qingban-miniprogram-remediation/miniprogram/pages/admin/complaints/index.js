@@ -1,6 +1,6 @@
 const {callCloud,ensureRole}=require('../../../utils/api');
 Page({
-  data:{dataMode:'real',rows:[],query:'',status:'all',loading:false,loadingMore:false,page:1,pageSize:20,total:0,totalPages:0,updatingId:''},
+  data:{dataMode:'real',rows:[],query:'',status:'all',loading:false,loadingMore:false,page:1,pageSize:20,total:0,totalPages:0,updatingId:'',exporting:false},
   onShow(){if(!ensureRole('admin'))return;this.setData({dataMode:getApp().globalData.dataMode==='demo'?'demo':'real'});this.load(true);},
   async load(reset){
     if(this.data.loading||this.data.loadingMore)return;
@@ -29,6 +29,15 @@ Page({
       await this.load(true);
     }catch(error){wx.showModal({title:'更新失败',content:error.message||'请稍后重试',showCancel:false});}
     this.setData({updatingId:''});
+  },
+  async onExport(){
+    if(this.data.exporting)return;
+    this.setData({exporting:true});
+    try{
+      const result=await callCloud('admin',{action:'exportComplaintsXlsx',query:this.data.query,status:this.data.status});
+      if(!result.ok||!result.fileID)throw new Error(result.message||'未生成投诉登记表');
+      wx.cloud.downloadFile({fileID:result.fileID,success:file=>wx.openDocument({filePath:file.tempFilePath,fileType:'xlsx',showMenu:true,fail:()=>wx.showToast({title:'文件已生成但打开失败',icon:'none'})}),fail:()=>wx.showToast({title:'文件下载失败',icon:'none'}),complete:()=>this.setData({exporting:false})});
+    }catch(error){this.setData({exporting:false});wx.showModal({title:'导出失败',content:error.message||'请稍后重试',showCancel:false});}
   },
   onReachBottom(){if(this.data.page<this.data.totalPages)this.load(false);},
   goBack(){wx.navigateBack({delta:1});}
