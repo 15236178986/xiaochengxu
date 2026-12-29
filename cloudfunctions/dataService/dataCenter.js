@@ -292,7 +292,37 @@ function buildTeacherRows({ teachers = [], bookings = [], packages = [] } = {}) 
   });
 }
 
+
+function buildCategoryStats({ bookings = [], operationHistory = [], receipts = [] } = {}) {
+  const realBookings = filterRealRecords(bookings);
+  const realHistory = filterRealRecords(operationHistory);
+  const realReceipts = filterRealRecords(receipts);
+  const categories = {
+    studentOrders: realBookings.filter(row => Boolean(row.studentId)),
+    teacherOrders: realBookings.filter(row => Boolean(row.teacherId)),
+    studentCourses: realBookings.filter(row => Boolean(row.studentId) && isCourseRecord(row)),
+    teacherCourses: realBookings.filter(row => Boolean(row.teacherId) && isCourseRecord(row))
+  };
+  const result = {};
+  for (const [key, rows] of Object.entries(categories)) {
+    const ids = new Set(rows.map(row => row.bookingId).filter(Boolean));
+    const relatedHistory = realHistory.filter(row => ids.has(row.targetId));
+    const relatedReceipts = realReceipts.filter(row => ids.has(row.bookingId));
+    result[key] = {
+      count: rows.length,
+      completed: rows.filter(row => row.status === 'completed').length,
+      pending: rows.filter(row => ['pending_teacher', 'confirmed', 'receipt_pending', 'receipt_sent', 'pending_review', 'revision_required', 'pending_parent_confirm', 'pending_confirm'].includes(row.status)).length,
+      voided: rows.filter(row => row.status === 'voided').length,
+      noShow: rows.filter(row => row.status === 'no_show').length,
+      operationCount: relatedHistory.length,
+      receiptCount: relatedReceipts.length
+    };
+  }
+  return result;
+}
+
 module.exports = {
+  buildCategoryStats,
   buildStudentRows,
   buildTeacherRows,
   COURSE_STATUSES,
