@@ -53,6 +53,7 @@ Page({
     accountValidUntil: ''
   },
   onLoad(options) {
+    this.dataModeOverride=options&&options.dataMode==='real'?'real':null;
     if (options && options.teacherId) this.pendingPanel = { teacherId: options.teacherId, panel: options.panel || 'management' };
   },
   onShow() {
@@ -67,8 +68,9 @@ Page({
       else wx.showToast({ title: '教师记录不在当前数据模式', icon: 'none' });
     });
   },
+  callAdmin(payload){const mode=this.dataModeOverride||(getApp().globalData.dataMode==='demo'?'demo':'real');return this.callAdmin({...payload,dataMode:mode});},
   async loadData() {
-    const res = await callCloud('admin', { action: 'getDashboard' });
+    const res = await this.callAdmin({ action: 'getDashboard' });
     if (res.ok) {
       const list = (res.teachers || []).map(decorateTeacher);
       this.setData({ teachers: list }, () => this.applyFilter());
@@ -188,7 +190,7 @@ Page({
   },
   async loadTeacherPanelData(teacherId) {
     this.setData({ teacherPanelLoading: true, teacherPanelData: null });
-    const res = await callCloud('admin', { action: 'getTeacherPanelData', teacherId });
+    const res = await this.callAdmin({ action: 'getTeacherPanelData', teacherId });
     if (this.data.selected && this.data.selected._id === teacherId && this.data.activePanel === 'data') {
       this.setData({ teacherPanelLoading: false, teacherPanelData: res.ok ? res : null });
       if (!res.ok) wx.showToast({ title: res.message || '教师数据读取失败', icon: 'none' });
