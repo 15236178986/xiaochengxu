@@ -43,7 +43,7 @@ function statsForRows(rows) {
     lessonLogVersionCount:rows.reduce((n,row)=>n+row.lessonLogVersionCount,0)
   };
 }
-function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lessonLogVersions=[],internals=[],now}={}) {
+function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lessonLogVersions=[],internals=[],complaints=[],now}={}) {
   const userById=new Map(users.map(row=>[row._id,row]));
   const teacherById=new Map(teachers.map(row=>[row._id,row]));
   const packageById=new Map(packages.map(row=>[row._id,row]));
@@ -55,6 +55,8 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
     versionsByBooking.set(version.bookingId,list);
   }
   const internalByTeacher=new Map(internals.map(row=>[row.teacherId,row]));
+  const complaintsByStudent=new Map();
+  for(const complaint of complaints){if(!complaint||!complaint.studentId)continue;const list=complaintsByStudent.get(complaint.studentId)||[];list.push(complaint);complaintsByStudent.set(complaint.studentId,list);}
   const rows=bookings.map(booking=>{
     const student=userById.get(booking.studentId)||{};
     const teacher=teacherById.get(booking.teacherId)||{};
@@ -98,8 +100,9 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
     const studentBookings=rows.filter(row=>row.studentId===student._id);
     const studentPackages=packages.filter(row=>row.studentId===student._id);
     const tags=studentBookings.map(row=>row.lessonTag||row.type);
-    const complaints=Array.isArray(student.complaintRecords)?student.complaintRecords:
+    const legacyComplaints=Array.isArray(student.complaintRecords)?student.complaintRecords:
       (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
+    const complaintRecords=[...legacyComplaints,...(complaintsByStudent.get(student._id)||[])];
     return {
       _id:student._id,name:student.name||'未命名学员',grade:student.grade||'',
       phone:student.phone||'',avatarUrl:student.avatarUrl||'',
@@ -108,14 +111,14 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
       trialCount:tags.filter(tag=>TRIAL_TAGS.has(tag)).length,
       giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
       compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
-      complaintCount:complaints.length,
+      complaintCount:complaintRecords.length,
       remainingLessons:studentPackages.reduce((n,p)=>n+count(p.remainingLessons),0),
       pendingLessons:studentPackages.reduce((n,p)=>n+count(p.pendingLessons),0),
       usedLessons:studentPackages.reduce((n,p)=>n+count(p.usedLessons),0),
       noShowLessons:studentPackages.reduce((n,p)=>n+count(p.noShowLessons),0),
       voidedLessons:studentPackages.reduce((n,p)=>n+count(p.voidedLessons),0),
       packageCount:studentPackages.length,
-      complaintRecords:complaints
+      complaintRecords
     };
   }).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const teacherRows=teachers.filter(row=>!row.isAdmin).map(teacher=>{
@@ -158,7 +161,8 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
       uniqueRecordsAcrossFourCategories:uniqueIds.size,
       categoryRowCountSum:allCategoryRows.reduce((n,list)=>n+list.length,0),
       operationHistoryCount:rows.reduce((n,row)=>n+row.operationCount,0),
-      lessonLogVersionCount:rows.reduce((n,row)=>n+row.lessonLogVersionCount,0)
+      lessonLogVersionCount:rows.reduce((n,row)=>n+row.lessonLogVersionCount,0),
+      complaintCount:complaints.length
     },
     categoryStats,
     studentOrders,teacherOrders,studentCourses,teacherCourses,
