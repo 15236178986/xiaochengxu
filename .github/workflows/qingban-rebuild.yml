@@ -26,6 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install data-service XLSX dependency
+        run: npm ci --prefix cloudfunctions/dataService --ignore-scripts --no-audit --no-fund
       - name: Run caller identity regression tests
         env:
           NODE_ENV: test
