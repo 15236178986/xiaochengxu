@@ -111,7 +111,7 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
     return {
       _id:student._id,name:student.name||'未命名学员',grade:student.grade||'',
       phone:student.phone||'',avatarUrl:student.avatarUrl||'',status:student.status||'active',
-      validUntil:student.validUntil||'',trialUsedCount:Number(student.trialUsedCount||0),trialQuota:Number(student.trialQuota||0),
+      validUntil:student.validUntil||'',updatedAt:student.updatedAt||student.createdAt||'',trialUsedCount:Number(student.trialUsedCount||0),trialQuota:Number(student.trialQuota||0),
       compTrialQuota:Number(student.compTrialQuota||0),managementGiftQuota:Number(student.managementGiftQuota||0),
       selectedTeacherCount:selectedTeacherIds.length,favoriteTeacherCount:favoriteTeacherIds.length,
       pendingComplaintCount,pendingConfirmCount,recentStatus:recentBooking&&recentBooking.status||'暂无预约',
