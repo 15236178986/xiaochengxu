@@ -122,6 +122,10 @@ exports.main = async (event) => {
 
   try {
     const { user: student, isPreviewAdmin, previewMode, canWritePreview } = await requireStudent(openid, event.previewStudentId, event.dataMode);
+    const accountExpiry=student&&student.validUntil?Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(student.validUntil))?String(student.validUntil)+'T23:59:59.999+08:00':String(student.validUntil)):null;
+    const accountBlocked=!isPreviewAdmin&&Boolean(student&&(student.status==='disabled'||student.status==='expired'||(Number.isFinite(accountExpiry)&&accountExpiry<=now.getTime())));
+    if(accountBlocked&&action==='createBooking')return {ok:false,message:'账号已停用或已过期，不能新建预约；请联系管理员续期。'};
+
 
     if (action === 'listTeachers') {
       const { subject, grade, keyword } = event;
