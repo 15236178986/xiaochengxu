@@ -681,9 +681,18 @@ exports.main = async (event) => {
     if (action === 'adjustStudentQuota') {
       const studentId = event.studentId;
       const delta = Number(event.trialQuotaDelta ?? 1);
+      const requestId = String(event.requestId || '').trim();
       if (!Number.isInteger(delta) || delta < 1 || delta > 6) return { ok: false, message: '每次增加次数须为1至6的整数' };
+      if (requestId && !/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return { ok:false,message:'发放请求标识无效' };
       const result = await db.runTransaction(async tx => {
         const {ref,student:s} = await assertStudentInMode(tx,studentId);
+        const history = Array.isArray(s.trialQuotaHistory)?s.trialQuotaHistory:[];
+        const prior = requestId && history.find(item=>item&&item.requestId===requestId);
+        if(prior){
+          if(Number(prior.delta)!==delta)throw Error('请求标识已被占用');
+          const used=Number(s.trialUsedCount||0),remaining=Number(s.trialQuota||0);
+          return {used,remaining,total:used+remaining,alreadyApplied:true};
+        }
         const used = Number(s.trialUsedCount || 0);
         const current = Number(s.trialQuota || 0);
         const next = current + delta;
@@ -691,7 +700,7 @@ exports.main = async (event) => {
         await ref.update({ data: {
           trialQuota: next,
           trialQuotaUpdatedAt: nowIso,
-          trialQuotaHistory: [...(s.trialQuotaHistory || []).slice(-49), {
+          trialQuotaHistory: [...history.slice(-49), {
             action: 'admin_adjust_trial_quota',
             dataMode,
             delta,
@@ -699,13 +708,14 @@ exports.main = async (event) => {
             after: next,
             used,
             by: openid,
-            at: nowIso
+            at: nowIso,
+            ...(requestId?{requestId}:{})
           }],
           updatedAt: nowIso
         } });
-        return { used, remaining: next, total: used + next };
+        return { used, remaining: next, total: used + next,alreadyApplied:false };
       });
-      return { ok: true, ...result, message: '试课次数已增加，当前已用' + result.used + '次，剩余' + result.remaining + '次' };
+      return { ok: true, ...result, message: result.alreadyApplied?'该次试课额度已增加，无需重复操作':'试课次数已增加，当前已用' + result.used + '次，剩余' + result.remaining + '次' };
     }
 
     if (action === 'adjustCompTrialQuota') {
