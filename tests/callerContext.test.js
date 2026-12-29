@@ -32,7 +32,7 @@ test('missing OPENID resolves to an unprivileged guest and ignores client-suppli
   const caller = await helpers.resolveCallerContext(cloud, db, {
     __testCaller: { accountId: 'attacker-admin', role: 'admin', isRealAdmin: true }
   });
-  assert.equal(caller.role, 'student');
+  assert.equal(caller.role, 'guest');
   assert.equal(caller.isRealAdmin, false);
   assert.equal(caller.accountId, 'guest');
   assert.equal(db.calls.length, 0);
@@ -71,7 +71,7 @@ test('unknown OPENID remains unprivileged even when event contains forged admin 
     __testCaller: { accountId: 'forged', role: 'admin', isRealAdmin: true }
   });
   assert.equal(caller.accountId, 'guest');
-  assert.equal(caller.role, 'student');
+  assert.equal(caller.role, 'guest');
   assert.equal(caller.isRealAdmin, false);
 });
 
