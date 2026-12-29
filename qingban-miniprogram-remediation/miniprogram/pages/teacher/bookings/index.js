@@ -16,18 +16,24 @@ Page({data:{isRealAdmin:false,isDemoPreview:false,canWriteTeacherActions:false,b
     const r=await callCloud('teacher',{action:'respondBooking',bookingId:this.data.rejectBookingId,decision:'reject',rejectionReason:reason});
     if(r.ok){this.setData({rejectBookingId:'',rejectReason:''});wx.showToast({title:'已拒绝预约，相关预约权益已退回',icon:'success'});this.loadData();}
   },
-  onOpenLog(e){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});const id=e.currentTarget.dataset.id,b=this.data.bookings.find(x=>x._id===id);if(!b||!['confirmed','revision_required'].includes(b.status)){wx.showToast({title:'当前状态不可提交或修改回执',icon:'none'});return;}this.setData({activeBookingId:id,logMode:'normal',form:{...EMPTY_FORM,...(b.lessonLog||{})},perfTagItems:makePerfTagItems((b.lessonLog&&b.lessonLog.performanceTags)||[])});},
-  onOpenCourtesy(){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});if(!this.data.students.length){wx.showToast({title:'暂无可选学员',icon:'none'});return;}const d=new Date(),pad=n=>n<10?'0'+n:n,courseDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());this.setData({activeBookingId:'COURTESY',logMode:'courtesy',courtesyRequestId:'tg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10),submittingLog:false,courtesyStudentId:'',courtesyStudentName:'',studentIdx:0,lessonType:'teacher_gift',lessonTypeIndex:0,courseDate,form:{...EMPTY_FORM},perfTagItems:makePerfTagItems([])});},
+  onOpenLog(e){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});const id=e.currentTarget.dataset.id,b=this.data.bookings.find(x=>x._id===id);if(!b||!['confirmed','revision_required'].includes(b.status)){wx.showToast({title:'当前状态不可提交或修改回执',icon:'none'});return;}const dateDuration=(b.lessonLog&&b.lessonLog.dateDuration)||(b.displayTime+' · '+Number(b.durationHours||1)+'小时');this.setData({activeBookingId:id,logMode:'normal',form:{...EMPTY_FORM,...(b.lessonLog||{}),dateDuration},perfTagItems:makePerfTagItems((b.lessonLog&&b.lessonLog.performanceTags)||[])});},
+  onOpenCourtesy(){if(!this.data.canWriteTeacherActions)return;if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});if(!this.data.students.length){wx.showToast({title:'暂无可选学员',icon:'none'});return;}const d=new Date(),pad=n=>n<10?'0'+n:n,courseDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());this.setData({activeBookingId:'COURTESY',logMode:'courtesy',courtesyRequestId:'tg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10),submittingLog:false,courtesyStudentId:'',courtesyStudentName:'',studentIdx:0,lessonType:'teacher_gift',lessonTypeIndex:0,courseDate,form:{...EMPTY_FORM,dateDuration:courseDate+' · '+Number(this.data.courtesyHours||1)+'小时'},perfTagItems:makePerfTagItems([])});},
   onChooseStudent(e){const i=Number(e.detail.value),s=this.data.students[i];if(s)this.setData({studentIdx:i,courtesyStudentId:s._id,courtesyStudentName:s.name});},
   onLessonTypePick(e){const i=Number(e.detail.value),x=this.data.lessonTypeOptions[i];if(x)this.setData({lessonType:x.value,lessonTypeIndex:i});},
-  onCourseDate(e){this.setData({courseDate:e.detail.value});},
+  onCourseDate(e){const value=e.detail.value||'';this.setData({courseDate:value,'form.dateDuration':value+' · '+Number(this.data.courtesyHours||1)+'小时'});},
   onCloseLog(){if(this.data.submittingLog)return wx.showToast({title:'正在提交，请稍候',icon:'none'});this.setData({activeBookingId:''});},
   onToggleTag(e){const tag=e.currentTarget.dataset.tag,cur=[...this.data.form.performanceTags],i=cur.indexOf(tag);if(i>=0)cur.splice(i,1);else cur.push(tag);this.setData({'form.performanceTags':cur,perfTagItems:makePerfTagItems(cur)});},
   onFormInput(e){this.setData({[`form.${e.currentTarget.dataset.field}`]:e.detail.value});},
-  onCourtesyInput(e){this.setData({[e.currentTarget.dataset.field]:e.detail.value});},
+  onCourtesyInput(e){const field=e.currentTarget.dataset.field,value=e.detail.value;this.setData({[field]:value,...(field==='courtesyHours'?{'form.dateDuration':this.data.courseDate+' · '+Number(value||1)+'小时'}:{})});},
   async onSubmitLog(){
     if(!this.data.canWriteTeacherActions)return;
     if(this.data.submittingLog)return;
+    const form=this.data.form||{};
+    const missing=[];
+    for(const [field,label] of [['dateDuration','上课日期与时长'],['knowledgePoints','本节知识点'],['performanceNote','课堂反馈'],['weakPoints','学生薄弱点'],['homework','课后作业'],['nextPlan','下次教学计划'],['replayLink','回放链接']])if(!String(form[field]||'').trim())missing.push(label);
+    if(!Array.isArray(form.performanceTags)||!form.performanceTags.length)missing.push('课堂表现标签');
+    if(missing.length)return wx.showToast({title:'请填写必填项：'+missing.slice(0,2).join('、')+(missing.length>2?'等':'') ,icon:'none'});
+
     if(this.data.logMode==='courtesy'){
       if(!this.data.courtesyStudentId)return wx.showToast({title:'请先选择真实学员',icon:'none'});
       if(!this.data.courtesyRequestId)this.setData({courtesyRequestId:'tg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10)});
