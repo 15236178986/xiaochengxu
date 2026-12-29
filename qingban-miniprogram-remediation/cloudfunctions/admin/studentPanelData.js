@@ -3,7 +3,7 @@ const { getRecordedLessonCompletedAt } = require('./replayAccess');
 const TRIAL_TAGS=new Set(['trial','comp_trial']);
 const GIFT_TAGS=new Set(['teacher_gift','management_gift','gift']);
 const COMPENSATION_TAGS=new Set(['courtesy','comp_trial','compensation']);
-function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teacherUsers=[],lessonLogVersions=[],now}={}) {
+function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teacherUsers=[],lessonLogVersions=[],complaints=[],now}={}) {
   if(!student||!student._id)throw new Error('学员不存在');
   const studentBookings=bookings.filter(row=>row&&row.studentId===student._id);
   const studentPackages=packages.filter(row=>row&&row.studentId===student._id&&row.status!=='deleted');
@@ -49,8 +49,9 @@ function buildStudentPanelData({student,bookings=[],packages=[],teachers=[],teac
     const valid=Boolean(teacher&&owner&&owner.role==='teacher'&&owner.teacherId===teacherId);
     return {teacherId,name:valid?teacher.name||'':'',status:valid?teacher.status||'':'missing',subjects:valid&&Array.isArray(teacher.subjects)?teacher.subjects:[],isFavorite:favoriteTeacherIds.includes(teacherId),isSelected:selectedTeacherIds.includes(teacherId)};
   });
-  const complaintRecords=Array.isArray(student.complaintRecords)?student.complaintRecords:
+  const legacyComplaints=Array.isArray(student.complaintRecords)?student.complaintRecords:
     (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
+  const complaintRecords=[...legacyComplaints,...(Array.isArray(complaints)?complaints.filter(row=>row&&row.studentId===student._id):[])];
   const accountOperationHistory = [
     ['operationHistory',student.operationHistory],
     ['trialQuotaHistory',student.trialQuotaHistory],
