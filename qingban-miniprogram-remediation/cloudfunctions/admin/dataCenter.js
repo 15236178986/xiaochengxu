@@ -103,16 +103,24 @@ function buildDataCenterData({users=[],teachers=[],packages=[],bookings=[],lesso
     const legacyComplaints=Array.isArray(student.complaintRecords)?student.complaintRecords:
       (Array.isArray(student.complaints)?student.complaints:(Array.isArray(student.complaintHistory)?student.complaintHistory:[]));
     const complaintRecords=[...legacyComplaints,...(complaintsByStudent.get(student._id)||[])];
+    const selectedTeacherIds=Array.isArray(student.selectedTeacherIds)?student.selectedTeacherIds:(student.selectedTeacherId?[student.selectedTeacherId]:[]);
+    const favoriteTeacherIds=Array.isArray(student.favoriteTeacherIds)?student.favoriteTeacherIds:[];
+    const pendingComplaintCount=complaintRecords.filter(row=>!['resolved','closed','rejected'].includes(row.status)).length;
+    const pendingConfirmCount=studentBookings.filter(row=>['pending_parent_confirm','pending_confirm'].includes(row.status)).length;
+    const recentBooking=studentBookings.slice().sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))[0];
     return {
       _id:student._id,name:student.name||'未命名学员',grade:student.grade||'',
-      phone:student.phone||'',avatarUrl:student.avatarUrl||'',
+      phone:student.phone||'',avatarUrl:student.avatarUrl||'',status:student.status||'active',
+      validUntil:student.validUntil||'',trialUsedCount:Number(student.trialUsedCount||0),trialQuota:Number(student.trialQuota||0),
+      compTrialQuota:Number(student.compTrialQuota||0),managementGiftQuota:Number(student.managementGiftQuota||0),
+      selectedTeacherCount:selectedTeacherIds.length,favoriteTeacherCount:favoriteTeacherIds.length,
+      pendingComplaintCount,pendingConfirmCount,recentStatus:recentBooking&&recentBooking.status||'暂无预约',
       bookingCount:studentBookings.length,
       courseCount:studentBookings.filter(row=>row.isCourse).length,
       trialCount:tags.filter(tag=>TRIAL_TAGS.has(tag)).length,
       giftCount:tags.filter(tag=>GIFT_TAGS.has(tag)).length,
       compensationCount:tags.filter(tag=>COMPENSATION_TAGS.has(tag)).length,
       complaintCount:complaintRecords.length,
-      remainingLessons:studentPackages.reduce((n,p)=>n+count(p.remainingLessons),0),
       pendingLessons:studentPackages.reduce((n,p)=>n+count(p.pendingLessons),0),
       usedLessons:studentPackages.reduce((n,p)=>n+count(p.usedLessons),0),
       noShowLessons:studentPackages.reduce((n,p)=>n+count(p.noShowLessons),0),
