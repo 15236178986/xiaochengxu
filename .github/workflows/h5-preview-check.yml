@@ -1,0 +1,121 @@
+name: H5 Preview Smoke Check
+
+on:
+  pull_request:
+    paths:
+      - "h5-preview/**"
+      - "vercel.json"
+      - ".github/workflows/h5-preview-check.yml"
+  push:
+    paths:
+      - "h5-preview/**"
+      - "vercel.json"
+      - ".github/workflows/h5-preview-check.yml"
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: JS syntax & static compliance check
+        run: |
+          node --check h5-preview/data.js
+          node --check h5-preview/app.js
+          node - << 'EOF'
+          const fs = require("fs");
+          const files = [
+            "h5-preview/index.html",
+            "h5-preview/styles.css",
+            "h5-preview/data.js",
+            "h5-preview/app.js"
+          ];
+          const forbidden = ["价格", "支付", "退款", "可退费", "五星好评", "在线收费", "充值"];
+          const hits = [];
+          for (const f of files) {
+            const text = fs.readFileSync(f, "utf8");
+            for (const word of forbidden) {
+              if (text.includes(word)) hits.push(`${f}: ${word}`);
+            }
+          }
+          if (hits.length) {
+            console.error("Forbidden terms found:\n" + hits.join("\n"));
+            process.exit(1);
+          }
+          console.log("Static compliance check passed (0 forbidden terms).");
+          EOF
+
+      - name: Install Playwright (Chromium)
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Start local server and run Playwright smoke tests
+        run: |
+          python3 -m http.server 4173 --directory h5-preview >/tmp/h5-server.log 2>&1 &
+          SERVER_PID=$!
+          sleep 2
+          node - << 'EOF'
+          const { chromium } = require("playwright");
+          const assert = require("assert");
+
+          (async () => {
+            const url = "http://127.0.0.1:4173/";
+            const res = await fetch(url);
+            assert.strictEqual(res.status, 200, "Expected HTTP 200 from local H5 server");
+
+            const browser = await chromium.launch();
+            const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+            const page = await context.newPage();
+
+            const errors = [];
+            page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+            page.on("console", (msg) => {
+              if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+            });
+
+            await page.goto(url, { waitUntil: "networkidle" });
+            assert.ok((await page.title()).includes("青伴课堂"), "Unexpected page title");
+
+            // Admin: open teacher drawer
+            await page.click('[data-subnav="teachers"]');
+            await page.click('.row-item[data-teacher-id="tch_01"]');
+            await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="close-modal"]');
+
+            // Admin: open student drawer
+            await page.click('[data-subnav="students"]');
+            await page.click('.row-item[data-student-id="stu_01"]');
+            await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="close-modal"]');
+
+            // Teacher: validate required receipt form
+            await page.click('[data-role="teacher"]');
+            await page.click('#submit-receipt-btn');
+            const receiptErr = await page.textContent('#receipt-error');
+            assert.ok(receiptErr && receiptErr.includes("必填"), "Expected required field validation on receipt form");
+
+            // Student: open replay copy modal & validate 3-element complaint form
+            await page.click('[data-role="student"]');
+            await page.click('[data-subnav="bookings"]');
+            await page.click('.video-card[data-booking-id="bk_02"]');
+            await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="close-modal"]');
+
+            await page.click('#submit-complaint-btn');
+            const cmpErr = await page.textContent('#complaint-error');
+            assert.ok(cmpErr && cmpErr.includes("必填"), "Expected required field validation on complaint form");
+
+            assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
+            await browser.close();
+            console.log("Playwright smoke check PASSED (mobile 390x844, 0 errors).");
+          })();
+          EOF
+          kill $SERVER_PID || true
