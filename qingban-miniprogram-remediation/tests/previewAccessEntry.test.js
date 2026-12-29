@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 
+function validLessonLog(knowledgePoints='一次函数') {
+  return {
+    dateDuration: '2026-12-27 · 1小时',
+    knowledgePoints,
+    performanceTags: ['专注认真'],
+    performanceNote: '课堂表现良好',
+    weakPoints: '需要加强基础概念',
+    homework: '完成课后练习',
+    nextPlan: '下次复习并巩固',
+    replayLink: 'https://meeting.tencent.com/dm/demo-replay'
+  };
+}
+
 async function invokeCloudFunction(kind, event, documents) {
   const entryPath = require.resolve('../cloudfunctions/' + kind + '/index');
   const flowPath = require.resolve('../cloudfunctions/' + kind + '/lessonFlow');
@@ -533,7 +546,7 @@ test('teacher demo preview submits a demo receipt and marks every version as dem
   const documents = { teachers: [demoTeacher], users: [demoTeacherOwner, demoStudentOwner], packages: [{ ...demoPackage }], bookings: [booking], lesson_log_versions: [] };
   const result = await invokeCloudFunction('teacher', {
     action: 'submitLessonLog', previewTeacherId: 'teacher-demo', dataMode: 'demo',
-    bookingId: booking._id, lessonLog: { knowledgePoints: '示例知识点', replayLink: 'https://meeting.tencent.com/dm/demo' }
+    bookingId: booking._id, lessonLog: validLessonLog('示例知识点')
   }, documents);
   assert.equal(result.ok, true);
   assert.equal(booking.status, 'pending_review');
@@ -560,7 +573,7 @@ test('teacher real preview remains read-only for receipt submission', async () =
   const documents = { teachers: [realTeacherForLists], users: [realTeacherOwnerForLists, realStudentOwner], packages: [{ ...realPackage }], bookings: [booking], lesson_log_versions: [] };
   const result = await invokeCloudFunction('teacher', {
     action: 'submitLessonLog', previewTeacherId: 'teacher-real', dataMode: 'real',
-    bookingId: booking._id, lessonLog: { knowledgePoints: '真实知识点', replayLink: 'https://meeting.tencent.com/dm/real' }
+    bookingId: booking._id, lessonLog: validLessonLog('真实知识点')
   }, documents);
   assert.equal(result.ok, false);
   assert.match(result.message, /仅支持查看/);
@@ -581,7 +594,7 @@ test('teacher demo preview creates a teacher-gift booking and version in demo mo
     action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
     studentId: 'student-demo', subject: '示例学科答疑', durationHours: 1,
     scheduledAt: '2026-12-30T10:00:00.000Z', requestId: 'demo-gift-req-001',
-    lessonLog: { knowledgePoints: '示例赠课内容', replayLink: 'https://meeting.tencent.com/dm/demo-gift' }
+    lessonLog: validLessonLog('示例赠课内容')
   };
   const result = await invokeCloudFunction('teacher', event, documents);
   assert.equal(result.ok, true, result.message);
@@ -620,7 +633,7 @@ test('teacher demo courtesy request refuses a real student without consuming quo
   const result = await invokeCloudFunction('teacher', {
     action: 'createCourtesyLesson', previewTeacherId: 'teacher-demo', dataMode: 'demo',
     studentId: 'student-real', requestId: 'demo-gift-cross-001',
-    lessonLog: { knowledgePoints: '不应写入', replayLink: 'https://meeting.tencent.com/dm/no' }
+    lessonLog: validLessonLog('不应写入')
   }, documents);
   assert.equal(result.ok, false);
   assert.equal(demoTeacherWithQuota.teacherGiftQuota, 2);
