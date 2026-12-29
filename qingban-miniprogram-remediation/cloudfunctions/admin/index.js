@@ -303,7 +303,14 @@ exports.main = async (event) => {
       const query=String(event.query||'').trim().toLowerCase();
       const status=String(event.status||'all');
       const rows=data.studentRows.filter(row=>(status==='all'||row.status===status)&&(!query||[row.name,row.phone,row.grade,row._id].some(value=>String(value||'').toLowerCase().includes(query))));
-      rows.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))||String(a.name||'').localeCompare(String(b.name||''),'zh-CN'));
+      const sort=String(event.sort||'updatedAt');
+      rows.sort((a,b)=>{
+        if(sort==='name')return String(a.name||'').localeCompare(String(b.name||''),'zh-CN');
+        if(sort==='bookings')return Number(b.bookingCount||0)-Number(a.bookingCount||0);
+        if(sort==='remainingLessons')return Number(b.remainingLessons||0)-Number(a.remainingLessons||0);
+        if(sort==='pendingComplaints')return Number(b.pendingComplaintCount||0)-Number(a.pendingComplaintCount||0);
+        return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))||String(a.name||'').localeCompare(String(b.name||''),'zh-CN');
+      });
       const pageSize=Math.max(1,Math.min(100,Number(event.pageSize)||20));
       const page=Math.max(1,Number(event.page)||1);
       return {ok:true,dataMode,total:rows.length,page,pageSize,totalPages:Math.ceil(rows.length/pageSize),rows:rows.slice((page-1)*pageSize,page*pageSize)};
