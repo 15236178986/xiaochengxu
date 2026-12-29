@@ -11,7 +11,7 @@ function parseExpiry(value){
  return Number.isFinite(ts)?ts:NaN;
 }
 function isExpiredAccount(user,nowMs,mode){
- const actualMode=mode||(belongsToMode(user,'real')?'real':belongsToMode(user,'demo')?'demo':'');
+ const actualMode=mode||'real';
  if(!user||!['student','teacher'].includes(user.role)||!belongsToMode(user,actualMode)||user.status==='disabled'||user.status==='deleted')return false;
  const expiry=parseExpiry(user.validUntil);
  return Number.isFinite(expiry)&&expiry<=nowMs;
