@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchAllRealRecords, loadDataCenterSnapshot } = require('../cloudfunctions/dataService/dataCenterRepository');
+const { fetchAllRealRecords, fetchAllRecords, loadDataCenterSnapshot } = require('../cloudfunctions/dataService/dataCenterRepository');
 
 function fakeDb(seed) {
   const calls = [];
@@ -66,7 +66,22 @@ test('operation history real-mode reads do not require an isDeleted field', asyn
 test('loadDataCenterSnapshot reads all required collections in real mode', async () => {
   const { db, calls } = fakeDb({});
   const snapshot = await loadDataCenterSnapshot(db, { batchSize: 10 });
-  assert.deepEqual(Object.keys(snapshot).sort(), ['bookings', 'operationHistory', 'packages', 'receipts', 'students', 'teachers']);
-  assert.deepEqual(calls.map(call => call.name).sort(), ['bookings', 'lessonPackages', 'operationHistory', 'receipts', 'students', 'teachers']);
+  assert.deepEqual(Object.keys(snapshot).sort(), ['bookings', 'complaints', 'operationHistory', 'packages', 'receipts', 'students', 'teachers']);
+  assert.deepEqual(calls.map(call => call.name).sort(), ['bookings', 'complaints', 'lessonPackages', 'operationHistory', 'receipts', 'students', 'teachers']);
   assert.ok(calls.every(call => call.query.dataMode === 'real'));
+});
+
+test('fetchAllRecords can inventory unclassified records without silently limiting to the first batch', async () => {
+  const { db, calls } = fakeDb({
+    accounts: [
+      { _id: '01', dataMode: 'real', isDeleted: false },
+      { _id: '02', dataMode: 'demo', isDeleted: false },
+      { _id: '03' },
+      { _id: '04' },
+      { _id: '05' }
+    ]
+  });
+  const rows = await fetchAllRecords(db, 'accounts', { batchSize: 2 });
+  assert.equal(rows.length, 5);
+  assert.equal(calls.length, 3);
 });
