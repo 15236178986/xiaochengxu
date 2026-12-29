@@ -169,7 +169,8 @@ function buildDataCenterSummary({
   teachers = [],
   packages = [],
   receipts = [],
-  operationHistory = []
+  operationHistory = [],
+  complaints = []
 } = {}) {
   const realBookings = filterRealRecords(bookings);
   const realStudents = filterRealRecords(students);
@@ -177,6 +178,7 @@ function buildDataCenterSummary({
   const realPackages = filterRealRecords(packages);
   const realReceipts = filterRealRecords(receipts);
   const realHistory = filterRealRecords(operationHistory);
+  const realComplaints = filterRealRecords(complaints);
   const studentOrders = realBookings.filter(row => Boolean(row.studentId));
   const teacherOrders = realBookings.filter(row => Boolean(row.teacherId));
   const studentCourses = studentOrders.filter(isCourseRecord);
@@ -200,7 +202,9 @@ function buildDataCenterSummary({
     categoryRowCountSum,
     packageCount: realPackages.length,
     operationHistoryCount: realHistory.length,
-    receiptCount: realReceipts.length
+    receiptCount: realReceipts.length,
+    complaintCount: realComplaints.length,
+    pendingComplaintCount: realComplaints.filter(row => row.status === 'pending').length
   };
 }
 
@@ -217,17 +221,19 @@ function sumField(rows, field) {
   return rows.reduce((total, row) => total + Math.max(0, Number(row[field] || 0)), 0);
 }
 
-function buildStudentRows({ students = [], bookings = [], packages = [] } = {}) {
+function buildStudentRows({ students = [], bookings = [], packages = [], complaints = [] } = {}) {
   const realStudents = filterRealRecords(students);
   const realBookings = filterRealRecords(bookings);
   const realPackages = filterRealRecords(packages);
+  const realComplaints = filterRealRecords(complaints);
   return realStudents.map(student => {
     const studentBookings = realBookings.filter(row => row.studentId === student.studentId);
     const studentPackages = realPackages.filter(row => row.studentId === student.studentId);
     const tags = studentBookings.map(tagOf);
-    const complaints = Array.isArray(student.complaintRecords) ? student.complaintRecords :
+    const embeddedComplaints = Array.isArray(student.complaintRecords) ? student.complaintRecords :
       (Array.isArray(student.complaints) ? student.complaints :
         (Array.isArray(student.complaintHistory) ? student.complaintHistory : []));
+    const studentComplaints = realComplaints.filter(row => row.studentId === student.studentId);
     return {
       studentId: student.studentId,
       accountId: student.accountId || '',
@@ -242,7 +248,7 @@ function buildStudentRows({ students = [], bookings = [], packages = [] } = {}) 
       trialCount: tags.filter(tag => TRIAL_TAGS.has(tag)).length,
       giftCount: tags.filter(tag => GIFT_TAGS.has(tag)).length,
       compensationCount: tags.filter(tag => COMPENSATION_TAGS.has(tag)).length,
-      complaintCount: complaints.length,
+      complaintCount: studentComplaints.length || embeddedComplaints.length,
       packageCount: studentPackages.length,
       remainingLessons: sumField(studentPackages, 'remainingLessons'),
       pendingLessons: sumField(studentPackages, 'pendingLessons'),
