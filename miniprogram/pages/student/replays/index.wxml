@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="quick-nav">
     <view class="quick-nav-item" bindtap="goTeachers">约课</view>
@@ -20,4 +21,4 @@
     <video-card title="{{item.subject || '课堂回放'}}" url="{{item.replayUrl}}" extract-code="{{item.replayExtractCode || ''}}" platform-name="课堂回放" />
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="replays" />

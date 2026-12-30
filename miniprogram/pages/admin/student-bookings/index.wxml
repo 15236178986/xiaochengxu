@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
 
   <view class="card"><view class="card-title">约课记录（{{bookings.length}}）</view></view>
@@ -13,4 +14,4 @@
   </view>
 
 </view>
-<view-switcher />
+<role-tabbar role="admin" active="students" />

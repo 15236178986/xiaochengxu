@@ -22,13 +22,7 @@ Component({
         wx.showToast({ title: '暂无可用回放', icon: 'none' });
         return;
       }
-      if (this.data.strategyMode === 'direct_jump') {
-        wx.navigateTo({
-          url: '/pages/common/webview',
-          fail: () => this.setData({ showCopySheet: true })
-        });
-        return;
-      }
+      if (this.data.strategyMode === 'direct_jump') { this.setData({ showCopySheet: true }); return; }
       this.setData({ showCopySheet: true });
     },
     copyLink() {

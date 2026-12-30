@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="quick-nav">
     <view class="quick-nav-item" bindtap="goTeachers">约课</view>
@@ -38,4 +39,4 @@
     <button class="btn-primary btn-sm" data-item="{{item}}" bindtap="bookRegular">约课</button>
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="courses" />

@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="card" wx:if="{{teacher}}">
     <view class="row-gap">
@@ -30,4 +31,4 @@
   </view>
   <view wx:else class="empty-box">暂无老师主页信息</view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="book" />

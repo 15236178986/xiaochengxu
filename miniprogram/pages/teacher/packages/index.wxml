@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="quick-nav">
     <view class="quick-nav-item" bindtap="goWorkspace">工作台</view>
@@ -23,4 +24,4 @@
     </view>
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="teacher" active="students" />

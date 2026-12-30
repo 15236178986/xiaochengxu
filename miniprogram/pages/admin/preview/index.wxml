@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="card" style="background:linear-gradient(135deg,#12263A 0%,#1E3A54 100%);color:#FFFFFF;border:none;">
     <view class="row-between">
@@ -51,4 +52,4 @@
     <view class="muted">真实数据与演示数据双向迁移、操作记录与 CSV 导出</view>
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="admin" active="overview" />

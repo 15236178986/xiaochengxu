@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
 
   <view class="card"><view class="card-title">课堂回执记录（{{receipts.length}}）</view><view class="muted">回放有效期按「回执确认发送时间 + 7 天」起算</view></view>
@@ -8,4 +9,4 @@
   </view>
 
 </view>
-<view-switcher />
+<role-tabbar role="admin" active="teachers" />

@@ -2,31 +2,55 @@ App({
   globalData: {
     version: '1.0.0',
     appName: '青伴课堂管理小程序1.0',
-    dataMode: 'demo', // demo | real（仅真实管理员可切换）
-    activeViewRole: 'admin', // admin | teacher | student（复用真实功能页面）
+    dataMode: 'demo',
+    activeViewRole: 'admin',
     isRealAdmin: false,
     userRole: 'student',
-    userName: ''
+    userName: '',
+    sessionReady: false,
+    isoDismissed: false
   },
 
   onLaunch() {
     if (wx.cloud) {
-      wx.cloud.init({
-        env: 'qingban-d7gh55yzicbb4efe6',
-        traceUser: true
-      });
+      wx.cloud.init({ env: 'qingban-d7gh55yzicbb4efe6', traceUser: true });
     }
     const savedMode = wx.getStorageSync('qb_data_mode');
-    if (savedMode === 'demo' || savedMode === 'real') {
-      this.globalData.dataMode = savedMode;
+    if (savedMode === 'demo' || savedMode === 'real') this.globalData.dataMode = savedMode;
+    const savedRole = wx.getStorageSync('qb_active_view_role');
+    if (savedRole === 'admin' || savedRole === 'teacher' || savedRole === 'student') {
+      this.globalData.activeViewRole = savedRole;
     }
+    this.loadSession();
+  },
+
+  loadSession() {
+    if (!wx.cloud || !wx.cloud.callFunction) {
+      this.globalData.sessionReady = true;
+      return Promise.resolve(this.globalData);
+    }
+    return wx.cloud.callFunction({
+      name: 'authService',
+      data: { action: 'getSession', dataMode: this.globalData.dataMode }
+    }).then((res) => {
+      const r = (res && res.result) || {};
+      if (r.ok) {
+        this.globalData.isRealAdmin = !!r.isRealAdmin;
+        this.globalData.userRole = r.role || 'student';
+        this.globalData.userName = r.name || '';
+      }
+      this.globalData.sessionReady = true;
+      return this.globalData;
+    }).catch(() => {
+      this.globalData.sessionReady = true;
+      return this.globalData;
+    });
   },
 
   setDataMode(mode) {
-    if (!this.globalData.isRealAdmin) {
-      return false;
-    }
-    if (mode !== 'demo' && mode !== 'real') {
+    if (mode !== 'demo' && mode !== 'real') return false;
+    if (mode === 'real' && !this.globalData.isRealAdmin) {
+      wx.showToast({ title: '仅管理员可切至真实数据', icon: 'none' });
       return false;
     }
     this.globalData.dataMode = mode;
@@ -35,12 +59,14 @@ App({
   },
 
   switchViewRole(targetRole) {
-    if (!this.globalData.isRealAdmin) {
-      return false;
-    }
     const allowed = ['admin', 'teacher', 'student'];
     if (!allowed.includes(targetRole)) return false;
+    if (!this.globalData.isRealAdmin && this.globalData.dataMode !== 'demo') {
+      wx.showToast({ title: '仅管理员可切换端视角', icon: 'none' });
+      return false;
+    }
     this.globalData.activeViewRole = targetRole;
+    wx.setStorageSync('qb_active_view_role', targetRole);
     const routeMap = {
       admin: '/pages/admin/preview/index',
       teacher: '/pages/teacher/workspace/index',

@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="card" wx:if="{{account}}">
     <view class="row-between">
@@ -24,4 +25,4 @@
   </view>
   <view wx:else class="empty-box">暂无账号信息</view>
 </view>
-<view-switcher />
+<role-tabbar role="admin" active="accounts" />

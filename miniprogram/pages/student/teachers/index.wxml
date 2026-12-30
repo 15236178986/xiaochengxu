@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
   <view class="quick-nav">
     <view class="quick-nav-item quick-nav-active">约课</view>
@@ -25,4 +26,4 @@
     </view>
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="book" />

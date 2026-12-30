@@ -14,5 +14,5 @@ Page({
   regretDelete() {
     callCloud('studentService', { action: 'softDeleteStudent', studentId: this.data.selected.studentId }).then(() => { this.closeModal(); this.load(); });
   },
-  goLevel3(e) { wx.navigateTo({ url: '/pages/admin/' + e.currentTarget.dataset.page + '/index?id=' + this.data.selected.studentId }); }
+  goLevel3(e) { const map = { 'student-profile': '/pages/admin/student-profile/index', 'student-packages': '/pages/admin/student-packages/index', 'student-bookings': '/pages/admin/student-bookings/index' }; const target = map[e.currentTarget.dataset.page]; if (target && this.data.selected) wx.navigateTo({ url: target + '?id=' + this.data.selected.studentId }); }
 });

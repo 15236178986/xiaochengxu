@@ -1,3 +1,4 @@
+<view-switcher />
 <view class="page-wrap">
 
   <view class="tab-bar">
@@ -34,4 +35,4 @@
   </view>
 
 </view>
-<view-switcher />
+<role-tabbar role="admin" active="students" />

@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "账号管理",
   "usingComponents": {
-    "view-switcher": "/components/view-switcher/index"
+    "view-switcher": "/components/view-switcher/index",
+    "role-tabbar": "/components/role-tabbar/index"
   }
 }
