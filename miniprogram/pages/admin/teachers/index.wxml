@@ -1,40 +1,22 @@
 <view class="page-wrap">
-
   <view class="tab-bar">
-    <view class="tab-item {{tab === 'normal' ? 'tab-item-active' : ''}}" data-tab="normal" bindtap="switchTab">正常老师</view>
-    <view class="tab-item {{tab === 'review' ? 'tab-item-active' : ''}}" data-tab="review" bindtap="switchTab">审核工作台</view>
-  </view>
-  <view wx:for="{{list}}" wx:key="teacherId" class="card" bindtap="openModal" data-item="{{item}}">
-    <view class="row-between">
-      <view style="display:flex;align-items:center;gap:16rpx;">
-        <avatar-empty src="{{item.avatarUrl}}" name="{{item.name}}" />
-        <view>
-          <view class="card-title" style="margin:0;">{{item.name}}（{{item.internalLevel || 'B'}}级）</view>
-          <view class="muted">试课 {{item.trialCount}} · 正课 {{item.regularCount}} · 转化率 {{item.conversionRate * 100}}%</view>
-        </view>
-      </view>
-      <text wx:if="{{item.pendingReceiptCount > 0}}" class="badge">待回执 {{item.pendingReceiptCount}}</text>
-    </view>
-  </view>
-  <view wx:if="{{selected}}" class="modal-mask" bindtap="closeModal">
-    <view class="modal-sheet" catchtap="noop">
-      <view class="card-title">{{selected.name}} · 老师管理</view>
-      <view class="muted" style="margin-bottom:16rpx;">试课 {{selected.trialCount}} · 正课 {{selected.regularCount}} · 赠课额度 {{selected.giftQuotaHours}} 小时</view>
-      <view class="row-gap" style="margin-bottom:20rpx;">
-        <button class="btn-primary" bindtap="setStatus" data-status="published">展示</button>
-        <button class="btn-ghost" bindtap="setStatus" data-status="hidden">下架</button>
-        <button class="btn-ghost" bindtap="setStatus" data-status="disabled">停用</button>
-        <button class="btn-ghost" bindtap="setLevel">等级 A/B/C/D</button>
-        <button class="btn-ghost" bindtap="setGift">赠课额度</button>
-        <button class="btn-danger" bindtap="regretDelete">后悔键删除</button>
-      </view>
-      <view class="row-gap">
-        <button class="btn-ghost" bindtap="goLevel3" data-page="teacher-profile">老师资料卡</button>
-        <button class="btn-ghost" bindtap="goLevel3" data-page="teacher-courses">课程数据</button>
-        <button class="btn-ghost" bindtap="goLevel3" data-page="teacher-receipts">回执管理（待回执 {{selected.pendingReceiptCount || 0}}）</button>
-      </view>
-    </view>
+    <view class="tab-item {{tab === 'normal' ? 'tab-item-active' : ''}}" data-tab="normal" bindtap="switchTab">在岗老师</view>
+    <view class="tab-item {{tab === 'review' ? 'tab-item-active' : ''}}" data-tab="review" bindtap="switchTab">待审核</view>
   </view>
 
+  <view wx:if="{{list.length === 0}}" class="empty-box">暂无{{tab === 'review' ? '待审核' : '在岗'}}老师</view>
+  <view wx:for="{{list}}" wx:key="teacherId" class="card">
+    <view class="row-between">
+      <view>
+        <view class="card-title" style="margin:0;">{{item.name}}</view>
+        <view class="muted">{{item.school || '教务建档'}} · {{item.subjects || ''}}</view>
+      </view>
+      <text class="pill {{item.status === 'published' ? 'pill-teal' : 'pill-amber'}}">{{item.status === 'published' ? '在岗中' : '待审核'}}</text>
+    </view>
+    <view class="row-gap" style="margin-top:14rpx;">
+      <button class="btn-ghost btn-sm" data-id="{{item.teacherId}}" bindtap="openCourses">课程数据</button>
+      <button class="btn-ghost btn-sm" data-id="{{item.teacherId}}" bindtap="openProfile">资料与展示</button>
+    </view>
+  </view>
 </view>
 <view-switcher />

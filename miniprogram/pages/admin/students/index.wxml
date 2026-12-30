@@ -18,7 +18,7 @@
   <block wx:else>
     <view class="card">
       <view class="card-title">学生操作数据概览</view>
-      <view class="muted">在册学生数：{{list.length}} · 支持筛选、排序、续期、追加课时与后悔键删除</view>
+      <view class="muted">在册学生数：{{list.length}} · 支持筛选、排序、续期、追加课时与删除</view>
     </view>
   </block>
   <view wx:if="{{selected}}" class="modal-mask" bindtap="closeModal">
@@ -29,7 +29,7 @@
         <button class="btn-ghost" bindtap="goLevel3" data-page="student-packages">课程与课时记录</button>
         <button class="btn-ghost" bindtap="goLevel3" data-page="student-bookings">约课与投诉记录</button>
       </view>
-      <button class="btn-danger" bindtap="regretDelete">后悔键删除</button>
+      <button class="btn-danger" bindtap="regretDelete">删除</button>
     </view>
   </view>
 

@@ -1,119 +1,299 @@
 page {
-  background-color: #f5f7fa;
-  color: #1f2937;
+  background-color: #F5F7FA;
+  color: #0F172A;
   font-size: 28rpx;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  line-height: 1.45;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
 .page-wrap {
-  padding: 24rpx;
-  padding-bottom: 120rpx;
+  padding: 24rpx 28rpx 148rpx;
 }
 
 .card {
-  background: #ffffff;
-  border-radius: 16rpx;
-  padding: 24rpx;
+  background: #FFFFFF;
+  border-radius: 32rpx;
+  padding: 28rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.04);
+  border: 1rpx solid #E5E9F0;
+  box-shadow: 0 4rpx 20rpx rgba(18, 38, 58, 0.045);
+}
+
+.card-compact {
+  padding: 20rpx 24rpx;
+  border-radius: 24rpx;
 }
 
 .card-title {
   font-size: 32rpx;
-  font-weight: 600;
-  color: #111827;
-  margin-bottom: 12rpx;
+  font-weight: 700;
+  color: #12263A;
+  margin-bottom: 10rpx;
+}
+
+.section-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #12263A;
+  margin: 16rpx 0 12rpx;
 }
 
 .row-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
 }
 
 .row-gap {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 14rpx;
   flex-wrap: wrap;
 }
 
 .muted {
-  color: #6b7280;
+  color: #64748B;
   font-size: 24rpx;
 }
 
-.badge {
-  display: inline-block;
-  padding: 4rpx 14rpx;
+.muted-2 {
+  color: #94A3B8;
+  font-size: 22rpx;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.divider {
+  height: 1rpx;
+  background: #EDF1F5;
+  margin: 18rpx 0;
+}
+
+/* Status Pills */
+.badge, .pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 16rpx;
   border-radius: 999rpx;
   font-size: 22rpx;
-  background: #fee2e2;
-  color: #b91c1c;
   font-weight: 600;
+  background: #FEE2E2;
+  color: #991B1B;
+  white-space: nowrap;
 }
 
-.badge-info {
-  background: #e0f2fe;
-  color: #0369a1;
+.badge-info, .pill-blue {
+  background: #E0F2FE;
+  color: #075985;
 }
 
-.badge-ok {
-  background: #dcfce7;
-  color: #166534;
+.badge-ok, .pill-teal {
+  background: #E6F4F1;
+  color: #0F5E57;
 }
 
+.pill-amber {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.pill-indigo {
+  background: #EEF2FF;
+  color: #3730A3;
+}
+
+.pill-gray {
+  background: #F1F5F9;
+  color: #334155;
+}
+
+/* Buttons */
 .btn-primary {
-  background: #1e3a5f;
-  color: #ffffff;
-  border-radius: 12rpx;
-  font-size: 28rpx;
+  background: #0F766E;
+  color: #FFFFFF;
+  border-radius: 20rpx;
+  font-size: 26rpx;
+  font-weight: 600;
   padding: 16rpx 24rpx;
+  line-height: 1.25;
+  border: none;
+}
+
+.btn-primary::after,
+.btn-slate::after,
+.btn-ghost::after,
+.btn-danger::after {
+  border: none;
+}
+
+.btn-slate {
+  background: #12263A;
+  color: #FFFFFF;
+  border-radius: 20rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  padding: 16rpx 24rpx;
+  line-height: 1.25;
 }
 
 .btn-ghost {
-  background: #f1f5f9;
-  color: #1e293b;
-  border-radius: 12rpx;
-  font-size: 26rpx;
+  background: #F1F5F9;
+  color: #1E293B;
+  border-radius: 20rpx;
+  font-size: 24rpx;
+  font-weight: 500;
   padding: 14rpx 22rpx;
+  line-height: 1.25;
 }
 
 .btn-danger {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-radius: 12rpx;
-  font-size: 26rpx;
+  background: #FEE2E2;
+  color: #991B1B;
+  border-radius: 20rpx;
+  font-size: 24rpx;
+  font-weight: 600;
   padding: 14rpx 22rpx;
+  line-height: 1.25;
 }
 
+.btn-sm {
+  font-size: 22rpx;
+  padding: 10rpx 18rpx;
+  border-radius: 16rpx;
+  margin: 0;
+}
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.kpi-card {
+  background: #FFFFFF;
+  border: 1rpx solid #E5E9F0;
+  border-radius: 28rpx;
+  padding: 22rpx 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(18, 38, 58, 0.04);
+}
+
+.kpi-label {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-bottom: 8rpx;
+}
+
+.kpi-value {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #12263A;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-teal {
+  color: #0F766E;
+}
+
+/* Tabs */
 .tab-bar {
   display: flex;
-  background: #ffffff;
-  border-radius: 14rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E5E9F0;
+  border-radius: 24rpx;
   padding: 8rpx;
   margin-bottom: 20rpx;
+  gap: 8rpx;
 }
 
 .tab-item {
   flex: 1;
   text-align: center;
-  padding: 16rpx 0;
-  border-radius: 10rpx;
-  font-size: 28rpx;
+  padding: 14rpx 8rpx;
+  border-radius: 18rpx;
+  font-size: 26rpx;
   color: #475569;
+  font-weight: 500;
 }
 
 .tab-item-active {
-  background: #1e3a5f;
-  color: #ffffff;
-  font-weight: 600;
+  background: #12263A;
+  color: #FFFFFF;
+  font-weight: 700;
 }
 
+/* Form inputs */
+.form-label {
+  font-size: 24rpx;
+  color: #334155;
+  font-weight: 600;
+  margin: 14rpx 0 8rpx;
+  display: block;
+}
+
+.input-box, .textarea-box {
+  width: 100%;
+  box-sizing: border-box;
+  background: #F8FAFC;
+  border: 1rpx solid #E5E9F0;
+  border-radius: 18rpx;
+  padding: 16rpx 20rpx;
+  font-size: 26rpx;
+  color: #0F172A;
+}
+
+.textarea-box {
+  min-height: 140rpx;
+}
+
+/* Notice banner (single-line compact) */
+.notice-line {
+  background: #FEF3C7;
+  border: 1rpx solid #FDE68A;
+  color: #92400E;
+  border-radius: 20rpx;
+  padding: 14rpx 20rpx;
+  font-size: 24rpx;
+  margin-bottom: 18rpx;
+}
+
+/* Metrics 4-grid */
+.metric-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10rpx;
+  background: #F8FAFC;
+  border-radius: 20rpx;
+  padding: 16rpx 12rpx;
+  margin: 14rpx 0;
+}
+
+.metric-cell {
+  text-align: center;
+}
+
+.metric-num {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #12263A;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-label {
+  font-size: 20rpx;
+  color: #64748B;
+  margin-top: 4rpx;
+}
+
+/* Bottom Sheet Modal */
 .modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(18, 38, 58, 0.48);
   z-index: 999;
   display: flex;
   align-items: flex-end;
@@ -122,10 +302,44 @@ page {
 
 .modal-sheet {
   width: 100%;
-  background: #ffffff;
-  border-radius: 28rpx 28rpx 0 0;
-  padding: 32rpx;
+  background: #FFFFFF;
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 32rpx 28rpx 48rpx;
   box-sizing: border-box;
-  max-height: 82vh;
+  max-height: 86vh;
   overflow-y: auto;
+  box-shadow: 0 -16rpx 64rpx rgba(18, 38, 58, 0.16);
+}
+
+/* Sub-nav pills for student/teacher */
+.quick-nav {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+
+.quick-nav-item {
+  flex: 1;
+  text-align: center;
+  background: #FFFFFF;
+  border: 1rpx solid #E5E9F0;
+  border-radius: 20rpx;
+  padding: 14rpx 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #334155;
+}
+
+.quick-nav-active {
+  background: #E6F4F1;
+  border-color: #0F766E;
+  color: #0F5E57;
+}
+
+/* Empty State */
+.empty-box {
+  text-align: center;
+  padding: 48rpx 24rpx;
+  color: #94A3B8;
+  font-size: 26rpx;
 }

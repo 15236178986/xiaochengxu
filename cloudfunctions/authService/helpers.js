@@ -1,12 +1,8 @@
 'use strict';
 
 /**
- * 青伴课堂管理小程序1.0 — 公共校验与业务规则 helper
+ * 青伴课堂小程序 1.0 — 公共校验与业务规则工具
  * 版本：1.0.0
- * 安全原则：
- * - 不包含任何密钥、PAT 或真实 _openid 值
- * - 严格隔离 dataMode（demo / real）
- * - 仅真实管理员可切换视角及数据模式
  */
 
 const APP_VERSION = '1.0.0';
@@ -14,6 +10,20 @@ const APP_VERSION = '1.0.0';
 const DATA_MODES = Object.freeze({
   DEMO: 'demo',
   REAL: 'real'
+});
+
+const CLASSIFICATION_POOLS = Object.freeze({
+  REAL: 'real',
+  DEMO: 'demo',
+  UNCLASSIFIED: 'unclassified',
+  ARCHIVED: 'archived'
+});
+
+const POOL_LABELS = Object.freeze({
+  real: '真实数据',
+  demo: '演示数据',
+  unclassified: '待处理异常',
+  archived: '已归档'
 });
 
 const ROLES = Object.freeze({
@@ -31,6 +41,7 @@ const PACKAGE_STATUS = Object.freeze({
 const BOOKING_STATUS = Object.freeze({
   PENDING_TEACHER: 'pending_teacher',
   CONFIRMED: 'confirmed',
+  DECLINED: 'declined',
   RECEIPT_PENDING: 'receipt_pending',
   RECEIPT_SENT: 'receipt_sent',
   COMPLETED: 'completed',
@@ -38,10 +49,34 @@ const BOOKING_STATUS = Object.freeze({
   FROZEN: 'frozen'
 });
 
+const BOOKING_REQUEST_TYPES = Object.freeze({
+  TRIAL: 'trial',
+  REGULAR: 'regular'
+});
+
+const RECEIPT_CHOICES = Object.freeze({
+  NORMAL: 'normal',
+  COMPLAINT: 'complaint'
+});
+
 const COMPLAINT_STATUS = Object.freeze({
   PENDING: 'pending',
   PROCESSING: 'processing',
-  RESOLVED: 'resolved'
+  RESOLVED: 'resolved',
+  WITHDRAWN: 'withdrawn'
+});
+
+const COMPENSATION_STATUS = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  WITHDRAWN: 'withdrawn'
+});
+
+const CONVERSION_STATUS = Object.freeze({
+  CONVERTED: 'converted',
+  FOLLOWING: 'following',
+  NOT_CONVERTED: 'not_converted'
 });
 
 const TEACHER_LEVELS = Object.freeze(['A', 'B', 'C', 'D']);
@@ -51,28 +86,21 @@ const HOUR_MS = 60 * 60 * 1000;
 const REPLAY_TTL_MS = 7 * DAY_MS; // 7 天回放有效期：回执确认发送时间 + 7 天
 const AUTO_CONFIRM_MS = 48 * HOUR_MS; // 48 小时家长超时自动确认消课
 const AUDIT_AUTO_RELEASE_MS = 24 * HOUR_MS; // 24 小时审核超时自动放行
-const TRIAL_CAP = 6; // 试听累计上限 6 次
+const TRIAL_CAP = 6; // 试课累计上限 6 次
 
-/**
- * 统一额度术语（个人主体小程序硬约束：零价格露出）
- */
 const QUOTA_TERMS = Object.freeze({
   TRIAL: '试课额度',
   COMPENSATION: '补偿试课额度',
   REGULAR: '正课课时'
 });
 
-/**
- * 外链直跳平台配置白名单
- * 腾讯会议回放直跳为第一优先级（P1），若核验不支持直跳或平台受限，默认兜底走「16:9 精致封面卡片 + 底部弹窗一键复制链接与提取码」（P2）
- */
 const VIDEO_PLATFORM_ALLOWLIST = Object.freeze([
   {
     id: 'tencent_meeting',
     name: '腾讯会议回放',
     domains: ['meeting.tencent.com', 'voovmeeting.com'],
     priority: 1,
-    directJumpEnabled: true, // 真机核验开关；不支持时改为 false 自动降级为 P2 兜底
+    directJumpEnabled: true,
     verifiedOnDevice: false
   },
   {
@@ -94,7 +122,7 @@ const VIDEO_PLATFORM_ALLOWLIST = Object.freeze([
 ]);
 
 const SENSITIVE_WORD_PATTERNS = [
-  /1[3-9]\d{9}/g, // 手机号
+  /1[3-9]\d{9}/g,
   /微[信信号]?\s*[:：]?\s*[a-zA-Z0-9_-]{5,}/gi,
   /\bwechat\b\s*[:：]?\s*[a-zA-Z0-9_-]{4,}/gi,
   /\bvx\b\s*[:：]?\s*[a-zA-Z0-9_-]{4,}/gi,
@@ -108,13 +136,9 @@ function createError(code, message) {
   return err;
 }
 
-/**
- * 严格规范 dataMode：普通老师/学生禁止通过前端参数切换或覆盖 dataMode
- */
 function normalizeDataMode(requestedMode, caller) {
   const isRealAdmin = Boolean(caller && caller.isRealAdmin === true && caller.role === ROLES.ADMIN);
   if (!isRealAdmin) {
-    // 非真实管理员一律强制使用其账号绑定的真实模式（默认 real）
     return caller && caller.boundDataMode === DATA_MODES.DEMO ? DATA_MODES.DEMO : DATA_MODES.REAL;
   }
   if (requestedMode === DATA_MODES.DEMO || requestedMode === DATA_MODES.REAL) {
@@ -135,17 +159,11 @@ function assertRole(caller, allowedRoles) {
   }
 }
 
-/**
- * 软删除过滤（删除定位为「误操作的后悔键」）
- */
 function filterActiveRecords(records) {
   if (!Array.isArray(records)) return [];
   return records.filter((item) => item && item.isDeleted !== true);
 }
 
-/**
- * 严格按 dataMode 过滤记录，禁止跨模式关联或推断
- */
 function filterByDataMode(records, dataMode, includeDeleted = false) {
   if (!Array.isArray(records)) return [];
   const mode = dataMode === DATA_MODES.DEMO ? DATA_MODES.DEMO : DATA_MODES.REAL;
@@ -166,12 +184,9 @@ function buildDataModeQuery(extraQuery, dataMode, includeDeleted = false) {
   return query;
 }
 
-/**
- * 账号有效期检查：管理员账号豁免有效期限制（防自锁）
- */
 function isAccountExpired(account, nowMs = Date.now()) {
   if (!account) return true;
-  if (account.role === ROLES.ADMIN) return false; // 管理员永久豁免
+  if (account.role === ROLES.ADMIN) return false;
   if (!account.expiresAt) return false;
   const expiryMs = typeof account.expiresAt === 'number' ? account.expiresAt : Date.parse(account.expiresAt);
   if (Number.isNaN(expiryMs)) return false;
@@ -186,9 +201,6 @@ function isAccountLoginAllowed(account, nowMs = Date.now()) {
   return true;
 }
 
-/**
- * 邀请码防自锁校验：禁止管理员给自己发放/核销覆盖身份的邀请码
- */
 function assertCanIssueOrRedeemInvite({ actor, targetAccountId, targetRole, action = 'issue' }) {
   if (action === 'issue') {
     assertRealAdmin(actor);
@@ -219,12 +231,6 @@ function isInviteCodeValid(invite, nowMs = Date.now()) {
   return true;
 }
 
-/**
- * 账号到期/停用后的在途业务联动：
- * - 剩余课时全部冻结
- * - 未完课的已预约课程全部取消
- * - 已上完的课程正常走完流程（包括 48 小时自动确认消课照常执行）
- */
 function buildDeactivationEffects({ accountId, role, bookings = [], packages = [], nowMs = Date.now() }) {
   const isTargetBooking = (b) => {
     if (!b || b.isDeleted === true) return false;
@@ -249,11 +255,10 @@ function buildDeactivationEffects({ accountId, role, bookings = [], packages = [
   for (const b of bookings) {
     if (!isTargetBooking(b)) continue;
     const isFinished = b.classFinished === true || b.status === BOOKING_STATUS.RECEIPT_PENDING || b.status === BOOKING_STATUS.RECEIPT_SENT;
-    if (b.status === BOOKING_STATUS.COMPLETED || b.status === BOOKING_STATUS.CANCELLED) {
+    if (b.status === BOOKING_STATUS.COMPLETED || b.status === BOOKING_STATUS.CANCELLED || b.status === BOOKING_STATUS.DECLINED) {
       continue;
     }
     if (isFinished) {
-      // 已上完的课程正常走完流程（含 48 小时自动确认消课）
       preservedFinishedBookingIds.push(b.bookingId);
     } else if (b.status === BOOKING_STATUS.PENDING_TEACHER || b.status === BOOKING_STATUS.CONFIRMED) {
       cancelledBookingIds.push(b.bookingId);
@@ -268,9 +273,6 @@ function buildDeactivationEffects({ accountId, role, bookings = [], packages = [
   };
 }
 
-/**
- * 7 天回放有效期计算：统一锚点 = 回执确认发送时间 + 7 天
- */
 function calcReplayExpiry(receiptConfirmedSentAt) {
   if (!receiptConfirmedSentAt) return null;
   const startMs = typeof receiptConfirmedSentAt === 'number'
@@ -286,14 +288,11 @@ function isReplayAccessible(receipt, nowMs = Date.now()) {
   }
   const expiresAt = receipt.replayExpiresAt || calcReplayExpiry(receipt.confirmedSentAt);
   if (!expiresAt || nowMs > expiresAt) {
-    return { accessible: false, reason: '回放权限已过期（自回执确认发送起 7 天）', expiresAt };
+    return { accessible: false, reason: '回放保留 7 天，当前已过有效期', expiresAt };
   }
   return { accessible: true, reason: '', expiresAt };
 }
 
-/**
- * 老师回执全部必填校验
- */
 function validateTeacherReceiptInput(payload) {
   const requiredFields = [
     { key: 'replayUrl', label: '回放链接' },
@@ -320,9 +319,6 @@ function validateTeacherReceiptInput(payload) {
   };
 }
 
-/**
- * 课时包防重复新建校验：同一 (studentId, teacherId, subject) 禁止第二个 active 课时包
- */
 function hasActivePackage(packages, studentId, teacherId, subject, dataMode) {
   return filterByDataMode(packages, dataMode).some(
     (p) =>
@@ -333,13 +329,10 @@ function hasActivePackage(packages, studentId, teacherId, subject, dataMode) {
   );
 }
 
-/**
- * 课时包追加录（管理端展示完整追加记录；学生/老师端只显示总课时数）
- */
 function applyPackageTopUp(pkg, deltaLessons, operatorName, note = '', nowMs = Date.now()) {
   const delta = Number(deltaLessons);
   if (!pkg || pkg.status !== PACKAGE_STATUS.ACTIVE) {
-    throw createError('PACKAGE_NOT_ACTIVE', '仅进行中的课时包支持追加课时');
+    throw createError('PACKAGE_NOT_ACTIVE', '仅进行中的课程包支持追加课时');
   }
   if (!Number.isFinite(delta) || delta <= 0) {
     throw createError('INVALID_DELTA', '追加课时必须为大于 0 的数字');
@@ -356,10 +349,11 @@ function applyPackageTopUp(pkg, deltaLessons, operatorName, note = '', nowMs = D
     afterRemaining: nextRemaining,
     operatorName: operatorName || '管理员',
     note: String(note || ''),
+    undone: false,
     createdAt: nowMs
   };
   return Object.assign({}, pkg, {
-    initialLessons, // 只读原始合同数快照
+    initialLessons,
     totalLessons: nextTotal,
     remainingLessons: nextRemaining,
     appendRecords: [...(Array.isArray(pkg.appendRecords) ? pkg.appendRecords : []), record],
@@ -367,9 +361,29 @@ function applyPackageTopUp(pkg, deltaLessons, operatorName, note = '', nowMs = D
   });
 }
 
-/**
- * 修改剩余课时：总课时按变化量同步调整，保留只读原始合同数 initialLessons 快照
- */
+function undoAppendRecord(pkg, recordId, nowMs = Date.now()) {
+  const records = Array.isArray(pkg && pkg.appendRecords) ? pkg.appendRecords : [];
+  const target = records.find((r) => r.recordId === recordId);
+  if (!target) {
+    throw createError('APPEND_RECORD_NOT_FOUND', '未找到对应的追加记录');
+  }
+  if (target.undone) {
+    throw createError('ALREADY_UNDONE', '该追加记录已撤销');
+  }
+  const delta = Number(target.deltaLessons || 0);
+  const nextTotal = Math.max(0, Number(pkg.totalLessons || 0) - delta);
+  const nextRemaining = Math.max(0, Number(pkg.remainingLessons || 0) - delta);
+  const nextRecords = records.map((r) => (
+    r.recordId === recordId ? Object.assign({}, r, { undone: true, undoneAt: nowMs }) : r
+  ));
+  return Object.assign({}, pkg, {
+    totalLessons: nextTotal,
+    remainingLessons: nextRemaining,
+    appendRecords: nextRecords,
+    updatedAt: nowMs
+  });
+}
+
 function modifyRemainingLessons(pkg, newRemaining, operatorName, note = '', nowMs = Date.now()) {
   const targetRemaining = Number(newRemaining);
   if (!Number.isFinite(targetRemaining) || targetRemaining < 0) {
@@ -380,7 +394,7 @@ function modifyRemainingLessons(pkg, newRemaining, operatorName, note = '', nowM
   const initialLessons = typeof pkg.initialLessons === 'number' ? pkg.initialLessons : Number(pkg.totalLessons || 0);
   const nextTotal = Math.max(0, Number(pkg.totalLessons || 0) + delta);
   const snapshot = {
-    snapshotId: `snap_${nowMs}_${Math.floor(Math.random() * 10000)}`,
+    snapshotId: `change_${nowMs}_${Math.floor(Math.random() * 10000)}`,
     beforeRemaining: currentRemaining,
     afterRemaining: targetRemaining,
     deltaLessons: delta,
@@ -399,9 +413,6 @@ function modifyRemainingLessons(pkg, newRemaining, operatorName, note = '', nowM
   });
 }
 
-/**
- * 试听阶梯限次校验（累计上限 6 次，内部参考口径不对外展示）
- */
 function evaluateTrialEligibility(usedTrialCount) {
   const count = Number(usedTrialCount || 0);
   if (count >= TRIAL_CAP) {
@@ -412,20 +423,106 @@ function evaluateTrialEligibility(usedTrialCount) {
   return { allowed: true, nextIndex, reason: '', internalTier };
 }
 
-/**
- * 独立投诉登记表校验：仅学生端可发起，强制绑定三要素
- */
+function evaluateRegularBookingGate({ converted, regularCredits }) {
+  const credits = Number(regularCredits || 0);
+  if (converted !== true) {
+    return {
+      allowed: false,
+      code: 'REGULAR_NOT_CONVERTED',
+      reason: '该老师尚未将你标记为已转化，暂不可预约正课'
+    };
+  }
+  if (!Number.isFinite(credits) || credits <= 0) {
+    return {
+      allowed: false,
+      code: 'REGULAR_CREDITS_EMPTY',
+      reason: '当前正课课时余额不足，暂不可预约正课'
+    };
+  }
+  return { allowed: true, code: 'OK', reason: '' };
+}
+
+function validateBookingRequest({ type, teacherId, subject, preferredTime, converted, regularCredits, usedTrialCount }) {
+  const reqType = type === BOOKING_REQUEST_TYPES.REGULAR ? BOOKING_REQUEST_TYPES.REGULAR : BOOKING_REQUEST_TYPES.TRIAL;
+  const missing = [];
+  if (!teacherId || !String(teacherId).trim()) missing.push('预约老师');
+  if (!subject || !String(subject).trim()) missing.push('科目');
+  if (!preferredTime || !String(preferredTime).trim()) missing.push('期望时间');
+  if (missing.length > 0) {
+    return { valid: false, code: 'BOOKING_FIELDS_REQUIRED', reason: `请补充：${missing.join('、')}` };
+  }
+  if (reqType === BOOKING_REQUEST_TYPES.REGULAR) {
+    const gate = evaluateRegularBookingGate({ converted, regularCredits });
+    if (!gate.allowed) {
+      return { valid: false, code: gate.code, reason: gate.reason };
+    }
+  } else {
+    const trialCheck = evaluateTrialEligibility(usedTrialCount || 0);
+    if (!trialCheck.allowed) {
+      return { valid: false, code: 'TRIAL_CAP_REACHED', reason: trialCheck.reason };
+    }
+  }
+  return { valid: true, code: 'OK', reason: '', type: reqType };
+}
+
+function validateCompensationRequest(payload) {
+  const studentId = payload && payload.studentId ? String(payload.studentId).trim() : '';
+  const bookingId = payload && payload.bookingId ? String(payload.bookingId).trim() : '';
+  const hours = Number(payload && payload.hours);
+  const reason = payload && payload.reason ? String(payload.reason).trim() : '';
+  const missing = [];
+  if (!studentId) missing.push('关联学生');
+  if (!reason) missing.push('补课原因');
+  if (!Number.isFinite(hours) || hours <= 0) missing.push('申请节数（须大于 0）');
+  return {
+    valid: missing.length === 0,
+    missingFields: missing,
+    normalized: { studentId, bookingId, hours: Number.isFinite(hours) ? hours : 0, reason }
+  };
+}
+
+function validateReceiptConfirmationChoice(caller, payload) {
+  if (!caller || caller.role !== ROLES.STUDENT) {
+    throw createError('STUDENT_ONLY', '回执确认仅支持学生端操作');
+  }
+  const choice = payload && payload.choice === RECEIPT_CHOICES.COMPLAINT
+    ? RECEIPT_CHOICES.COMPLAINT
+    : RECEIPT_CHOICES.NORMAL;
+  const bookingId = payload && payload.bookingId ? String(payload.bookingId).trim() : '';
+  const receiptId = payload && payload.receiptId ? String(payload.receiptId).trim() : '';
+  const teacherId = payload && payload.teacherId ? String(payload.teacherId).trim() : '';
+  const issueDescription = payload && payload.issueDescription ? String(payload.issueDescription).trim() : '';
+
+  if (!bookingId) {
+    return { valid: false, missingFields: ['具体课程'], choice };
+  }
+  if (choice === RECEIPT_CHOICES.COMPLAINT) {
+    const missing = [];
+    if (!teacherId) missing.push('具体老师');
+    if (!issueDescription) missing.push('投诉建议内容');
+    if (missing.length > 0) {
+      return { valid: false, missingFields: missing, choice };
+    }
+  }
+  return {
+    valid: true,
+    missingFields: [],
+    choice,
+    normalized: { bookingId, receiptId, teacherId, issueDescription }
+  };
+}
+
 function validateComplaintInput(caller, payload) {
   if (!caller || caller.role !== ROLES.STUDENT) {
-    throw createError('STUDENT_ONLY', '投诉仅支持从学生端发起');
+    throw createError('STUDENT_ONLY', '投诉建议仅支持从学生端发起');
   }
   const bookingId = payload && payload.bookingId ? String(payload.bookingId).trim() : '';
   const teacherId = payload && payload.teacherId ? String(payload.teacherId).trim() : '';
   const issueDescription = payload && payload.issueDescription ? String(payload.issueDescription).trim() : '';
   const missing = [];
-  if (!bookingId) missing.push('具体课程（约课记录）');
-  if (!teacherId) missing.push('具体老师（约课老师）');
-  if (!issueDescription) missing.push('具体问题（矛盾问题）');
+  if (!bookingId) missing.push('具体课程');
+  if (!teacherId) missing.push('具体老师');
+  if (!issueDescription) missing.push('具体问题');
   return {
     valid: missing.length === 0,
     missingFields: missing,
@@ -433,9 +530,109 @@ function validateComplaintInput(caller, payload) {
   };
 }
 
-/**
- * 外链跳转策略解析：腾讯会议回放直跳优先（P1），受限时走 16:9 封面卡片 + 底部复制弹窗（P2）
- */
+function isValidHttpsUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return false;
+  return /^https:\/\/[a-zA-Z0-9.-]+(?:\:[0-9]+)?(?:\/[^\s]*)?$/.test(url);
+}
+
+function validateTeacherShowcase(profile = {}) {
+  const errors = [];
+  const videosRaw = Array.isArray(profile.videos) ? profile.videos : [];
+  const normalizedVideos = [];
+
+  for (let i = 0; i < videosRaw.length; i += 1) {
+    const v = videosRaw[i] || {};
+    const url = String(v.url || '').trim();
+    const title = String(v.title || '').trim() || `试讲视频 ${i + 1}`;
+    if (!url) continue;
+    if (!isValidHttpsUrl(url)) {
+      errors.push(`第 ${i + 1} 条关联试讲视频链接须以 https:// 开头`);
+      continue;
+    }
+    normalizedVideos.push({
+      id: v.id || `vid_${Date.now()}_${i}`,
+      title,
+      url,
+      addedAt: v.addedAt || new Date().toISOString().slice(0, 10)
+    });
+  }
+
+  const avatar = String(profile.avatar || '').trim();
+  const portrait = String(profile.portrait || '').trim();
+  if (avatar && !isValidHttpsUrl(avatar) && !avatar.startsWith('cloud://')) {
+    errors.push('头像地址格式无效');
+  }
+  if (portrait && !isValidHttpsUrl(portrait) && !portrait.startsWith('cloud://')) {
+    errors.push('形象照地址格式无效');
+  }
+
+  const highlights = Array.isArray(profile.highlights)
+    ? profile.highlights.map((x) => String(x || '').trim()).filter(Boolean)
+    : [];
+
+  const casesRaw = Array.isArray(profile.cases) ? profile.cases : [];
+  const cases = casesRaw
+    .map((c) => ({
+      studentTag: String(c && c.studentTag ? c.studentTag : '').trim(),
+      period: String(c && c.period ? c.period : '').trim(),
+      outcome: String(c && c.outcome ? c.outcome : '').trim()
+    }))
+    .filter((c) => c.studentTag || c.outcome);
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    normalized: {
+      education: String(profile.education || '').trim(),
+      experienceSummary: String(profile.experienceSummary || '').trim(),
+      teachingStyle: String(profile.teachingStyle || '').trim(),
+      highlights,
+      cases,
+      availableSlots: String(profile.availableSlots || '').trim(),
+      avatar,
+      portrait,
+      videos: normalizedVideos
+    }
+  };
+}
+
+function canTransitionPool(fromPool, toPool) {
+  const validPools = Object.values(CLASSIFICATION_POOLS);
+  return validPools.includes(fromPool) && validPools.includes(toPool) && fromPool !== toPool;
+}
+
+function buildChangeDiff(before = null, after = null) {
+  const prev = before && typeof before === 'object' ? before : {};
+  const next = after && typeof after === 'object' ? after : {};
+  const keys = Array.from(new Set([...Object.keys(prev), ...Object.keys(next)]));
+  const diff = [];
+  for (const key of keys) {
+    const a = prev[key];
+    const b = next[key];
+    if (JSON.stringify(a) !== JSON.stringify(b)) {
+      diff.push({ field: key, before: a === undefined ? null : a, after: b === undefined ? null : b });
+    }
+  }
+  return diff;
+}
+
+function formatCsvWithBom(headers = [], rows = []) {
+  const escapeCell = (value) => {
+    const str = value === undefined || value === null ? '' : String(value);
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  const lines = [];
+  lines.push(headers.map(escapeCell).join(','));
+  for (const row of rows) {
+    lines.push((Array.isArray(row) ? row : []).map(escapeCell).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n');
+}
+
 function resolveVideoJumpStrategy(rawUrl, allowlist = VIDEO_PLATFORM_ALLOWLIST) {
   const url = String(rawUrl || '').trim();
   if (!url) {
@@ -465,9 +662,6 @@ function resolveVideoJumpStrategy(rawUrl, allowlist = VIDEO_PLATFORM_ALLOWLIST) 
   };
 }
 
-/**
- * 敏感词与联系方式脱敏校验
- */
 function checkSensitiveWords(text) {
   const raw = String(text || '');
   const hits = [];
@@ -491,9 +685,6 @@ function maskContactInfo(text) {
   return out;
 }
 
-/**
- * 统一对外响应脱敏：剔除内部参考价、内部评级、追加记录明细及敏感字段
- */
 function sanitizeForClient(doc, targetRole) {
   if (!doc || typeof doc !== 'object') return doc;
   const copy = Object.assign({}, doc);
@@ -505,7 +696,7 @@ function sanitizeForClient(doc, targetRole) {
     delete copy.internalGrade;
     delete copy.internalNote;
     delete copy.internalTier;
-    delete copy.appendRecords; // 学生端与老师端只显示总课时数，不展示追加记录明细
+    delete copy.appendRecords;
     delete copy.changeSnapshots;
     delete copy.isDeleted;
   }
@@ -517,10 +708,7 @@ function sanitizeListForClient(list, targetRole) {
   return list.map((item) => sanitizeForClient(item, targetRole));
 }
 
-/**
- * 统一操作日志构建（独立操作记录总览不含「原因备注」列）
- */
-function buildOperationLog({ actor, action, targetType, targetId, dataMode, before = null, after = null, nowMs = Date.now() }) {
+function buildOperationLog({ actor, action, targetType, targetId, dataMode, before = null, after = null, undoable = false, nowMs = Date.now() }) {
   return {
     logId: `log_${nowMs}_${Math.floor(Math.random() * 10000)}`,
     dataMode: dataMode === DATA_MODES.DEMO ? DATA_MODES.DEMO : DATA_MODES.REAL,
@@ -532,13 +720,13 @@ function buildOperationLog({ actor, action, targetType, targetId, dataMode, befo
     targetId: String(targetId || ''),
     beforeSummary: before,
     afterSummary: after,
+    changeDiff: buildChangeDiff(before, after),
+    undoable: Boolean(undoable),
+    undone: false,
     createdAt: nowMs
   };
 }
 
-/**
- * 空态提示文案（企微二维码 / 形象照）
- */
 function buildEmptyStatePrompt(type, name = '') {
   if (type === 'avatar') {
     return {
@@ -548,7 +736,7 @@ function buildEmptyStatePrompt(type, name = '') {
   }
   if (type === 'wecom_qr') {
     return {
-      tip: '企微 3 人群二维码待上传，请先复制对接暗号联系教务'
+      tip: '企微群二维码待上传，请先复制对接暗号联系教务'
     };
   }
   return { tip: '暂无内容' };
@@ -557,10 +745,16 @@ function buildEmptyStatePrompt(type, name = '') {
 module.exports = {
   APP_VERSION,
   DATA_MODES,
+  CLASSIFICATION_POOLS,
+  POOL_LABELS,
   ROLES,
   PACKAGE_STATUS,
   BOOKING_STATUS,
+  BOOKING_REQUEST_TYPES,
+  RECEIPT_CHOICES,
   COMPLAINT_STATUS,
+  COMPENSATION_STATUS,
+  CONVERSION_STATUS,
   TEACHER_LEVELS,
   DAY_MS,
   HOUR_MS,
@@ -586,9 +780,19 @@ module.exports = {
   validateTeacherReceiptInput,
   hasActivePackage,
   applyPackageTopUp,
+  undoAppendRecord,
   modifyRemainingLessons,
   evaluateTrialEligibility,
+  evaluateRegularBookingGate,
+  validateBookingRequest,
+  validateCompensationRequest,
+  validateReceiptConfirmationChoice,
   validateComplaintInput,
+  isValidHttpsUrl,
+  validateTeacherShowcase,
+  canTransitionPool,
+  buildChangeDiff,
+  formatCsvWithBom,
   resolveVideoJumpStrategy,
   checkSensitiveWords,
   maskContactInfo,

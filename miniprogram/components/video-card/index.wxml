@@ -3,16 +3,16 @@
     <view class="vc-overlay">
       <view class="vc-play">▶</view>
       <view class="vc-title">{{title || '试讲 / 课堂回放'}}</view>
-      <view class="vc-sub">{{platformName}} · 点击观看（不展示裸链接）</view>
+      <view class="vc-sub">{{platformName}} · 点击获取观看方式</view>
     </view>
   </view>
 </view>
 <view wx:if="{{showCopySheet}}" class="vc-sheet-mask" bindtap="closeSheet">
   <view class="vc-sheet" catchtap="noop">
     <view class="card-title">{{platformName}} · 观看方式</view>
-    <view class="muted" style="margin-bottom:20rpx;">当前平台受限或待真机直跳核验，请一键复制链接与提取码后前往打开。</view>
-    <button class="btn-primary" bindtap="copyLink" style="margin-bottom:16rpx;">一键复制观看链接</button>
-    <button wx:if="{{extractCode}}" class="btn-ghost" bindtap="copyCode" style="margin-bottom:16rpx;">复制提取码：{{extractCode}}</button>
+    <view class="muted" style="margin-bottom:20rpx;">点击复制观看链接与提取码后，前往对应应用打开。</view>
+    <button class="btn-primary" bindtap="copyLink" style="margin-bottom:14rpx;">复制观看链接</button>
+    <button wx:if="{{extractCode}}" class="btn-ghost" bindtap="copyCode" style="margin-bottom:14rpx;">复制提取码：{{extractCode}}</button>
     <button class="btn-ghost" bindtap="closeSheet">关闭</button>
   </view>
 </view>

@@ -52,7 +52,7 @@ exports.main = async (event = {}) => {
       const { studentId, teacherId, subject, initialLessons } = event;
       const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ studentId, teacherId, subject }, dataMode)).get();
       if (h.hasActivePackage(pkgRes.data || [], studentId, teacherId, subject, dataMode)) {
-        return { ok: false, code: 'DUPLICATE_ACTIVE_PACKAGE', error: '同一学生+教师+科目已存在进行中的课时包，请使用追加录（追加课时）' };
+        return { ok: false, code: 'DUPLICATE_ACTIVE_PACKAGE', error: '同一学生+老师+科目已存在进行中的课程包，请使用追加课时' };
       }
       const lessons = Number(initialLessons || 0);
       const now = Date.now();
@@ -81,7 +81,8 @@ exports.main = async (event = {}) => {
           targetType: 'lessonPackage',
           targetId: pkg.packageId,
           dataMode,
-          after: { studentId, teacherId, subject, initialLessons: lessons }
+          after: { studentId, teacherId, subject, initialLessons: lessons },
+          undoable: true
         })
       });
       return { ok: true, data: pkg };
@@ -91,7 +92,7 @@ exports.main = async (event = {}) => {
       h.assertRealAdmin(caller);
       const { packageId, deltaLessons, note } = event;
       const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
-      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课时包' };
+      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课程包' };
       const current = pkgRes.data[0];
       const updated = h.applyPackageTopUp(current, deltaLessons, caller.name, note);
       await db.collection('lessonPackages').doc(current._id).update({
@@ -111,6 +112,36 @@ exports.main = async (event = {}) => {
           targetId: packageId,
           dataMode,
           before: { totalLessons: current.totalLessons, remainingLessons: current.remainingLessons },
+          after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons },
+          undoable: true
+        })
+      });
+      return { ok: true, data: updated };
+    }
+
+    if (action === 'undoAppendRecord') {
+      h.assertRealAdmin(caller);
+      const { packageId, recordId } = event;
+      const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
+      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课程包' };
+      const current = pkgRes.data[0];
+      const updated = h.undoAppendRecord(current, recordId);
+      await db.collection('lessonPackages').doc(current._id).update({
+        data: {
+          totalLessons: updated.totalLessons,
+          remainingLessons: updated.remainingLessons,
+          appendRecords: updated.appendRecords,
+          updatedAt: updated.updatedAt
+        }
+      });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'package_append_undo',
+          targetType: 'lessonPackage',
+          targetId: packageId,
+          dataMode,
+          before: { totalLessons: current.totalLessons, remainingLessons: current.remainingLessons },
           after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons }
         })
       });
@@ -121,7 +152,7 @@ exports.main = async (event = {}) => {
       h.assertRealAdmin(caller);
       const { packageId, newRemaining, note } = event;
       const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
-      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课时包' };
+      if (!pkgRes.data || pkgRes.data.length === 0) return { ok: false, error: '未找到课程包' };
       const current = pkgRes.data[0];
       const updated = h.modifyRemainingLessons(current, newRemaining, caller.name, note);
       await db.collection('lessonPackages').doc(current._id).update({
@@ -141,10 +172,32 @@ exports.main = async (event = {}) => {
           targetId: packageId,
           dataMode,
           before: { totalLessons: current.totalLessons, remainingLessons: current.remainingLessons },
-          after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons }
+          after: { totalLessons: updated.totalLessons, remainingLessons: updated.remainingLessons },
+          undoable: true
         })
       });
       return { ok: true, data: updated };
+    }
+
+    if (action === 'deletePackage') {
+      h.assertRealAdmin(caller);
+      const packageId = String(event.packageId || '').trim();
+      const res = await db.collection('lessonPackages').where(h.buildDataModeQuery({ packageId }, dataMode)).limit(1).get();
+      if (!res.data || res.data.length === 0) return { ok: false, error: '未找到课程包' };
+      await db.collection('lessonPackages').doc(res.data[0]._id).update({ data: { isDeleted: true, deletedAt: Date.now() } });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'package_delete',
+          targetType: 'lessonPackage',
+          targetId: packageId,
+          dataMode,
+          before: { isDeleted: false },
+          after: { isDeleted: true },
+          undoable: true
+        })
+      });
+      return { ok: true, data: { packageId, isDeleted: true } };
     }
 
     if (action === 'softDeleteStudent') {
@@ -156,11 +209,13 @@ exports.main = async (event = {}) => {
       await db.collection('operationHistory').add({
         data: h.buildOperationLog({
           actor: caller,
-          action: 'student_regret_delete',
+          action: 'student_delete',
           targetType: 'student',
           targetId: studentId,
           dataMode,
-          after: { isDeleted: true }
+          before: { isDeleted: false },
+          after: { isDeleted: true },
+          undoable: true
         })
       });
       return { ok: true, data: { studentId, isDeleted: true } };
