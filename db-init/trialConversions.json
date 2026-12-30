@@ -1,0 +1,20 @@
+[
+  {
+    "teacherId": "tch_demo_001",
+    "studentId": "stu_demo_001",
+    "converted": true,
+    "conversionStatus": "converted",
+    "dataMode": "demo",
+    "classificationPool": "demo",
+    "isDeleted": false
+  },
+  {
+    "teacherId": "tch_demo_001",
+    "studentId": "stu_demo_002",
+    "converted": false,
+    "conversionStatus": "following",
+    "dataMode": "demo",
+    "classificationPool": "demo",
+    "isDeleted": false
+  }
+]

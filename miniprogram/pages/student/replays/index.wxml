@@ -1,11 +1,5 @@
+<view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav">
-    <view class="quick-nav-item" bindtap="goTeachers">约课</view>
-    <view class="quick-nav-item" bindtap="goCourses">课程</view>
-    <view class="quick-nav-item quick-nav-active">回放</view>
-    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
-  </view>
-
   <view class="card">
     <view class="card-title">课堂回放</view>
     <view class="muted">回放保留 7 天，点击封面卡片获取观看链接与提取码。</view>
@@ -15,9 +9,10 @@
   <view wx:for="{{items}}" wx:key="bookingId" class="card">
     <view class="row-between">
       <text style="font-weight:700;color:#12263A;">{{item.subject || '课堂回放'}}</text>
-      <text class="pill pill-teal">回放保留 7 天</text>
+      <text class="pill {{item.expired ? 'pill-amber' : 'pill-teal'}}">{{item.replayStatusLabel}}</text>
     </view>
-    <video-card title="{{item.subject || '课堂回放'}}" url="{{item.replayUrl}}" extract-code="{{item.replayExtractCode || ''}}" platform-name="课堂回放" />
+    <view wx:if="{{item.expired}}" class="muted" style="margin-top:10rpx;">该课堂回放已超过 7 天保留期，无法复制或观看链接。</view>
+    <video-card wx:else title="{{item.subject || '课堂回放'}}" url="{{item.replayUrl}}" extract-code="{{item.replayExtractCode || ''}}" platform-name="课堂回放" />
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="replays" />

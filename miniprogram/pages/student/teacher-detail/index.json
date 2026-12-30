@@ -3,6 +3,7 @@
   "usingComponents": {
     "view-switcher": "/components/view-switcher/index",
     "video-card": "/components/video-card/index",
-    "avatar-empty": "/components/avatar-empty/index"
+    "avatar-empty": "/components/avatar-empty/index",
+    "role-tabbar": "/components/role-tabbar/index"
   }
 }

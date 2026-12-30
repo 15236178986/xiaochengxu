@@ -1,11 +1,16 @@
-<view class="page-wrap">
-
-  <view class="card"><view class="card-title">课堂回执记录（{{receipts.length}}）</view><view class="muted">回放有效期按「回执确认发送时间 + 7 天」起算</view></view>
-  <view wx:for="{{receipts}}" wx:key="receiptId" class="card">
-    <view class="card-title">{{item.classInfo}}</view>
-    <view class="muted">日期：{{item.classDate}} · 时长：{{item.durationMinutes}} 分钟</view>
-    <view class="muted">反馈：{{item.classFeedback}}</view>
-  </view>
-
-</view>
 <view-switcher />
+<view class="page-wrap">
+  <view class="card"><view class="card-title">课堂回执记录（{{receipts.length}}）</view><view class="muted">回放有效期按「回执确认发送时间 + 7 天」起算</view></view>
+  <view wx:if="{{receipts.length === 0}}" class="empty-box">暂无课堂回执记录</view>
+  <view wx:for="{{receipts}}" wx:key="receiptId" class="card">
+    <view class="row-between">
+      <view class="card-title" style="margin:0;">{{item.classInfo || item.subject || '课堂回执'}}</view>
+      <text class="pill {{item.replayExpired ? 'pill-amber' : 'pill-teal'}}">{{item.replayStatusLabel}}</text>
+    </view>
+    <view class="muted" style="margin-top:6rpx;">日期：{{item.classDate || '—'}} · 时长：{{item.durationMinutes || 0}} 分钟</view>
+    <view class="muted">反馈：{{item.classFeedback || '—'}}</view>
+    <view wx:if="{{item.replayUrl}}" class="muted" style="margin-top:6rpx;">回放链接：{{item.replayUrl}}</view>
+    <view wx:if="{{item.replayExtractCode}}" class="muted">提取码：{{item.replayExtractCode}}</view>
+  </view>
+</view>
+<role-tabbar role="admin" active="teachers" />

@@ -8,17 +8,21 @@ const db = cloud.database();
 
 exports.main = async (event = {}) => {
   const { action } = event;
-  const caller = event.__testCaller || { role: h.ROLES.ADMIN, isRealAdmin: true, accountId: 'adm_demo_001', name: '管理员' };
+  const caller = await h.resolveCallerContext(cloud, db, event);
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
     if (action === 'listTeachers') {
       const tab = event.tab === 'review' ? 'review' : 'normal';
       const query = h.buildDataModeQuery({}, dataMode);
-      const res = await db.collection('teachers').where(query).get();
+      const [res, bkgRes] = await Promise.all([
+        db.collection('teachers').where(query).get(),
+        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get()
+      ]);
+      const allBookings = (bkgRes.data || []).filter((b) => b.isDeleted !== true);
       let list = res.data || [];
       if (caller.role === h.ROLES.STUDENT) {
-        list = list.filter((t) => t.status === 'published');
+        list = list.filter((t) => t.status === 'published' && t.listed !== false);
       } else if (tab === 'review') {
         list = list.filter((t) => t.status === 'pending_review' || t.reviewStatus === 'pending');
       } else {
@@ -35,6 +39,9 @@ exports.main = async (event = {}) => {
         ok: true,
         dataMode,
         data: h.sanitizeListForClient(list, caller.role).map((t) => Object.assign({}, t, {
+          level: t.level || t.internalLevel || 'B',
+          giftQuota: t.giftQuota !== undefined ? t.giftQuota : (t.giftQuotaHours || 0),
+          pendingReceipts: allBookings.filter((b) => b.teacherId === t.teacherId && b.status === 'confirmed').length,
           videoStrategy: h.resolveVideoJumpStrategy(t.trialVideoUrl || (t.videos && t.videos[0] && t.videos[0].url)),
           avatarFallback: h.buildEmptyStatePrompt('avatar', t.name),
           wecomEmpty: h.buildEmptyStatePrompt('wecom_qr')
@@ -45,27 +52,45 @@ exports.main = async (event = {}) => {
     if (action === 'updateTeacherStatus') {
       h.assertRealAdmin(caller);
       const teacherId = String(event.teacherId || '').trim();
-      const status = event.status;
-      if (!['published', 'hidden', 'disabled', 'pending_review'].includes(status)) {
+      const hasStatus = event.status !== undefined && event.status !== null && String(event.status).trim() !== '';
+      const hasListed = event.listed !== undefined;
+      if (!hasStatus && !hasListed) {
+        return { ok: false, error: '缺少要更新的状态或上架字段' };
+      }
+      if (hasStatus && !['published', 'hidden', 'disabled', 'pending_review', 'rejected'].includes(event.status)) {
         return { ok: false, error: '无效的教师状态' };
       }
       const res = await db.collection('teachers').where(h.buildDataModeQuery({ teacherId }, dataMode)).limit(1).get();
       if (!res.data || res.data.length === 0) return { ok: false, error: '未找到老师' };
       const tch = res.data[0];
-      await db.collection('teachers').doc(tch._id).update({ data: { status, updatedAt: Date.now() } });
+      const patch = { updatedAt: Date.now() };
+      const before = {};
+      const after = {};
+      if (hasStatus) {
+        patch.status = event.status;
+        patch.reviewStatus = event.status === 'published' ? 'approved' : (event.status === 'pending_review' ? 'pending' : (tch.reviewStatus || 'approved'));
+        before.status = tch.status;
+        after.status = event.status;
+      }
+      if (hasListed) {
+        patch.listed = Boolean(event.listed);
+        before.listed = tch.listed !== undefined ? tch.listed : true;
+        after.listed = patch.listed;
+      }
+      await db.collection('teachers').doc(tch._id).update({ data: patch });
       await db.collection('operationHistory').add({
         data: h.buildOperationLog({
           actor: caller,
-          action: `teacher_status_${status}`,
+          action: hasStatus ? `teacher_status_${event.status}` : 'teacher_listed_update',
           targetType: 'teacher',
           targetId: teacherId,
           dataMode,
-          before: { status: tch.status },
-          after: { status },
+          before,
+          after,
           undoable: true
         })
       });
-      return { ok: true, data: { teacherId, status } };
+      return { ok: true, data: Object.assign({ teacherId }, after) };
     }
 
     if (action === 'updateTeacherLevel') {
@@ -76,7 +101,7 @@ exports.main = async (event = {}) => {
       const res = await db.collection('teachers').where(h.buildDataModeQuery({ teacherId }, dataMode)).limit(1).get();
       if (!res.data || res.data.length === 0) return { ok: false, error: '未找到老师' };
       const tch = res.data[0];
-      await db.collection('teachers').doc(tch._id).update({ data: { internalLevel: level, updatedAt: Date.now() } });
+      await db.collection('teachers').doc(tch._id).update({ data: { internalLevel: level, level, updatedAt: Date.now() } });
       await db.collection('operationHistory').add({
         data: h.buildOperationLog({
           actor: caller,
@@ -84,23 +109,24 @@ exports.main = async (event = {}) => {
           targetType: 'teacher',
           targetId: teacherId,
           dataMode,
-          before: { internalLevel: tch.internalLevel },
-          after: { internalLevel: level },
+          before: { internalLevel: tch.internalLevel || tch.level || '', level: tch.level || tch.internalLevel || '' },
+          after: { internalLevel: level, level },
           undoable: true
         })
       });
-      return { ok: true, data: { teacherId, internalLevel: level } };
+      return { ok: true, data: { teacherId, internalLevel: level, level } };
     }
 
     if (action === 'setGiftQuota') {
       h.assertRealAdmin(caller);
       const teacherId = String(event.teacherId || '').trim();
-      const giftQuotaHours = Number(event.giftQuotaHours);
+      const rawQuota = event.giftQuotaHours !== undefined ? event.giftQuotaHours : event.giftQuota;
+      const giftQuotaHours = Number(rawQuota);
       if (!Number.isFinite(giftQuotaHours) || giftQuotaHours < 0) return { ok: false, error: '赠课额度须为非负数字' };
       const res = await db.collection('teachers').where(h.buildDataModeQuery({ teacherId }, dataMode)).limit(1).get();
       if (!res.data || res.data.length === 0) return { ok: false, error: '未找到老师' };
       const tch = res.data[0];
-      await db.collection('teachers').doc(tch._id).update({ data: { giftQuotaHours, updatedAt: Date.now() } });
+      await db.collection('teachers').doc(tch._id).update({ data: { giftQuotaHours, giftQuota: giftQuotaHours, updatedAt: Date.now() } });
       await db.collection('operationHistory').add({
         data: h.buildOperationLog({
           actor: caller,
@@ -108,12 +134,12 @@ exports.main = async (event = {}) => {
           targetType: 'teacher',
           targetId: teacherId,
           dataMode,
-          before: { giftQuotaHours: tch.giftQuotaHours },
-          after: { giftQuotaHours },
+          before: { giftQuotaHours: tch.giftQuotaHours || tch.giftQuota || 0, giftQuota: tch.giftQuota || tch.giftQuotaHours || 0 },
+          after: { giftQuotaHours, giftQuota: giftQuotaHours },
           undoable: true
         })
       });
-      return { ok: true, data: { teacherId, giftQuotaHours } };
+      return { ok: true, data: { teacherId, giftQuotaHours, giftQuota: giftQuotaHours } };
     }
 
     if (action === 'updateTeacherProfile') {
@@ -203,6 +229,7 @@ exports.main = async (event = {}) => {
         teacherId: caller.role === h.ROLES.TEACHER ? caller.accountId : String(event.teacherId || caller.accountId),
         teacherName: caller.name || '老师',
         studentId: check.normalized.studentId,
+        studentName: String(event.studentName || '').trim(),
         bookingId: check.normalized.bookingId,
         hours: check.normalized.hours,
         reason: check.normalized.reason,
@@ -304,6 +331,8 @@ exports.main = async (event = {}) => {
         ok: true,
         data: {
           teacher: Object.assign({}, tch, {
+            level: tch.level || tch.internalLevel || 'B',
+            giftQuota: tch.giftQuota !== undefined ? tch.giftQuota : (tch.giftQuotaHours || 0),
             videoStrategy: h.resolveVideoJumpStrategy(tch.trialVideoUrl || (tch.videos && tch.videos[0] && tch.videos[0].url)),
             avatarFallback: h.buildEmptyStatePrompt('avatar', tch.name),
             wecomEmpty: h.buildEmptyStatePrompt('wecom_qr')

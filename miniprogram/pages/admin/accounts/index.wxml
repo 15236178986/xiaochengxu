@@ -1,27 +1,38 @@
-<view class="page-wrap">
-
-  <view class="tab-bar">
-    <view class="tab-item {{activeRole === 'teacher' ? 'tab-item-active' : ''}}" data-role="teacher" bindtap="switchRole">老师账号</view>
-    <view class="tab-item {{activeRole === 'student' ? 'tab-item-active' : ''}}" data-role="student" bindtap="switchRole">学生账号</view>
-  </view>
-  <view class="card row-between">
-    <view>
-      <view class="card-title" style="margin:0;">邀请码管理</view>
-      <view class="muted">支持设置有效期与作废重发，管理员豁免有效期且防自锁</view>
-    </view>
-    <button class="btn-primary" bindtap="issueInvite">发放邀请码</button>
-  </view>
-  <view wx:for="{{list}}" wx:key="accountId" class="card" bindtap="openDetail" data-id="{{item.accountId}}">
-    <view class="row-between">
-      <text class="card-title" style="margin:0;">{{item.name}}</text>
-      <text class="badge {{item.loginAllowed ? 'badge-ok' : ''}}">{{item.loginAllowed ? '可登录' : '已停用/过期'}}</text>
-    </view>
-    <view class="row-gap" style="margin-top:16rpx;">
-      <button class="btn-ghost" catchtap="renewAccount" data-id="{{item.accountId}}">手动续期</button>
-      <button class="btn-ghost" catchtap="disableAccount" data-id="{{item.accountId}}">停用</button>
-      <button class="btn-danger" catchtap="softDeleteAccount" data-id="{{item.accountId}}">删除</button>
-    </view>
-  </view>
-
-</view>
 <view-switcher />
+<view class="page-wrap">
+  <view class="card card-compact">
+    <view class="row-between">
+      <text style="font-weight:700;color:#12263A;">签发邀请码</text>
+      <view class="row-gap">
+        <button class="btn-primary btn-sm" data-role="teacher" bindtap="issueInvite">老师码</button>
+        <button class="btn-slate btn-sm" data-role="student" bindtap="issueInvite">学生码</button>
+      </view>
+    </view>
+    <view wx:if="{{lastInviteCode}}" class="row-between" style="margin-top:10rpx;background:#F8FAFC;padding:10rpx 14rpx;border-radius:10rpx;">
+      <text class="muted">最新邀请码：{{lastInviteCode}}</text>
+      <button class="btn-ghost btn-sm" bindtap="copyInviteCode">复制</button>
+    </view>
+  </view>
+
+  <view class="card card-compact">
+    <input class="input-box" placeholder="搜索姓名或编号" value="{{keyword}}" bindinput="onSearch" />
+    <view class="row-gap" style="margin-top:14rpx;">
+      <text class="pill {{roleFilter === 'all' ? 'pill-teal' : 'pill-gray'}}" data-role="all" bindtap="onRoleFilter">全部</text>
+      <text class="pill {{roleFilter === 'teacher' ? 'pill-teal' : 'pill-gray'}}" data-role="teacher" bindtap="onRoleFilter">老师</text>
+      <text class="pill {{roleFilter === 'student' ? 'pill-teal' : 'pill-gray'}}" data-role="student" bindtap="onRoleFilter">学生</text>
+      <text class="pill {{roleFilter === 'disabled' ? 'pill-amber' : 'pill-gray'}}" data-role="disabled" bindtap="onRoleFilter">已停用</text>
+    </view>
+  </view>
+
+  <view wx:if="{{filtered.length === 0}}" class="empty-box">暂无匹配账号</view>
+  <view wx:for="{{filtered}}" wx:key="accountId" class="card card-compact" data-id="{{item.accountId}}" bindtap="openDetail">
+    <view class="row-between">
+      <view>
+        <view style="font-weight:700;color:#12263A;">{{item.name || item.accountId}}</view>
+        <view class="muted">{{item.roleLabel}} · {{item.accountId}} · {{item.expiryLabel}}</view>
+      </view>
+      <text class="pill {{item.status === 'active' ? 'pill-teal' : 'pill-amber'}}">{{item.status === 'active' ? '正常' : '已停用'}}</text>
+    </view>
+  </view>
+</view>
+<role-tabbar role="admin" active="accounts" />

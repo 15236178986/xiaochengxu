@@ -3,30 +3,24 @@ Component({
   properties: {
     title: { type: String, value: '' },
     url: { type: String, value: '' },
-    extractCode: { type: String, value: '' }
+    extractCode: { type: String, value: '' },
+    platformName: { type: String, value: '' }
   },
   data: {
-    platformName: '外部视频平台',
+    displayPlatform: '外部视频平台',
     strategyMode: 'cover_copy_sheet',
     showCopySheet: false
   },
   observers: {
     url(val) {
       const s = h.resolveVideoJumpStrategy(val);
-      this.setData({ platformName: s.platform, strategyMode: s.mode });
+      this.setData({ displayPlatform: this.properties.platformName || s.platform, strategyMode: s.mode });
     }
   },
   methods: {
     onTapCard() {
       if (!this.properties.url) {
         wx.showToast({ title: '暂无可用回放', icon: 'none' });
-        return;
-      }
-      if (this.data.strategyMode === 'direct_jump') {
-        wx.navigateTo({
-          url: '/pages/common/webview',
-          fail: () => this.setData({ showCopySheet: true })
-        });
         return;
       }
       this.setData({ showCopySheet: true });

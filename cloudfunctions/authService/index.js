@@ -7,29 +7,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 async function getCallerContext(event) {
-  const { OPENID } = cloud.getWXContext();
-  const res = await db.collection('accounts').where({ openidHash: OPENID || '', isDeleted: false }).limit(1).get();
-  if (res.data && res.data.length > 0) {
-    const acc = res.data[0];
-    return {
-      accountId: acc.accountId,
-      name: acc.name,
-      role: acc.role,
-      isRealAdmin: acc.role === h.ROLES.ADMIN && acc.isRealAdmin === true,
-      boundDataMode: acc.dataMode || h.DATA_MODES.REAL,
-      status: acc.status,
-      expiresAt: acc.expiresAt
-    };
-  }
-  return event && event.__testCaller ? event.__testCaller : {
-    accountId: 'guest',
-    name: '访客',
-    role: h.ROLES.STUDENT,
-    isRealAdmin: false,
-    boundDataMode: h.DATA_MODES.REAL,
-    status: 'active',
-    expiresAt: null
-  };
+  return h.resolveCallerContext(cloud, db, event);
 }
 
 exports.main = async (event = {}) => {
@@ -46,6 +24,12 @@ exports.main = async (event = {}) => {
         isRealAdmin: caller.isRealAdmin,
         role: caller.role,
         name: caller.name,
+        userId: caller.accountId || '',
+        accountId: caller.accountId || '',
+        teacherId: caller.teacherId || (caller.role === h.ROLES.TEACHER ? caller.accountId : ''),
+        studentId: caller.studentId || (caller.role === h.ROLES.STUDENT ? caller.accountId : ''),
+        status: caller.status || 'active',
+        expiresAt: caller.expiresAt || null,
         loginAllowed: h.isAccountLoginAllowed(caller),
         videoPlatformAllowlist: h.VIDEO_PLATFORM_ALLOWLIST
       };

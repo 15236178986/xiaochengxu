@@ -1,21 +1,15 @@
+<view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav">
-    <view class="quick-nav-item" bindtap="goTeachers">约课</view>
-    <view class="quick-nav-item quick-nav-active">课程</view>
-    <view class="quick-nav-item" bindtap="goReplays">回放</view>
-    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
-  </view>
-
   <view class="card">
     <view class="card-title">我的课程</view>
-    <view class="muted">展示已匹配正课老师及当前课时情况</view>
+    <view class="muted">展示已匹配正课老师及当前课时情况 · 补偿试课额度：{{compensationCredits}} 节</view>
   </view>
 
   <view wx:if="{{courses.length === 0}}" class="empty-box">暂无已匹配的正课老师</view>
   <view wx:for="{{courses}}" wx:key="packageId" class="card">
     <view class="row-between">
       <view style="font-weight:700;color:#12263A;">{{item.subject}} · {{item.teacherName || item.teacherId}}</view>
-      <text class="pill pill-teal">正式学员</text>
+      <text class="pill {{item.canBook ? 'pill-teal' : 'pill-amber'}}">{{item.badgeText}}</text>
     </view>
     <view class="metric-grid-4">
       <view class="metric-cell">
@@ -35,7 +29,23 @@
         <view class="metric-label">剩余课时</view>
       </view>
     </view>
-    <button class="btn-primary btn-sm" data-item="{{item}}" bindtap="bookRegular">约课</button>
+    <button class="{{item.canBook ? 'btn-primary' : 'btn-ghost'}} btn-sm" disabled="{{!item.canBook}}" data-item="{{item}}" bindtap="bookRegular">{{item.canBook ? '约课' : '暂不可约'}}</button>
+  </view>
+
+  <view wx:if="{{bookModal}}" class="modal-mask" bindtap="closeBook">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">预约正课 · {{bookModal.subject}}</view>
+      <text class="form-label">选择上课日期</text>
+      <picker mode="date" value="{{bookDate}}" bindchange="onBookDate">
+        <view class="input-box">{{bookDate || '点击选择日期'}}</view>
+      </picker>
+      <text class="form-label">期望时段</text>
+      <input class="input-box" value="{{bookSlot}}" bindinput="onBookSlot" placeholder="例如 19:00-20:00" />
+      <view class="row-gap" style="margin-top:16rpx;">
+        <button class="btn-primary" style="flex:1;" bindtap="confirmBookRegular">确认预约</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeBook">取消</button>
+      </view>
+    </view>
   </view>
 </view>
-<view-switcher />
+<role-tabbar role="student" active="courses" />

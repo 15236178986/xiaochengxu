@@ -1,0 +1,17 @@
+[
+  {
+    "requestId": "creq_demo_001",
+    "teacherId": "tch_demo_001",
+    "teacherName": "林知夏",
+    "studentId": "stu_demo_001",
+    "studentName": "王乐乐",
+    "bookingId": "bkg_demo_001",
+    "hours": 1,
+    "reason": "学生设备断网 20 分钟，申请补课 1 课时",
+    "status": "pending",
+    "rejectReason": "",
+    "dataMode": "demo",
+    "classificationPool": "demo",
+    "isDeleted": false
+  }
+]
