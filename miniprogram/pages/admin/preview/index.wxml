@@ -1,28 +1,54 @@
 <view class="page-wrap">
-
-  <view class="card">
+  <view class="card" style="background:linear-gradient(135deg,#12263A 0%,#1E3A54 100%);color:#FFFFFF;border:none;">
     <view class="row-between">
-      <view class="card-title" style="margin:0;">青伴课堂管理总控台</view>
-      <text class="badge badge-info">{{dataMode === 'demo' ? '演示数据' : '真实数据'}} · v1.0.0</text>
+      <view class="card-title" style="margin:0;color:#FFFFFF;">青伴课堂 · 总览</view>
+      <text class="pill pill-teal">{{dataMode === 'demo' ? '演示数据' : '真实数据'}}</text>
     </view>
-    <view class="muted" style="margin-top:8rpx;">点击下方任意卡片直达真实可操作业务界面</view>
+    <view style="font-size:24rpx;color:rgba(255,255,255,0.78);margin-top:8rpx;">点击下方任意指标卡片，直达对应工作区</view>
   </view>
+
+  <view class="kpi-grid">
+    <view class="kpi-card" bindtap="goTeachersNormal">
+      <view class="kpi-label">在岗老师</view>
+      <view class="kpi-value">{{stats.activeTeachers}}</view>
+    </view>
+    <view class="kpi-card" bindtap="goTeachersReview">
+      <view class="kpi-label">待审核</view>
+      <view class="kpi-value kpi-teal">{{stats.pendingReviewTeachers}}</view>
+    </view>
+    <view class="kpi-card" bindtap="goStudents">
+      <view class="kpi-label">待处理反馈</view>
+      <view class="kpi-value">{{stats.pendingComplaints}}</view>
+    </view>
+    <view class="kpi-card" bindtap="goDataComp">
+      <view class="kpi-label">待审批补偿</view>
+      <view class="kpi-value kpi-teal">{{stats.pendingCompensations}}</view>
+    </view>
+  </view>
+
+  <view class="card card-compact row-between" bindtap="goDataUnclassified">
+    <view>
+      <view style="font-weight:700;color:#12263A;">待处理异常</view>
+      <view class="muted">核对未分类或需要重新归属的数据记录</view>
+    </view>
+    <text class="pill pill-amber num">{{stats.unclassifiedCount}} 条 ›</text>
+  </view>
+
   <view class="card" bindtap="goAccounts">
-    <view class="row-between"><text class="card-title" style="margin:0;">账号管理</text><text class="muted">发放 / 续期 / 停用 ›</text></view>
-    <view class="muted">支持邀请码有效期与作废重发、管理员防自锁</view>
+    <view class="row-between"><text class="card-title" style="margin:0;">账号管理</text><text class="muted">有效期 / 停用 / 恢复 ›</text></view>
+    <view class="muted">管理老师与学生账号，支持有效期调整与误删恢复</view>
   </view>
-  <view class="card" bindtap="goTeachers">
-    <view class="row-between"><text class="card-title" style="margin:0;">教师管理</text><text class="badge">待回执 {{stats.pendingReceipts}}</text></view>
-    <view class="muted">正常老师 / 审核工作台 · 管理弹窗 · 独立三级页面</view>
+  <view class="card" bindtap="goTeachersNormal">
+    <view class="row-between"><text class="card-title" style="margin:0;">教师管理</text><text class="pill pill-blue">在岗老师 / 待审核</text></view>
+    <view class="muted">切换查看在岗老师、待审核申请以及正课/试课记录</view>
   </view>
   <view class="card" bindtap="goStudents">
-    <view class="row-between"><text class="card-title" style="margin:0;">学生管理</text><text class="badge">待处理 {{stats.pendingComplaints}}</text></view>
-    <view class="muted">学生列表 / 操作数据页 · 追加录课时包 · 独立投诉记录</view>
+    <view class="row-between"><text class="card-title" style="margin:0;">学生管理</text><text class="pill pill-teal">课程包与追加记录</text></view>
+    <view class="muted">按学生 → 老师 → 课程包查看订单详情并管理课时</view>
   </view>
   <view class="card" bindtap="goData">
-    <view class="row-between"><text class="card-title" style="margin:0;">数据管理</text><text class="muted">四分类 / 日志 / 补标 ›</text></view>
-    <view class="muted">统一入口整合演示/真实切换、异常排查与归档控制</view>
+    <view class="row-between"><text class="card-title" style="margin:0;">数据管理</text><text class="muted">分类迁移 / 补偿审批 / 导出 ›</text></view>
+    <view class="muted">真实数据与演示数据双向迁移、操作记录与 CSV 导出</view>
   </view>
-
 </view>
 <view-switcher />

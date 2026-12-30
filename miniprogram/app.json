@@ -17,12 +17,14 @@
     "pages/teacher/profile/index",
     "pages/student/teachers/index",
     "pages/student/teacher-detail/index",
-    "pages/student/bookings/index"
+    "pages/student/bookings/index",
+    "pages/student/replays/index",
+    "pages/student/receipts/index"
   ],
   "window": {
     "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#1E3A5F",
-    "navigationBarTitleText": "青伴课堂管理",
+    "navigationBarBackgroundColor": "#12263A",
+    "navigationBarTitleText": "青伴课堂",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#F5F7FA"
   },

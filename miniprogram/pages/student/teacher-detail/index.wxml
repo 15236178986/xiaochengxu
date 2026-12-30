@@ -1,23 +1,33 @@
 <view class="page-wrap">
-
-  <view class="card">
+  <view class="card" wx:if="{{teacher}}">
     <view class="row-gap">
-      <avatar-empty src="{{teacher.avatarUrl}}" name="{{teacher.name}}" />
-      <view>
+      <avatar-empty src="{{teacher.avatar || teacher.avatarUrl}}" name="{{teacher.name}}" />
+      <view style="flex:1;">
         <view class="card-title" style="margin:0;">{{teacher.name}}</view>
-        <view class="muted">{{teacher.school}} · {{teacher.grade}}</view>
+        <view class="muted">{{teacher.education || teacher.school}}</view>
       </view>
     </view>
-  </view>
-  <view class="card">
-    <view class="card-title">试讲展示</view>
-    <video-card title="试讲展示" url="{{teacher.trialVideoUrl}}" extractCode="{{teacher.trialVideoCode}}" />
-  </view>
-  <view class="card">
-    <view class="card-title">企微 3 人群对接</view>
-    <view class="muted">{{teacher.wecomEmpty.tip}}</view>
-    <button class="btn-ghost" style="margin-top:12rpx;" bindtap="copyDock">一键复制对接暗号</button>
-  </view>
+    <view class="divider"></view>
+    <view class="section-title" style="margin-top:0;">授课经验与风格</view>
+    <view class="muted">{{teacher.experienceSummary || '暂无授课经验摘要'}}</view>
+    <view class="muted" style="margin-top:8rpx;">{{teacher.teachingStyle || '暂无授课风格说明'}}</view>
 
+    <view class="section-title">可约时段</view>
+    <view class="muted">{{teacher.availableSlots || '暂无可约时段'}}</view>
+
+    <view class="section-title">辅导案例</view>
+    <view wx:if="{{!teacher.cases || teacher.cases.length === 0}}" class="muted">暂无辅导案例</view>
+    <view wx:for="{{teacher.cases}}" wx:key="studentTag" style="margin-bottom:8rpx;">
+      <text class="pill pill-teal">{{item.studentTag}}</text>
+      <text class="muted" style="margin-left:10rpx;">{{item.outcome}}</text>
+    </view>
+
+    <view class="section-title">关联试讲视频链接</view>
+    <view wx:if="{{!teacher.videos || teacher.videos.length === 0}}" class="muted">暂无试讲视频</view>
+    <video-card wx:for="{{teacher.videos}}" wx:key="id" title="{{item.title}}" url="{{item.url}}" platform-name="试讲视频" />
+
+    <button class="btn-primary" style="margin-top:24rpx;" bindtap="requestTrial">申请试课</button>
+  </view>
+  <view wx:else class="empty-box">暂无老师主页信息</view>
 </view>
 <view-switcher />

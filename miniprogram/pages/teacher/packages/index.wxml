@@ -1,9 +1,26 @@
 <view class="page-wrap">
-
-  <view class="card"><view class="card-title">课时包总览</view><view class="muted">老师端仅展示总课时数与剩余课时</view></view>
-  <view wx:for="{{packages}}" wx:key="packageId" class="card">
-    <view class="row-between"><text>{{item.subject}}</text><text class="muted">总课时 {{item.totalLessons}} · 剩余 {{item.remainingLessons}}</text></view>
+  <view class="quick-nav">
+    <view class="quick-nav-item" bindtap="goWorkspace">工作台</view>
+    <view class="quick-nav-item quick-nav-active">我的学生</view>
+    <view class="quick-nav-item" bindtap="goProfile">我的资料</view>
   </view>
 
+  <view class="card">
+    <view class="card-title">我的学生</view>
+    <view class="muted">仅展示总课时数，可提交补课申请或切换学生转化状态。</view>
+  </view>
+
+  <view wx:if="{{students.length === 0}}" class="empty-box">暂无关联学生</view>
+  <view wx:for="{{students}}" wx:key="studentId" class="card">
+    <view class="row-between">
+      <view style="font-weight:700;color:#12263A;">{{item.name || item.studentId}}</view>
+      <text class="pill {{item.converted ? 'pill-teal' : 'pill-amber'}}">{{item.converted ? '正式学员' : '试课中'}}</text>
+    </view>
+    <view class="muted num" style="margin-top:6rpx;">总课时：{{item.totalLessons || 0}} 节</view>
+    <view class="row-gap" style="margin-top:12rpx;">
+      <button class="btn-primary btn-sm" data-id="{{item.studentId}}" data-conv="{{item.converted}}" bindtap="toggleConverted">{{item.converted ? '撤销转化' : '标记已转化'}}</button>
+      <button class="btn-ghost btn-sm" data-id="{{item.studentId}}" bindtap="applyComp">申请补课</button>
+    </view>
+  </view>
 </view>
 <view-switcher />

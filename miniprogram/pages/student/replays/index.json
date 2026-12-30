@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "回放",
+  "usingComponents": {
+    "video-card": "/components/video-card/index",
+    "view-switcher": "/components/view-switcher/index"
+  }
+}

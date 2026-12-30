@@ -1,23 +1,42 @@
 <view class="page-wrap">
-
-  <view class="card"><view class="card-title">待办约课与课堂回执</view><view class="muted">提交回执时全部输入框必填，确认发送时间起算 7 天回放权限</view></view>
-  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
-    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
-    <button wx:if="{{item.status === 'confirmed'}}" class="btn-primary" style="margin-top:12rpx;" bindtap="openReceipt" data-item="{{item}}">填写课堂回执</button>
+  <view class="quick-nav">
+    <view class="quick-nav-item quick-nav-active">工作台</view>
+    <view class="quick-nav-item" bindtap="goStudents">我的学生</view>
+    <view class="quick-nav-item" bindtap="goProfile">我的资料</view>
   </view>
-  <view wx:if="{{receiptForm}}" class="modal-mask" bindtap="closeReceipt">
-    <view class="modal-sheet" catchtap="noop">
-      <view class="card-title">课堂回执（全部必填）</view>
-      <input placeholder="回放链接（必填）" bindinput="onInput" data-key="replayUrl" />
-      <input placeholder="课堂反馈（必填）" bindinput="onInput" data-key="classFeedback" />
-      <input placeholder="课堂信息（必填）" bindinput="onInput" data-key="classInfo" />
-      <input placeholder="上课日期（必填）" bindinput="onInput" data-key="classDate" />
-      <input placeholder="课堂时长分钟（必填）" type="number" bindinput="onInput" data-key="durationMinutes" />
-      <input placeholder="学生表现（必填）" bindinput="onInput" data-key="studentPerformance" />
-      <input placeholder="课后作业（必填）" bindinput="onInput" data-key="homework" />
-      <button class="btn-primary" style="margin-top:16rpx;" bindtap="submitReceipt">确认发送回执</button>
+
+  <view class="card">
+    <view class="card-title">待回执与收到的申请</view>
+    <view class="muted">回执需完整填写；提交确认后，回放保留 7 天。</view>
+  </view>
+
+  <view wx:if="{{bookings.length === 0}}" class="empty-box">暂无待办课程</view>
+  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+    <view class="row-between">
+      <text style="font-weight:700;color:#12263A;">{{item.subject || '课程'}}</text>
+      <text class="pill pill-blue">{{item.status}}</text>
+    </view>
+    <view class="muted" style="margin-top:6rpx;">学生：{{item.studentId}} · 期望时间：{{item.preferredTime || '待定'}}</view>
+    <view class="row-gap" style="margin-top:12rpx;">
+      <button wx:if="{{item.status === 'pending_teacher'}}" class="btn-primary btn-sm" data-id="{{item.bookingId}}" bindtap="acceptReq">接受申请</button>
+      <button wx:if="{{item.status === 'pending_teacher'}}" class="btn-danger btn-sm" data-id="{{item.bookingId}}" bindtap="declineReq">婉拒</button>
+      <button wx:if="{{item.status === 'confirmed'}}" class="btn-slate btn-sm" data-item="{{item}}" bindtap="openReceipt">填写课堂回执</button>
     </view>
   </view>
 
+  <view wx:if="{{receiptForm}}" class="modal-mask" bindtap="closeReceipt">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">填写课堂回执</view>
+      <view class="muted" style="margin-bottom:10rpx;">所有字段必填；发送后回放保留 7 天。</view>
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="回放链接（必填）" bindinput="onInput" data-key="replayUrl" />
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="课堂反馈（必填）" bindinput="onInput" data-key="classFeedback" />
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="课堂信息（必填）" bindinput="onInput" data-key="classInfo" />
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="上课日期（必填）" bindinput="onInput" data-key="classDate" />
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="课堂时长分钟（必填）" type="number" bindinput="onInput" data-key="durationMinutes" />
+      <input class="input-box" style="margin-bottom:10rpx;" placeholder="学生表现（必填）" bindinput="onInput" data-key="studentPerformance" />
+      <input class="input-box" style="margin-bottom:14rpx;" placeholder="课后作业（必填）" bindinput="onInput" data-key="homework" />
+      <button class="btn-primary" bindtap="submitReceipt">确认发送回执</button>
+    </view>
+  </view>
 </view>
 <view-switcher />

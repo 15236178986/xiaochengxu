@@ -1,21 +1,41 @@
 <view class="page-wrap">
-
-  <view class="card"><view class="card-title">我的课程与 7 天回放</view><view class="muted">回放有效期自回执确认发送时间起 7 天内有效</view></view>
-  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
-    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
-    <view class="row-gap" style="margin-top:12rpx;">
-      <button wx:if="{{item.status === 'receipt_sent'}}" class="btn-primary" bindtap="confirm" data-id="{{item.bookingId}}">确认消课</button>
-      <button class="btn-danger" bindtap="openComplaint" data-item="{{item}}">发起投诉</button>
-    </view>
-  </view>
-  <view wx:if="{{complaintForm}}" class="modal-mask" bindtap="closeComplaint">
-    <view class="modal-sheet" catchtap="noop">
-      <view class="card-title">发起投诉（强制绑定三要素）</view>
-      <view class="muted">具体课程：{{complaintForm.bookingId}} · 具体老师：{{complaintForm.teacherId}}</view>
-      <textarea placeholder="请填写具体问题（必填）" bindinput="onComplaintInput" style="width:100%;height:160rpx;background:#f8fafc;padding:16rpx;margin:16rpx 0;" />
-      <button class="btn-primary" bindtap="submitComplaint">提交投诉</button>
-    </view>
+  <view class="quick-nav">
+    <view class="quick-nav-item" bindtap="goTeachers">约课</view>
+    <view class="quick-nav-item quick-nav-active">课程</view>
+    <view class="quick-nav-item" bindtap="goReplays">回放</view>
+    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
   </view>
 
+  <view class="card">
+    <view class="card-title">我的课程</view>
+    <view class="muted">展示已匹配正课老师及当前课时情况</view>
+  </view>
+
+  <view wx:if="{{courses.length === 0}}" class="empty-box">暂无已匹配的正课老师</view>
+  <view wx:for="{{courses}}" wx:key="packageId" class="card">
+    <view class="row-between">
+      <view style="font-weight:700;color:#12263A;">{{item.subject}} · {{item.teacherName || item.teacherId}}</view>
+      <text class="pill pill-teal">正式学员</text>
+    </view>
+    <view class="metric-grid-4">
+      <view class="metric-cell">
+        <view class="metric-num">{{item.totalLessons}}</view>
+        <view class="metric-label">课程包总额</view>
+      </view>
+      <view class="metric-cell">
+        <view class="metric-num">{{item.giftCredits || 0}}</view>
+        <view class="metric-label">赠课余额</view>
+      </view>
+      <view class="metric-cell">
+        <view class="metric-num">{{item.usedLessons}}</view>
+        <view class="metric-label">已上课时</view>
+      </view>
+      <view class="metric-cell">
+        <view class="metric-num kpi-teal">{{item.remainingLessons}}</view>
+        <view class="metric-label">剩余课时</view>
+      </view>
+    </view>
+    <button class="btn-primary btn-sm" data-item="{{item}}" bindtap="bookRegular">约课</button>
+  </view>
 </view>
 <view-switcher />

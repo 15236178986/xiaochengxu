@@ -1,14 +1,42 @@
+'use strict';
 const { callCloud } = require('../../../utils/request');
+
 Page({
-  data: { dataMode: 'demo', stats: { pendingReceipts: 1, pendingComplaints: 1 } },
+  data: {
+    dataMode: 'demo',
+    stats: {
+      activeTeachers: 0,
+      pendingReviewTeachers: 0,
+      pendingComplaints: 0,
+      pendingCompensations: 0,
+      unclassifiedCount: 0
+    }
+  },
   onShow() {
-    this.setData({ dataMode: getApp().globalData.dataMode });
+    const app = getApp();
+    this.setData({ dataMode: app.globalData.dataMode || 'demo' });
+    this.loadStats();
+  },
+  loadStats() {
     callCloud('dataService', { action: 'getOverview' }).then((res) => {
-      if (res && res.ok) this.setData({ 'stats.pendingComplaints': res.pendingComplaints || 0 });
+      if (res && res.ok) {
+        this.setData({
+          stats: {
+            activeTeachers: res.activeTeachers || 0,
+            pendingReviewTeachers: res.pendingReviewTeachers || 0,
+            pendingComplaints: res.pendingComplaints || 0,
+            pendingCompensations: res.pendingCompensations || 0,
+            unclassifiedCount: res.unclassifiedCount || 0
+          }
+        });
+      }
     });
   },
   goAccounts() { wx.navigateTo({ url: '/pages/admin/accounts/index' }); },
-  goTeachers() { wx.navigateTo({ url: '/pages/admin/teachers/index' }); },
+  goTeachersNormal() { wx.navigateTo({ url: '/pages/admin/teachers/index?tab=normal' }); },
+  goTeachersReview() { wx.navigateTo({ url: '/pages/admin/teachers/index?tab=review' }); },
   goStudents() { wx.navigateTo({ url: '/pages/admin/students/index' }); },
-  goData() { wx.navigateTo({ url: '/pages/admin/data/index' }); }
+  goData() { wx.navigateTo({ url: '/pages/admin/data/index' }); },
+  goDataComp() { wx.navigateTo({ url: '/pages/admin/data/index?tab=comp' }); },
+  goDataUnclassified() { wx.navigateTo({ url: '/pages/admin/data/index?pool=unclassified' }); }
 });

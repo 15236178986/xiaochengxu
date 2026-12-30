@@ -12,6 +12,98 @@ exports.main = async (event = {}) => {
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
+    if (action === 'requestBooking') {
+      h.assertRole(caller, [h.ROLES.STUDENT, h.ROLES.ADMIN]);
+      const studentId = caller.role === h.ROLES.STUDENT ? caller.accountId : String(event.studentId || '').trim();
+      const teacherId = String(event.teacherId || '').trim();
+      const subject = String(event.subject || '').trim();
+      const preferredTime = String(event.preferredTime || '').trim();
+      const type = event.type === h.BOOKING_REQUEST_TYPES.REGULAR ? h.BOOKING_REQUEST_TYPES.REGULAR : h.BOOKING_REQUEST_TYPES.TRIAL;
+
+      let converted = Boolean(event.converted);
+      let regularCredits = Number(event.regularCredits || 0);
+      let usedTrialCount = Number(event.usedTrialCount || 0);
+
+      if (type === h.BOOKING_REQUEST_TYPES.REGULAR) {
+        const convRes = await db.collection('trialConversions').where(h.buildDataModeQuery({ teacherId, studentId }, dataMode)).limit(1).get();
+        if (convRes.data && convRes.data.length > 0) {
+          converted = Boolean(convRes.data[0].converted);
+        }
+        const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery({ teacherId, studentId, status: h.PACKAGE_STATUS.ACTIVE }, dataMode)).get();
+        regularCredits = (pkgRes.data || []).reduce((sum, p) => sum + Number(p.remainingLessons || 0), 0);
+      } else {
+        const bkgRes = await db.collection('bookings').where(h.buildDataModeQuery({ studentId, type: h.BOOKING_REQUEST_TYPES.TRIAL }, dataMode)).get();
+        usedTrialCount = (bkgRes.data || []).length;
+      }
+
+      const check = h.validateBookingRequest({ type, teacherId, subject, preferredTime, converted, regularCredits, usedTrialCount });
+      if (!check.valid) {
+        return { ok: false, code: check.code, error: check.reason };
+      }
+
+      const now = Date.now();
+      const doc = {
+        bookingId: `bkg_${now}_${Math.floor(Math.random() * 10000)}`,
+        studentId,
+        teacherId,
+        subject,
+        type: check.type,
+        preferredTime,
+        note: String(event.note || '').trim(),
+        status: h.BOOKING_STATUS.PENDING_TEACHER,
+        classFinished: false,
+        consumptionConfirmed: false,
+        dataMode,
+        isDeleted: false,
+        createdAt: now,
+        updatedAt: now
+      };
+      await db.collection('bookings').add({ data: doc });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'booking_request',
+          targetType: 'booking',
+          targetId: doc.bookingId,
+          dataMode,
+          after: { teacherId, studentId, type: doc.type, status: doc.status }
+        })
+      });
+      return { ok: true, data: h.sanitizeForClient(doc, caller.role) };
+    }
+
+    if (action === 'respondBookingRequest') {
+      h.assertRole(caller, [h.ROLES.TEACHER, h.ROLES.ADMIN]);
+      const bookingId = String(event.bookingId || '').trim();
+      const decision = event.decision === 'accept' ? 'accept' : 'decline';
+      const declineReason = String(event.reason || '').trim();
+      if (decision === 'decline' && !declineReason) {
+        return { ok: false, error: '婉拒时请填写原因' };
+      }
+      const res = await db.collection('bookings').where(h.buildDataModeQuery({ bookingId }, dataMode)).limit(1).get();
+      if (!res.data || res.data.length === 0) return { ok: false, error: '未找到约课申请' };
+      const bkg = res.data[0];
+      if (caller.role === h.ROLES.TEACHER && bkg.teacherId !== caller.accountId) {
+        return { ok: false, code: 'FORBIDDEN', error: '仅可处理指派给本人的约课申请' };
+      }
+      const nextStatus = decision === 'accept' ? h.BOOKING_STATUS.CONFIRMED : h.BOOKING_STATUS.DECLINED;
+      await db.collection('bookings').doc(bkg._id).update({
+        data: { status: nextStatus, declineReason: decision === 'decline' ? declineReason : '', updatedAt: Date.now() }
+      });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: decision === 'accept' ? 'booking_accept' : 'booking_decline',
+          targetType: 'booking',
+          targetId: bookingId,
+          dataMode,
+          before: { status: bkg.status },
+          after: { status: nextStatus, reason: declineReason }
+        })
+      });
+      return { ok: true, data: { bookingId, status: nextStatus, declineReason } };
+    }
+
     if (action === 'submitReceipt') {
       h.assertRole(caller, [h.ROLES.TEACHER, h.ROLES.ADMIN]);
       const validation = h.validateTeacherReceiptInput(event.receipt);
@@ -25,7 +117,7 @@ exports.main = async (event = {}) => {
       const rcp = event.receipt;
       const now = Date.now();
       const confirmedSentAt = now;
-      const replayExpiresAt = h.calcReplayExpiry(confirmedSentAt); // 回执确认发送时间 + 7 天
+      const replayExpiresAt = h.calcReplayExpiry(confirmedSentAt);
       const receiptDoc = {
         receiptId: `rcp_${now}_${Math.floor(Math.random() * 10000)}`,
         bookingId: rcp.bookingId,
@@ -68,6 +160,69 @@ exports.main = async (event = {}) => {
         })
       });
       return { ok: true, data: h.sanitizeForClient(receiptDoc, caller.role) };
+    }
+
+    if (action === 'confirmReceiptChoice') {
+      const check = h.validateReceiptConfirmationChoice(caller, event);
+      if (!check.valid) {
+        return {
+          ok: false,
+          code: 'RECEIPT_CHOICE_INVALID',
+          error: `请补充：${check.missingFields.join('、')}`
+        };
+      }
+      const { bookingId, receiptId, teacherId, issueDescription } = check.normalized;
+      const now = Date.now();
+      const bkgRes = await db.collection('bookings').where(h.buildDataModeQuery({ bookingId }, dataMode)).limit(1).get();
+      if (!bkgRes.data || bkgRes.data.length === 0) return { ok: false, error: '未找到约课记录' };
+      const bkg = bkgRes.data[0];
+
+      if (check.choice === h.RECEIPT_CHOICES.NORMAL) {
+        await db.collection('bookings').doc(bkg._id).update({
+          data: { status: h.BOOKING_STATUS.COMPLETED, consumptionConfirmed: true, receiptChoice: 'normal', confirmedAt: now, updatedAt: now }
+        });
+        await db.collection('operationHistory').add({
+          data: h.buildOperationLog({
+            actor: caller,
+            action: 'receipt_confirm_normal',
+            targetType: 'booking',
+            targetId: bookingId,
+            dataMode,
+            after: { receiptChoice: 'normal', status: h.BOOKING_STATUS.COMPLETED }
+          })
+        });
+        return { ok: true, data: { bookingId, choice: 'normal', status: h.BOOKING_STATUS.COMPLETED } };
+      }
+
+      const cmpDoc = {
+        complaintId: `cmp_${now}_${Math.floor(Math.random() * 10000)}`,
+        studentId: caller.accountId,
+        bookingId,
+        receiptId: receiptId || bkg.receiptId || '',
+        teacherId: teacherId || bkg.teacherId || '',
+        issueDescription,
+        status: h.COMPLAINT_STATUS.PENDING,
+        adminReply: '',
+        dataMode,
+        isDeleted: false,
+        createdAt: now,
+        updatedAt: now
+      };
+      await db.collection('complaints').add({ data: cmpDoc });
+      await db.collection('bookings').doc(bkg._id).update({
+        data: { receiptChoice: 'complaint', linkedComplaintId: cmpDoc.complaintId, updatedAt: now }
+      });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'receipt_confirm_complaint',
+          targetType: 'complaint',
+          targetId: cmpDoc.complaintId,
+          dataMode,
+          after: { bookingId, receiptId: cmpDoc.receiptId, teacherId: cmpDoc.teacherId }
+        })
+      });
+      return { ok: true, data: { bookingId, choice: 'complaint', complaint: cmpDoc } };
     }
 
     if (action === 'getReplayAccess') {

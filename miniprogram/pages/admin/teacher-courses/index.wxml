@@ -1,10 +1,16 @@
 <view class="page-wrap">
-
-  <view class="card"><view class="card-title">关联课程与约课进度（{{bookings.length}}）</view></view>
-  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
-    <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.status}}</text></view>
-    <view class="muted">学员编号：{{item.studentId}}</view>
+  <view class="tab-bar">
+    <view class="tab-item {{courseTab === 'regular' ? 'tab-item-active' : ''}}" data-tab="regular" bindtap="switchTab">正课</view>
+    <view class="tab-item {{courseTab === 'trial' ? 'tab-item-active' : ''}}" data-tab="trial" bindtap="switchTab">试课</view>
   </view>
 
+  <view wx:if="{{filtered.length === 0}}" class="empty-box">暂无{{courseTab === 'regular' ? '正课' : '试课'}}记录</view>
+  <view wx:for="{{filtered}}" wx:key="bookingId" class="card card-compact">
+    <view class="row-between">
+      <text style="font-weight:700;color:#12263A;">{{item.subject || '课程'}}</text>
+      <text class="pill pill-blue">{{item.status}}</text>
+    </view>
+    <view class="muted" style="margin-top:6rpx;">学生：{{item.studentId}} · 期望时间：{{item.preferredTime || '待确认'}}</view>
+  </view>
 </view>
 <view-switcher />

@@ -19,7 +19,7 @@
     <view class="row-gap" style="margin-top:16rpx;">
       <button class="btn-ghost" catchtap="renewAccount" data-id="{{item.accountId}}">手动续期</button>
       <button class="btn-ghost" catchtap="disableAccount" data-id="{{item.accountId}}">停用</button>
-      <button class="btn-danger" catchtap="softDeleteAccount" data-id="{{item.accountId}}">后悔键删除</button>
+      <button class="btn-danger" catchtap="softDeleteAccount" data-id="{{item.accountId}}">删除</button>
     </view>
   </view>
 

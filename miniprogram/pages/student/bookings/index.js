@@ -1,25 +1,34 @@
+'use strict';
 const { callCloud } = require('../../../utils/request');
+
 Page({
-  data: { bookings: [], complaintForm: null },
-  onShow() {
-    callCloud('bookingService', { action: 'listBookings' }).then((res) => {
-      if (res && res.ok) this.setData({ bookings: res.data || [] });
+  data: { courses: [] },
+  onShow() { this.loadData(); },
+  goTeachers() { wx.redirectTo({ url: '/pages/student/teachers/index' }); },
+  goReplays() { wx.redirectTo({ url: '/pages/student/replays/index' }); },
+  goReceipts() { wx.redirectTo({ url: '/pages/student/receipts/index' }); },
+  loadData() {
+    const app = getApp();
+    const studentId = app.globalData.userId || 'stu_demo_001';
+    callCloud('studentService', { action: 'getStudentDetail', studentId }).then((res) => {
+      if (res && res.ok && res.data) {
+        const packages = (res.data.packages || []).map((p) => Object.assign({}, p, {
+          usedLessons: Math.max(0, Number(p.totalLessons || 0) - Number(p.remainingLessons || 0))
+        }));
+        this.setData({ courses: packages });
+      }
     });
   },
-  confirm(e) {
-    callCloud('bookingService', { action: 'confirmConsumption', bookingId: e.currentTarget.dataset.id }).then(() => this.onShow());
-  },
-  openComplaint(e) {
-    const b = e.currentTarget.dataset.item;
-    this.setData({ complaintForm: { bookingId: b.bookingId, teacherId: b.teacherId, issueDescription: '' } });
-  },
-  closeComplaint() { this.setData({ complaintForm: null }); },
-  noop() {},
-  onComplaintInput(e) { this.setData({ 'complaintForm.issueDescription': e.detail.value }); },
-  submitComplaint() {
-    callCloud('complaintService', { action: 'submitComplaint', ...this.data.complaintForm }).then((res) => {
-      wx.showToast({ title: res.ok ? '投诉已提交，教务将跟进处理' : res.error, icon: 'none' });
-      if (res.ok) this.closeComplaint();
+  bookRegular(e) {
+    const item = e.currentTarget.dataset.item;
+    callCloud('bookingService', {
+      action: 'requestBooking',
+      teacherId: item.teacherId,
+      subject: item.subject,
+      type: 'regular',
+      preferredTime: '近期约定时间'
+    }).then((res) => {
+      wx.showToast({ title: res && res.ok ? '已发起约课申请' : (res.error || '暂不可预约正课'), icon: 'none' });
     });
   }
 });

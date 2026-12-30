@@ -16,7 +16,7 @@ exports.main = async (event = {}) => {
 
     if (action === 'listAccounts') {
       const roleFilter = event.role === h.ROLES.TEACHER || event.role === h.ROLES.STUDENT ? event.role : undefined;
-      const query = h.buildDataModeQuery(roleFilter ? { role: roleFilter } : {}, dataMode);
+      const query = h.buildDataModeQuery(roleFilter ? { role: roleFilter } : {}, dataMode, Boolean(event.includeDeleted));
       const res = await db.collection('accounts').where(query).get();
       const rows = (res.data || []).map((acc) => {
         const clean = h.sanitizeForClient(acc, h.ROLES.ADMIN);
@@ -29,7 +29,7 @@ exports.main = async (event = {}) => {
 
     if (action === 'getAccountDetail') {
       const accountId = String(event.accountId || '').trim();
-      const res = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode)).limit(1).get();
+      const res = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode, true)).limit(1).get();
       if (!res.data || res.data.length === 0) return { ok: false, error: '账号不存在' };
       const acc = h.sanitizeForClient(res.data[0], h.ROLES.ADMIN);
       const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery(
@@ -58,7 +58,7 @@ exports.main = async (event = {}) => {
       const accRes = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode)).limit(1).get();
       if (!accRes.data || accRes.data.length === 0) return { ok: false, error: '账号不存在' };
       const acc = accRes.data[0];
-      if (acc.role === h.ROLES.ADMIN) return { ok: false, error: '管理员账号不可通过常规停用锁定' };
+      if (acc.role === h.ROLES.ADMIN) return { ok: false, error: '管理员账号不可停用' };
 
       const pkgRes = await db.collection('lessonPackages').where(h.buildDataModeQuery(
         acc.role === h.ROLES.TEACHER ? { teacherId: accountId } : { studentId: accountId },
@@ -77,7 +77,6 @@ exports.main = async (event = {}) => {
       });
 
       await db.collection('accounts').doc(acc._id).update({ data: { status: 'disabled', updatedAt: Date.now() } });
-
       for (const pkgId of effects.frozenPackageIds) {
         const match = (pkgRes.data || []).find((p) => p.packageId === pkgId);
         if (match && match._id) {
@@ -100,10 +99,61 @@ exports.main = async (event = {}) => {
           targetType: 'account',
           targetId: accountId,
           dataMode,
-          after: effects
+          before: { status: acc.status },
+          after: Object.assign({ status: 'disabled' }, effects),
+          undoable: true
         })
       });
       return { ok: true, data: effects };
+    }
+
+    if (action === 'restoreAccount') {
+      const accountId = String(event.accountId || '').trim();
+      const accRes = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode, true)).limit(1).get();
+      if (!accRes.data || accRes.data.length === 0) return { ok: false, error: '账号不存在' };
+      const acc = accRes.data[0];
+      await db.collection('accounts').doc(acc._id).update({ data: { status: 'active', isDeleted: false, updatedAt: Date.now() } });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'account_restore',
+          targetType: 'account',
+          targetId: accountId,
+          dataMode,
+          before: { status: acc.status, isDeleted: acc.isDeleted },
+          after: { status: 'active', isDeleted: false },
+          undoable: true
+        })
+      });
+      return { ok: true, data: { accountId, status: 'active', isDeleted: false } };
+    }
+
+    if (action === 'adjustExpiry') {
+      const accountId = String(event.accountId || '').trim();
+      const accRes = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode)).limit(1).get();
+      if (!accRes.data || accRes.data.length === 0) return { ok: false, error: '账号不存在' };
+      const acc = accRes.data[0];
+      if (acc.role === h.ROLES.ADMIN) return { ok: false, error: '管理员账号长期有效，无需调整有效期' };
+      const nextExpiresAt = event.expiresAt === '长期有效' || event.expiresAt === null
+        ? null
+        : (typeof event.expiresAt === 'number' ? event.expiresAt : Date.parse(String(event.expiresAt || '')));
+      if (nextExpiresAt !== null && Number.isNaN(nextExpiresAt)) {
+        return { ok: false, error: '有效期格式无效' };
+      }
+      await db.collection('accounts').doc(acc._id).update({ data: { expiresAt: nextExpiresAt, updatedAt: Date.now() } });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'account_adjust_expiry',
+          targetType: 'account',
+          targetId: accountId,
+          dataMode,
+          before: { expiresAt: acc.expiresAt || null },
+          after: { expiresAt: nextExpiresAt },
+          undoable: true
+        })
+      });
+      return { ok: true, data: { accountId, expiresAt: nextExpiresAt } };
     }
 
     if (action === 'renewAccount') {
@@ -125,14 +175,14 @@ exports.main = async (event = {}) => {
           targetId: accountId,
           dataMode,
           before: { status: acc.status, expiresAt: acc.expiresAt },
-          after: { status: 'active', expiresAt: nextExpiresAt }
+          after: { status: 'active', expiresAt: nextExpiresAt },
+          undoable: true
         })
       });
       return { ok: true, data: { accountId, status: 'active', expiresAt: nextExpiresAt } };
     }
 
     if (action === 'softDeleteAccount') {
-      // 删除定位为「误操作的后悔键」
       const accountId = String(event.accountId || '').trim();
       const accRes = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode)).limit(1).get();
       if (!accRes.data || accRes.data.length === 0) return { ok: false, error: '账号不存在' };
@@ -142,14 +192,37 @@ exports.main = async (event = {}) => {
       await db.collection('operationHistory').add({
         data: h.buildOperationLog({
           actor: caller,
-          action: 'account_regret_delete',
+          action: 'account_delete',
           targetType: 'account',
           targetId: accountId,
           dataMode,
-          after: { isDeleted: true }
+          before: { isDeleted: false },
+          after: { isDeleted: true },
+          undoable: true
         })
       });
       return { ok: true, data: { accountId, isDeleted: true } };
+    }
+
+    if (action === 'restoreDeletedAccount') {
+      const accountId = String(event.accountId || '').trim();
+      const accRes = await db.collection('accounts').where(h.buildDataModeQuery({ accountId }, dataMode, true)).limit(1).get();
+      if (!accRes.data || accRes.data.length === 0) return { ok: false, error: '账号不存在' };
+      const acc = accRes.data[0];
+      await db.collection('accounts').doc(acc._id).update({ data: { isDeleted: false, deletedAt: null, updatedAt: Date.now() } });
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'account_restore_deleted',
+          targetType: 'account',
+          targetId: accountId,
+          dataMode,
+          before: { isDeleted: true },
+          after: { isDeleted: false },
+          undoable: true
+        })
+      });
+      return { ok: true, data: { accountId, isDeleted: false } };
     }
 
     return { ok: false, error: `未知操作: ${action}` };

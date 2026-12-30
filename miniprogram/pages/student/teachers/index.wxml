@@ -1,15 +1,28 @@
 <view class="page-wrap">
-
-  <view class="card"><input placeholder="搜索老师姓名或院校" bindinput="onSearch" /></view>
-  <view wx:for="{{list}}" wx:key="teacherId" class="card" bindtap="openTeacher" data-id="{{item.teacherId}}">
-    <view class="row-gap">
-      <avatar-empty src="{{item.avatarUrl}}" name="{{item.name}}" />
-      <view>
-        <view class="card-title" style="margin:0;">{{item.name}}</view>
-        <view class="muted">{{item.school}} · {{item.grade}}</view>
-      </view>
-    </view>
+  <view class="quick-nav">
+    <view class="quick-nav-item quick-nav-active">约课</view>
+    <view class="quick-nav-item" bindtap="goCourses">课程</view>
+    <view class="quick-nav-item" bindtap="goReplays">回放</view>
+    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
   </view>
 
+  <view wx:if="{{!trialUnlocked}}" class="notice-line">当前尚无可预约试课额度，可联系教务开通后再预约。</view>
+
+  <view class="card card-compact">
+    <input placeholder="搜索老师姓名或院校" bindinput="onSearch" />
+  </view>
+
+  <view wx:if="{{list.length === 0}}" class="empty-box">暂无可选老师</view>
+  <view wx:for="{{list}}" wx:key="teacherId" class="card" bindtap="openTeacher" data-id="{{item.teacherId}}">
+    <view class="row-gap">
+      <avatar-empty src="{{item.avatar || item.avatarUrl}}" name="{{item.name}}" />
+      <view style="flex:1;">
+        <view class="card-title" style="margin:0;">{{item.name}}</view>
+        <view class="muted">{{item.education || item.school || '在岗老师'}}</view>
+        <view class="muted-2" style="margin-top:4rpx;">{{item.experienceSummary || item.availableSlots || '点击查看老师展示主页'}}</view>
+      </view>
+      <text class="pill pill-teal">主页 ›</text>
+    </view>
+  </view>
 </view>
 <view-switcher />
