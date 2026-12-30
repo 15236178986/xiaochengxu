@@ -75,7 +75,7 @@ jobs:
             assert.strictEqual(res.status, 200, "Expected HTTP 200 from local H5 server");
 
             const browser = await chromium.launch();
-            const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
             const page = await context.newPage();
 
             const errors = [];
@@ -90,7 +90,7 @@ jobs:
             // 1. Real dual-mode isolation switch (NO empty placeholder!)
             await page.click('[data-set-data-mode="real"]');
             const realHero = await page.textContent('.main-content');
-            assert.ok(realHero.includes("真实数据池"), "Expected real mode hero tag");
+            assert.ok(realHero.includes("真实数据"), "Expected real mode hero tag");
             await page.click('.bottom-tabbar [data-subnav="accounts"]');
             const realAccText = await page.textContent('.main-content');
             assert.ok(realAccText.includes("顾安宁"), "Expected real teacher account 顾安宁 in real mode");
@@ -168,7 +168,25 @@ jobs:
             assert.ok(realPoolText.includes('周予安'), "Expected record moved back into real pool (not trapped)");
             await page.click('[data-data-main-tab="logs"]');
             const logsText = await page.textContent('.main-content');
-            assert.ok(logsText.includes("数据池迁移") && logsText.includes("撤销追加正课课时") && logsText.includes("误操作删除订单/课时包"), "Expected live lifecycle entries in audit logs");
+            assert.ok(logsText.includes("数据类型变更") && logsText.includes("撤销追加正课课时") && logsText.includes("删除课时包"), "Expected live lifecycle entries in logs");
+            // 6b. Real CSV export download verification (UTF-8 BOM + Chinese headers)
+            await page.click('[data-data-main-tab="pools"]');
+            await page.click('[data-action="open-export-modal"]');
+            await page.waitForSelector('#download-csv-btn');
+            const [download] = await Promise.all([
+              page.waitForEvent('download'),
+              page.click('#download-csv-btn')
+            ]);
+            const dlName = download.suggestedFilename();
+            assert.ok(dlName.endsWith('.csv') && dlName.includes('青伴课堂_数据列表_'), `Unexpected CSV filename: ${dlName}`);
+            const dlPath = await download.path();
+            const dlBuf = require('fs').readFileSync(dlPath);
+            assert.strictEqual(dlBuf[0], 0xEF, 'Expected UTF-8 BOM byte 0xEF');
+            assert.strictEqual(dlBuf[1], 0xBB, 'Expected UTF-8 BOM byte 0xBB');
+            assert.strictEqual(dlBuf[2], 0xBF, 'Expected UTF-8 BOM byte 0xBF');
+            const dlText = dlBuf.toString('utf8').replace(/^\uFEFF/, '');
+            assert.ok(dlText.startsWith('编号,数据类型,业务模块,名称,状态,异常或说明,更新时间'), `Unexpected CSV header: ${dlText.slice(0, 80)}`);
+            await page.click('[data-action="close-modal"]');
 
             // 7. Teacher: pending receipt validation
             await page.click('[data-role="teacher"]');
@@ -182,11 +200,11 @@ jobs:
             await page.click('.bottom-tabbar [data-subnav="overview"]');
             await page.click('.kpi-card:has-text("在岗授课老师")');
             const activeTchBody = await page.textContent('.main-content');
-            assert.ok(activeTchBody.includes("林知夏") && activeTchBody.includes("正常老师"), "Expected jump to 教师管理->正常老师");
+            assert.ok(activeTchBody.includes("林知夏") && activeTchBody.includes("在岗老师"), "Expected jump to 老师管理->在岗老师");
             await page.click('.bottom-tabbar [data-subnav="overview"]');
             await page.click('.hero-stat-btn:has-text("待审核老师")');
             const pendingTchBody = await page.textContent('.main-content');
-            assert.ok(pendingTchBody.includes("许嘉言") || pendingTchBody.includes("审核工作台"), "Expected jump to 教师管理->审核工作台");
+            assert.ok(pendingTchBody.includes("许嘉言") || pendingTchBody.includes("待审核"), "Expected jump to 老师管理->待审核");
 
             // 9. Teacher: 我的资料 defaults to read-only 展示模式 -> 编辑资料 -> video HTTPS validation + add -> 保存 returns to 展示模式
             await page.click('[data-role="teacher"]');
@@ -199,7 +217,7 @@ jobs:
             await page.fill('#new-video-url', 'http://invalid.example.com/v');
             await page.click('[data-action="add-teacher-video"]');
             const vidErr = await page.textContent('#tch-video-error');
-            assert.ok(vidErr && vidErr.includes("HTTPS"), "Expected HTTPS validation error on video link");
+            assert.ok(vidErr && vidErr.includes("https://"), "Expected video link validation error");
             await page.fill('#new-video-url', 'https://meeting.tencent.com/demo/test-ok');
             await page.click('[data-action="add-teacher-video"]');
             await page.fill('#new-highlight-text', '每节课后附赠思维导图总结');
@@ -256,7 +274,7 @@ jobs:
             await page.click('[data-teacher-card="tch_01"] [data-action="open-teacher-showcase"]');
             await page.waitForSelector('.showcase-sheet');
             const sheetText = await page.textContent('.showcase-sheet');
-            assert.ok(sheetText.includes("北京师范大学") && sheetText.includes("代表辅导案例") && sheetText.includes("可预约时段偏好") && sheetText.includes("测试视频"), "Expected enriched showcase fields (education, cases, slots, videos)");
+            assert.ok(sheetText.includes("北京师范大学") && sheetText.includes("辅导案例") && sheetText.includes("可预约时段偏好") && sheetText.includes("测试视频"), "Expected enriched showcase fields (education, cases, slots, videos)");
             assert.ok(sheetText.includes("每节课后附赠思维导图总结") && sheetText.includes("苏格拉底式启发引导"), "Expected live-synced highlight and teachingStyle from teacher profile edits");
             await page.click('[data-action="close-modal"]');
 
@@ -268,12 +286,12 @@ jobs:
             await page.click('.bottom-tabbar [data-subnav="complaint"]');
             // Confirm bk_02 as 正常回执
             await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_02"]');
-            assert.ok((await page.textContent('.main-content')).includes('已确认正常'), "Expected bk_02 confirmed normal");
+            assert.ok((await page.textContent('.main-content')).includes('已确认无误'), "Expected bk_02 confirmed normal");
             // Confirm bk_03 as 投诉建议
             await page.click('[data-action="pick-receipt-choice"][data-booking-id="bk_03"][data-choice="complaint"]');
             await page.fill('#rcp-confirm-note-bk_03', '希望增加例题讲解时间');
             await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_03"]');
-            assert.ok((await page.textContent('.main-content')).includes('已转投诉建议'), "Expected bk_03 converted to complaint");
+            assert.ok((await page.textContent('.main-content')).includes('已提交投诉建议'), "Expected bk_03 converted to complaint");
 
             assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
             await browser.close();
