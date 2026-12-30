@@ -4,11 +4,14 @@ Page({
   data: {
     editing: false, profile: {}, draft: {},
     draftHighlights: [], newHighlight: '',
+    draftCases: [], newCaseTag: '', newCaseOutcome: '',
     draftVideos: [], newVideoTitle: '', newVideoUrl: ''
   },
   onShow() { this.load(); },
   load() {
-    callCloud('teacherService', { action: 'getTeacherDetail', teacherId: 'tch_demo_001' }).then((res) => {
+    const app = getApp();
+    const tid = (app && app.globalData && app.globalData.userId) || 'tch_demo_001';
+    callCloud('teacherService', { action: 'getTeacherDetail', teacherId: tid }).then((res) => {
       if (res && res.ok && res.data) {
         const p = res.data.teacher || res.data;
         this.setData({ profile: p });
@@ -21,8 +24,9 @@ Page({
       editing: true,
       draft: { education: p.education || '', experienceSummary: p.experienceSummary || '', teachingStyle: p.teachingStyle || '', availableSlots: p.availableSlots || '' },
       draftHighlights: (p.highlights || []).slice(),
+      draftCases: (p.cases || []).map((c) => Object.assign({}, c)),
       draftVideos: (p.videos || []).slice(),
-      newHighlight: '', newVideoTitle: '', newVideoUrl: ''
+      newHighlight: '', newCaseTag: '', newCaseOutcome: '', newVideoTitle: '', newVideoUrl: ''
     });
   },
   cancelEdit() { this.setData({ editing: false }); },
@@ -37,6 +41,19 @@ Page({
     const list = this.data.draftHighlights.slice();
     list.splice(Number(e.currentTarget.dataset.idx), 1);
     this.setData({ draftHighlights: list });
+  },
+  onCaseTagInput(e) { this.setData({ newCaseTag: e.detail.value }); },
+  onCaseOutcomeInput(e) { this.setData({ newCaseOutcome: e.detail.value }); },
+  addCase() {
+    const studentTag = (this.data.newCaseTag || '').trim();
+    const outcome = (this.data.newCaseOutcome || '').trim();
+    if (!studentTag || !outcome) { wx.showToast({ title: '请填写标签与成果', icon: 'none' }); return; }
+    this.setData({ draftCases: this.data.draftCases.concat({ studentTag, outcome }), newCaseTag: '', newCaseOutcome: '' });
+  },
+  removeCase(e) {
+    const list = this.data.draftCases.slice();
+    list.splice(Number(e.currentTarget.dataset.idx), 1);
+    this.setData({ draftCases: list });
   },
   onVideoTitleInput(e) { this.setData({ newVideoTitle: e.detail.value }); },
   onVideoUrlInput(e) { this.setData({ newVideoUrl: e.detail.value }); },
@@ -56,6 +73,7 @@ Page({
   saveProfile() {
     const profile = Object.assign({}, this.data.draft, {
       highlights: this.data.draftHighlights,
+      cases: this.data.draftCases,
       videos: this.data.draftVideos
     });
     callCloud('teacherService', { action: 'updateTeacherProfile', teacherId: this.data.profile.teacherId || 'tch_demo_001', profile }).then(() => {

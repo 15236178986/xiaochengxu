@@ -53,6 +53,21 @@
       <button class="btn-ghost btn-sm" bindtap="addHighlight">添加亮点</button>
     </view>
 
+
+    <text class="form-label">辅导案例（支持多条增删）</text>
+    <view wx:for="{{draftCases}}" wx:key="studentTag" class="row-between" style="padding:6rpx 0;">
+      <view style="flex:1;">
+        <text class="pill pill-teal">{{item.studentTag}}</text>
+        <text class="muted" style="margin-left:8rpx;">{{item.outcome}}</text>
+      </view>
+      <button class="btn-danger btn-sm" data-idx="{{index}}" bindtap="removeCase">删除</button>
+    </view>
+    <input class="input-box" style="margin-top:8rpx;" placeholder="案例标签（如 八年级函数逆袭）" value="{{newCaseTag}}" bindinput="onCaseTagInput" />
+    <view class="row-gap" style="margin-top:8rpx;">
+      <input class="input-box" style="flex:1;" placeholder="辅导成果描述" value="{{newCaseOutcome}}" bindinput="onCaseOutcomeInput" />
+      <button class="btn-ghost btn-sm" bindtap="addCase">添加案例</button>
+    </view>
+
     <text class="form-label">关联试讲视频链接（需以 https:// 开头，支持多条）</text>
     <view wx:for="{{draftVideos}}" wx:key="id" class="row-between" style="padding:6rpx 0;">
       <text class="muted">{{item.title || '试讲视频'}}</text>

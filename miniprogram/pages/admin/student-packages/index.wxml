@@ -4,7 +4,7 @@
     <view class="card-title">新建课程包</view>
     <view class="muted">同一学生、老师与科目仅允许一个进行中的课程包</view>
     <view class="row-gap" style="margin-top:14rpx;">
-      <input class="input-box" style="flex:1;" placeholder="老师编号（如 tch_demo_001）" value="{{newPkg.teacherId}}" data-key="teacherId" bindinput="onNewInput" />
+      <picker style="flex:1;" mode="selector" range="{{teacherNames}}" value="{{selectedTeacherIdx}}" bindchange="onTeacherPick"><view class="input-box">{{teacherNames[selectedTeacherIdx] || "选择任课老师"}}</view></picker>
       <input class="input-box" style="flex:1;" placeholder="科目" value="{{newPkg.subject}}" data-key="subject" bindinput="onNewInput" />
     </view>
     <view class="row-gap" style="margin-top:10rpx;">

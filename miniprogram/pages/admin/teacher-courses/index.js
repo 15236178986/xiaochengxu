@@ -23,7 +23,7 @@ Page({
     this.applyFilter(this.data.bookings, courseTab);
   },
   applyFilter(bookings, tab) {
-    const filtered = bookings.filter((b) => (tab === 'trial' ? b.type === 'trial' : b.type !== 'trial'));
+    const filtered = bookings.filter((b) => ((b.type || b.courseType) === 'trial' ? tab === 'trial' : tab !== 'trial'));
     this.setData({ filtered });
   }
 });

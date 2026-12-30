@@ -3,10 +3,34 @@ const { callCloud } = require('../../../utils/request');
 Page({
   data: {
     studentId: '', packages: [], appendInputs: {},
+    teachers: [], teacherNames: [], selectedTeacherIdx: 0,
     newPkg: { teacherId: 'tch_demo_001', subject: '数学', initialLessons: '10' }
   },
   onLoad(opts) { this.setData({ studentId: (opts && opts.id) || 'stu_demo_001' }); },
-  onShow() { this.load(); },
+  onShow() { this.loadTeachers(); this.load(); },
+  loadTeachers() {
+    callCloud('teacherService', { action: 'listTeachers', tab: 'normal' }).then((res) => {
+      if (res && res.ok) {
+        const teachers = res.data || [];
+        const teacherNames = teachers.map((t) => (t.name || t.teacherId) + (t.subjects && t.subjects.length ? ' · ' + t.subjects.join('/') : ''));
+        const curIdx = Math.max(0, teachers.findIndex((t) => t.teacherId === this.data.newPkg.teacherId));
+        this.setData({
+          teachers,
+          teacherNames,
+          selectedTeacherIdx: curIdx,
+          'newPkg.teacherId': teachers[curIdx] ? teachers[curIdx].teacherId : this.data.newPkg.teacherId
+        });
+      }
+    });
+  },
+  onTeacherPick(e) {
+    const idx = Number(e.detail.value || 0);
+    const t = this.data.teachers[idx];
+    this.setData({
+      selectedTeacherIdx: idx,
+      'newPkg.teacherId': t ? t.teacherId : ''
+    });
+  },
   load() {
     callCloud('studentService', { action: 'getStudentDetail', studentId: this.data.studentId }).then((res) => {
       if (res && res.ok && res.data) {

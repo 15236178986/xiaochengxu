@@ -2,7 +2,7 @@
 const { callCloud } = require('../../../utils/request');
 
 Page({
-  data: { courses: [] },
+  data: { courses: [], compensationCredits: 0 },
   onShow() { this.loadData(); },
   goTeachers() { wx.redirectTo({ url: '/pages/student/teachers/index' }); },
   goReplays() { wx.redirectTo({ url: '/pages/student/replays/index' }); },
@@ -12,10 +12,11 @@ Page({
     const studentId = app.globalData.userId || 'stu_demo_001';
     callCloud('studentService', { action: 'getStudentDetail', studentId }).then((res) => {
       if (res && res.ok && res.data) {
+        const stu = res.data.student || {};
         const packages = (res.data.packages || []).map((p) => Object.assign({}, p, {
-          usedLessons: Math.max(0, Number(p.totalLessons || 0) - Number(p.remainingLessons || 0))
+          usedLessons: p.usedLessons !== undefined ? p.usedLessons : Math.max(0, Number(p.totalLessons || 0) - Number(p.remainingLessons || 0))
         }));
-        this.setData({ courses: packages });
+        this.setData({ courses: packages, compensationCredits: Number(stu.compensationCredits || 0) });
       }
     });
   },

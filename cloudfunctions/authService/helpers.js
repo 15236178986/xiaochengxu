@@ -742,6 +742,43 @@ function buildEmptyStatePrompt(type, name = '') {
   return { tip: '暂无内容' };
 }
 
+
+async function resolveCallerContext(cloud, db, event) {
+  if (process.env.QB_ALLOW_TEST_CALLER === '1' && event && event.__testCaller) {
+    return event.__testCaller;
+  }
+  const wxCtx = (cloud && typeof cloud.getWXContext === 'function') ? (cloud.getWXContext() || {}) : {};
+  const openid = wxCtx.OPENID || '';
+  if (openid && db && typeof db.collection === 'function') {
+    try {
+      const res = await db.collection('accounts').where({ openidHash: openid, isDeleted: false }).limit(1).get();
+      if (res && res.data && res.data.length > 0) {
+        const acc = res.data[0];
+        return {
+          accountId: acc.accountId,
+          name: acc.name,
+          role: acc.role,
+          isRealAdmin: acc.role === ROLES.ADMIN && acc.isRealAdmin === true,
+          boundDataMode: acc.dataMode || DATA_MODES.REAL,
+          status: acc.status,
+          expiresAt: acc.expiresAt
+        };
+      }
+    } catch (e) {
+      // fall through to unauthenticated guest
+    }
+  }
+  return {
+    accountId: 'guest',
+    name: '访客',
+    role: ROLES.STUDENT,
+    isRealAdmin: false,
+    boundDataMode: DATA_MODES.REAL,
+    status: 'active',
+    expiresAt: null
+  };
+}
+
 module.exports = {
   APP_VERSION,
   DATA_MODES,
@@ -799,5 +836,6 @@ module.exports = {
   sanitizeForClient,
   sanitizeListForClient,
   buildOperationLog,
-  buildEmptyStatePrompt
+  buildEmptyStatePrompt,
+  resolveCallerContext
 };

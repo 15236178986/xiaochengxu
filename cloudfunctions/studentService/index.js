@@ -8,14 +8,31 @@ const db = cloud.database();
 
 exports.main = async (event = {}) => {
   const { action } = event;
-  const caller = event.__testCaller || { role: h.ROLES.ADMIN, isRealAdmin: true, accountId: 'adm_demo_001', name: '管理员' };
+  const caller = await h.resolveCallerContext(cloud, db, event);
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
     if (action === 'listStudents') {
-      h.assertRealAdmin(caller);
-      const res = await db.collection('students').where(h.buildDataModeQuery({}, dataMode)).get();
-      let list = res.data || [];
+      h.assertRole(caller, [h.ROLES.TEACHER, h.ROLES.ADMIN]);
+      const [stuRes, pkgRes, convRes, bkgRes] = await Promise.all([
+        db.collection('students').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('lessonPackages').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('trialConversions').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get()
+      ]);
+      const allPkgs = pkgRes.data || [];
+      const allConvs = convRes.data || [];
+      const allBkgs = bkgRes.data || [];
+      let list = stuRes.data || [];
+
+      if (caller.role === h.ROLES.TEACHER) {
+        const linkedIds = new Set();
+        allPkgs.filter((p) => p.teacherId === caller.accountId).forEach((p) => linkedIds.add(p.studentId));
+        allBkgs.filter((b) => b.teacherId === caller.accountId).forEach((b) => linkedIds.add(b.studentId));
+        allConvs.filter((c) => c.teacherId === caller.accountId).forEach((c) => linkedIds.add(c.studentId));
+        list = list.filter((s) => linkedIds.has(s.studentId));
+      }
+
       if (event.keyword) {
         const kw = String(event.keyword).trim().toLowerCase();
         list = list.filter((s) => String(s.name || '').toLowerCase().includes(kw));
@@ -23,7 +40,21 @@ exports.main = async (event = {}) => {
       if (event.status) {
         list = list.filter((s) => s.status === event.status);
       }
-      return { ok: true, dataMode, data: list };
+
+      const enriched = list.map((s) => {
+        const pkgs = allPkgs.filter((p) => p.studentId === s.studentId && (caller.role === h.ROLES.TEACHER ? p.teacherId === caller.accountId : true));
+        const convMatch = caller.role === h.ROLES.TEACHER
+          ? allConvs.find((c) => c.studentId === s.studentId && c.teacherId === caller.accountId)
+          : allConvs.find((c) => c.studentId === s.studentId && c.converted === true);
+        return Object.assign({}, h.sanitizeForClient(s, caller.role), {
+          totalLessons: pkgs.reduce((sum, p) => sum + Number(p.totalLessons || 0), 0),
+          packageCount: pkgs.length,
+          converted: convMatch ? Boolean(convMatch.converted) : Boolean(s.converted),
+          compensationCredits: Number(s.compensationCredits || 0)
+        });
+      });
+
+      return { ok: true, dataMode, data: enriched };
     }
 
     if (action === 'getStudentDetail') {
@@ -65,6 +96,8 @@ exports.main = async (event = {}) => {
         initialLessons: lessons,
         totalLessons: lessons,
         remainingLessons: lessons,
+        usedLessons: 0,
+        giftCredits: 0,
         appendRecords: [],
         changeSnapshots: [],
         frozen: false,

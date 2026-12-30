@@ -2,7 +2,7 @@
 <view class="page-wrap">
 <view class="card">
     <view class="card-title">我的课程</view>
-    <view class="muted">展示已匹配正课老师及当前课时情况</view>
+    <view class="muted">展示已匹配正课老师及当前课时情况 · 补偿试课额度：{{compensationCredits}} 节</view>
   </view>
 
   <view wx:if="{{courses.length === 0}}" class="empty-box">暂无已匹配的正课老师</view>

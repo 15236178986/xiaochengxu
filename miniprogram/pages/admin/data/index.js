@@ -72,9 +72,16 @@ Page({
     });
   },
   exportCsv() {
-    const header = '编号,模块,操作,操作人,摘要\n';
-    const rows = this.data.logs.map(l => [l.logId, l.module || '', l.action || '', l.actorName || '', String(l.summary || '').replace(/,/g, ' ')].join(',')).join('\n');
-    const csv = '﻿' + header + rows;
+    let csv = '';
+    if (this.data.activeTab === 'pools') {
+      const header = '编号,模块,分类归属,标题,摘要\n';
+      const rows = (this.data.poolList || []).map(r => [r.recordId || r.docId || '', r.module || '', r.classificationPool || '', String(r.title || '').replace(/,/g, ' '), String(r.summary || '').replace(/,/g, ' ')].join(',')).join('\n');
+      csv = '\uFEFF' + header + rows;
+    } else {
+      const header = '编号,模块,操作,操作人,摘要\n';
+      const rows = (this.data.logs || []).map(l => [l.logId, l.module || '', l.action || '', l.actorName || '', String(l.summary || '').replace(/,/g, ' ')].join(',')).join('\n');
+      csv = '\uFEFF' + header + rows;
+    }
     wx.setClipboardData({
       data: csv,
       success: () => wx.showToast({ title: '已复制 UTF-8 BOM CSV', icon: 'success' })

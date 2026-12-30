@@ -16,6 +16,11 @@
     <view class="section-title">可约时段</view>
     <view class="muted">{{teacher.availableSlots || '暂无可约时段'}}</view>
 
+
+    <view class="section-title">教学亮点</view>
+    <view wx:if="{{!teacher.highlights || teacher.highlights.length === 0}}" class="muted">暂无教学亮点</view>
+    <view wx:for="{{teacher.highlights}}" wx:key="*this" class="muted" style="margin-bottom:6rpx;">• {{item}}</view>
+
     <view class="section-title">辅导案例</view>
     <view wx:if="{{!teacher.cases || teacher.cases.length === 0}}" class="muted">暂无辅导案例</view>
     <view wx:for="{{teacher.cases}}" wx:key="studentTag" style="margin-bottom:8rpx;">
