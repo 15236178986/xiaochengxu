@@ -1,0 +1,10 @@
+{
+  "outputDirectory": "h5-preview",
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+name: H5 Preview Smoke Check
+
+on:
+  pull_request:
+    paths:
+      - "h5-preview/**"
+      - "vercel.json"
+      - ".github/workflows/h5-preview-check.yml"
+  push:
+    paths:
+      - "h5-preview/**"
+      - "vercel.json"
+      - ".github/workflows/h5-preview-check.yml"
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: JS syntax & static compliance check
+        run: |
+          node --check h5-preview/data.js
+          node --check h5-preview/app.js
+          node - << 'EOF'
+          const fs = require("fs");
+          const files = [
+            "h5-preview/index.html",
+            "h5-preview/styles.css",
+            "h5-preview/data.js",
+            "h5-preview/app.js"
+          ];
+          const forbidden = [
+            "价格", "支付", "退款", "可退费", "五星好评", "五星", "星级", "好评",
+            "在线收费", "收费", "购买", "充值", "退费", "可退", "佣金", "结算"
+          ];
+          const hits = [];
+          for (const f of files) {
+            const text = fs.readFileSync(f, "utf8");
+            for (const word of forbidden) {
+              if (text.includes(word)) hits.push(`${f}: ${word}`);
+            }
+          }
+          if (hits.length) {
+            console.error("Forbidden terms found:\n" + hits.join("\n"));
+            process.exit(1);
+          }
+          console.log("Static compliance check passed (0 forbidden terms).");
+          EOF
+
+      - name: Install Playwright (Chromium)
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Start local server and run Playwright smoke tests
+        run: |
+          python3 -m http.server 4173 --directory h5-preview >/tmp/h5-server.log 2>&1 &
+          SERVER_PID=$!
+          sleep 2
+          node - << 'EOF'
+          const { chromium } = require("playwright");
+          const assert = require("assert");
+
+          (async () => {
+            const url = "http://127.0.0.1:4173/";
+            const res = await fetch(url);
+            assert.strictEqual(res.status, 200, "Expected HTTP 200 from local H5 server");
+
+            const browser = await chromium.launch();
+            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+            const page = await context.newPage();
+
+            const errors = [];
+            page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+            page.on("console", (msg) => {
+              if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+            });
+
+            await page.goto(url, { waitUntil: "networkidle" });
+            assert.ok((await page.title()).includes("青伴课堂"), "Unexpected page title");
+
+            // 1. Real dual-mode isolation switch (NO empty placeholder!)
+            await page.click('[data-set-data-mode="real"]');
+            const realHero = await page.textContent('.main-content');
+            assert.ok(realHero.includes("真实数据"), "Expected real mode hero tag");
+            await page.click('.bottom-tabbar [data-subnav="accounts"]');
+            const realAccText = await page.textContent('.main-content');
+            assert.ok(realAccText.includes("顾安宁"), "Expected real teacher account 顾安宁 in real mode");
+            await page.click('[data-set-data-mode="demo"]');
+
+            // 2. Admin Accounts: adjust expiry modal saves & updates value
+            await page.click('.bottom-tabbar [data-subnav="accounts"]');
+            await page.click('[data-action="open-account-detail"][data-id="acc_tch_01"]');
+            await page.click('[data-action="open-expiry-modal"][data-id="acc_tch_01"]');
+            await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="pick-expiry-preset"][data-days="180"]');
+            await page.click('#save-expiry-btn');
+            const expiryText = await page.textContent('#account-expiry-value');
+            assert.ok(expiryText && /^\d{4}-\d{2}-\d{2}$/.test(expiryText.trim()), `Expected updated date, got: ${expiryText}`);
+
+            // 3. Admin Teachers: 正课 / 试课 tab switch
+            await page.click('.bottom-tabbar [data-subnav="teachers"]');
+            await page.click('[data-action="open-teacher-detail"][data-id="tch_01"]');
+            await page.click('[data-teacher-course-tab="trial"]');
+            const trialBody = await page.textContent('.main-content');
+            assert.ok(trialBody.includes("已转化") && trialBody.includes("试课次数"), "Expected trial conversion list");
+
+            // 4. Admin Students: append credit -> revert/delete append log -> credits roll back
+            await page.click('.bottom-tabbar [data-subnav="students"]');
+            await page.click('[data-action="open-student-detail"][data-id="stu_01"]');
+            await page.click('[data-action="open-package-detail"][data-package-id="PKG-20261210-01"]');
+            await page.waitForSelector('#pkg-reg-val');
+            const regBefore = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totBefore = parseInt(await page.textContent('#pkg-total-reg'), 10);
+            await page.click('#confirm-append-credit-btn');
+            const regAfter = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totAfter = parseInt(await page.textContent('#pkg-total-reg'), 10);
+            assert.strictEqual(regAfter, regBefore + 2, "Expected regular credits to increment by 2");
+            assert.strictEqual(totAfter, totBefore + 2, "Expected total regular credits to increment by 2");
+            // Revert the newly added first append log entry
+            await page.click('.tl-item [data-action="confirm-revert-append"]');
+            await page.click('#confirm-modal-ok-btn');
+            const regRolled = parseInt(await page.textContent('#pkg-reg-val'), 10);
+            const totRolled = parseInt(await page.textContent('#pkg-total-reg'), 10);
+            assert.strictEqual(regRolled, regBefore, "Expected regular credits to roll back accurately");
+            assert.strictEqual(totRolled, totBefore, "Expected total regular credits to roll back accurately");
+            await page.click('[data-action="close-modal"]');
+
+            // 5. Create package: single-active-package rule + create & delete order
+            await page.click('#open-create-pkg-btn');
+            await page.fill('#new-pkg-title', '测试重复包');
+            await page.click('#confirm-create-pkg-btn');
+            const dupErr = await page.textContent('#create-pkg-error');
+            assert.ok(dupErr && dupErr.includes("禁止重复新建"), "Expected duplicate active package block");
+            // Switch to 语文 to create a valid distinct package, then delete it
+            await page.selectOption('#new-pkg-subject', '语文');
+            await page.fill('#new-pkg-title', '语文临时测试包');
+            await page.click('#confirm-create-pkg-btn');
+            const afterCreate = await page.textContent('.main-content');
+            assert.ok(afterCreate.includes('语文临时测试包'), "Expected new package to appear");
+            await page.click('.pkg-card:has-text("语文临时测试包")');
+            await page.click('#delete-pkg-btn');
+            await page.click('#confirm-modal-ok-btn');
+            const afterDelete = await page.textContent('.main-content');
+            assert.ok(!afterDelete.includes('语文临时测试包'), "Expected deleted package to be removed");
+
+            // 6. Bidirectional Data Governance: anomaly -> demo -> verify visible -> 转回真实 -> verify visible
+            await page.click('.bottom-tabbar [data-subnav="data"]');
+            const badgeBefore = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
+            assert.ok(badgeBefore >= 1, "Expected anomaly badge >= 1");
+            await page.click('[data-action="classify-record"][data-id="dr_anom_01"][data-target-pool="demo"]');
+            const badgeAfter = parseInt(await page.textContent('.bottom-tabbar [data-subnav="data"] .tab-badge'), 10);
+            assert.strictEqual(badgeAfter, badgeBefore - 1, "Expected anomaly badge to decrement");
+            await page.click('[data-data-pool="demo"]');
+            const demoPoolText = await page.textContent('.main-content');
+            assert.ok(demoPoolText.includes('周予安'), "Expected moved record inside demo pool");
+            await page.click('[data-record-card="dr_anom_01"] [data-target-pool="real"]');
+            await page.click('[data-data-pool="real"]');
+            const realPoolText = await page.textContent('.main-content');
+            assert.ok(realPoolText.includes('周予安'), "Expected record moved back into real pool (not trapped)");
+            await page.click('[data-data-main-tab="logs"]');
+            const logsText = await page.textContent('.main-content');
+            assert.ok(logsText.includes("数据类型变更") && logsText.includes("撤销追加正课课时") && logsText.includes("删除课时包"), "Expected live lifecycle entries in logs");
+            // 6b. Real CSV export download verification (UTF-8 BOM + Chinese headers)
+            await page.click('[data-data-main-tab="pools"]');
+            await page.click('[data-action="open-export-modal"]');
+            await page.waitForSelector('#download-csv-btn');
+            const [download] = await Promise.all([
+              page.waitForEvent('download'),
+              page.click('#download-csv-btn')
+            ]);
+            const dlName = download.suggestedFilename();
+            assert.ok(dlName.endsWith('.csv') && dlName.includes('青伴课堂_数据列表_'), `Unexpected CSV filename: ${dlName}`);
+            const dlPath = await download.path();
+            const dlBuf = require('fs').readFileSync(dlPath);
+            assert.strictEqual(dlBuf[0], 0xEF, 'Expected UTF-8 BOM byte 0xEF');
+            assert.strictEqual(dlBuf[1], 0xBB, 'Expected UTF-8 BOM byte 0xBB');
+            assert.strictEqual(dlBuf[2], 0xBF, 'Expected UTF-8 BOM byte 0xBF');
+            const dlText = dlBuf.toString('utf8').replace(/^\uFEFF/, '');
+            assert.ok(dlText.startsWith('编号,数据类型,业务模块,名称,状态,异常或说明,更新时间'), `Unexpected CSV header: ${dlText.slice(0, 80)}`);
+            await page.click('[data-action="close-modal"]');
+
+            // 7. Teacher: pending receipt validation
+            await page.click('[data-role="teacher"]');
+            await page.click('.bottom-tabbar [data-subnav="receipts"]');
+            await page.click('#submit-receipt-btn');
+            const receiptErr = await page.textContent('#receipt-error');
+            assert.ok(receiptErr && receiptErr.includes("必填"), "Expected receipt validation error");
+
+            // 8. Jump mappings: 总览「在岗授课老师」-> 正常老师; 「待审核老师」-> 审核工作台
+            await page.click('[data-role="admin"]');
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.kpi-card:has-text("在岗授课老师")');
+            const activeTchBody = await page.textContent('.main-content');
+            assert.ok(activeTchBody.includes("林知夏") && activeTchBody.includes("在岗老师"), "Expected jump to 老师管理->在岗老师");
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.hero-stat-btn:has-text("待审核老师")');
+            const pendingTchBody = await page.textContent('.main-content');
+            assert.ok(pendingTchBody.includes("许嘉言") || pendingTchBody.includes("待审核"), "Expected jump to 老师管理->待审核");
+
+            // 9. Teacher: 我的资料 defaults to read-only 展示模式 -> 编辑资料 -> video HTTPS validation + add -> 保存 returns to 展示模式
+            await page.click('[data-role="teacher"]');
+            await page.click('.bottom-tabbar [data-subnav="profile"]');
+            assert.strictEqual(await page.locator('#prof-name').count(), 0, "Expected 展示模式 initially (no edit form visible)");
+            assert.strictEqual(await page.locator('#new-video-url').count(), 0, "Expected 展示模式 initially (no video input visible)");
+            await page.click('[data-action="edit-teacher-profile"]');
+            await page.waitForSelector('#prof-name');
+            await page.fill('#new-video-title', '测试视频');
+            await page.fill('#new-video-url', 'http://invalid.example.com/v');
+            await page.click('[data-action="add-teacher-video"]');
+            const vidErr = await page.textContent('#tch-video-error');
+            assert.ok(vidErr && vidErr.includes("https://"), "Expected video link validation error");
+            await page.fill('#new-video-url', 'https://meeting.tencent.com/demo/test-ok');
+            await page.click('[data-action="add-teacher-video"]');
+            await page.fill('#new-highlight-text', '每节课后附赠思维导图总结');
+            await page.click('[data-action="add-teacher-highlight"]');
+            await page.fill('#prof-teaching-style', '苏格拉底式启发引导，适合冲刺高分的八年级学生');
+            await page.click('[data-action="save-teacher-profile"]');
+            assert.strictEqual(await page.locator('#prof-name').count(), 0, "Expected return to 展示模式 after 保存");
+            const profShowText = await page.textContent('.main-content');
+            assert.ok(profShowText.includes('测试视频') && profShowText.includes('每节课后附赠思维导图总结') && profShowText.includes('苏格拉底式启发引导'), "Expected saved video, highlight, and teachingStyle in 展示模式");
+
+            await page.click('.bottom-tabbar [data-subnav="students"]');
+            await page.click('[data-action="open-comp-req-modal"][data-student-id="stu_05"]');
+            await page.fill('#comp-req-note', '设备异常测试申请');
+            await page.click('[data-action="confirm-submit-comp-req"]');
+            await page.click('[data-teacher-stu-tab="requests"]');
+            await page.click('[data-action="accept-booking-req"][data-id="br_01"]');
+            assert.ok((await page.textContent('.main-content')).includes('已同意'), "Expected booking request accepted");
+
+            await page.click('[data-role="admin"]');
+            await page.click('.bottom-tabbar [data-subnav="overview"]');
+            await page.click('.hero-stat-btn:has-text("待审批补偿")');
+            await page.click('[data-action="approve-comp-req"]');
+            assert.ok((await page.textContent('.main-content')).includes('已发放'), "Expected compensation request approved");
+
+            // 10. Student: Tab 4 回执确认 (正常回执 + 投诉建议) & strict 预约正课 gate
+            await page.click('[data-role="student"]');
+            const tab4Label = await page.textContent('.bottom-tabbar [data-subnav="complaint"] .tab-label');
+            assert.strictEqual(tab4Label.trim(), "回执确认", "Expected student tab 4 renamed to 回执确认");
+
+            // Test 约课 has NO bulky 试课阶梯额度 3-box card + all 3 gate states
+            await page.click('.bottom-tabbar [data-subnav="book"]');
+            const bookText = await page.textContent('.main-content');
+            assert.ok(!bookText.includes("试课阶梯额度"), "Expected bulky 试课阶梯额度 card removed from 约课");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
+            assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected unconverted student blocked from 预约正课");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_06"]');
+            assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected converted 0-credit student blocked from 预约正课");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
+            assert.ok(!(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]')), "Expected converted >0-credit student allowed to 预约正课");
+
+            // Test 课程 shows matched teachers with 4 exact metrics, button 约课, and NO 试课预约
+            await page.click('.bottom-tabbar [data-subnav="courses"]');
+            const coursesText = await page.textContent('.main-content');
+            assert.ok(coursesText.includes("课程包总额") && coursesText.includes("赠课余额") && coursesText.includes("已上课时") && coursesText.includes("剩余课时"), "Expected 4 exact metrics on 课程 matched teacher card");
+            assert.ok(!coursesText.includes("试课预约"), "Expected NO 试课预约 option on 课程 page");
+            assert.strictEqual((await page.textContent('.matched-teacher-card [data-action="open-book-modal"]')).trim(), "约课", "Expected button text 约课 on matched teacher card");
+            // Empty state for unmatched student
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
+            assert.ok((await page.textContent('.main-content')).includes("暂无已匹配的正课老师"), "Expected empty state for unmatched student on 课程");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
+
+            // Test 约课 -> 查看主页 live-bound enriched teacher showcase sheet
+            await page.click('.bottom-tabbar [data-subnav="book"]');
+            await page.click('[data-teacher-card="tch_01"] [data-action="open-teacher-showcase"]');
+            await page.waitForSelector('.showcase-sheet');
+            const sheetText = await page.textContent('.showcase-sheet');
+            assert.ok(sheetText.includes("北京师范大学") && sheetText.includes("辅导案例") && sheetText.includes("可预约时段偏好") && sheetText.includes("测试视频"), "Expected enriched showcase fields (education, cases, slots, videos)");
+            assert.ok(sheetText.includes("每节课后附赠思维导图总结") && sheetText.includes("苏格拉底式启发引导"), "Expected live-synced highlight and teachingStyle from teacher profile edits");
+            await page.click('[data-action="close-modal"]');
+
+            await page.click('.bottom-tabbar [data-subnav="replays"]');
+            await page.click('.video-card[data-booking-id="bk_02"]');
+            await page.waitForSelector('.modal-sheet');
+            await page.click('[data-action="close-modal"]');
+
+            await page.click('.bottom-tabbar [data-subnav="complaint"]');
+            // Confirm bk_02 as 正常回执
+            await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_02"]');
+            assert.ok((await page.textContent('.main-content')).includes('已确认无误'), "Expected bk_02 confirmed normal");
+            // Confirm bk_03 as 投诉建议
+            await page.click('[data-action="pick-receipt-choice"][data-booking-id="bk_03"][data-choice="complaint"]');
+            await page.fill('#rcp-confirm-note-bk_03', '希望增加例题讲解时间');
+            await page.click('[data-action="submit-receipt-confirm"][data-booking-id="bk_03"]');
+            assert.ok((await page.textContent('.main-content')).includes('已提交投诉建议'), "Expected bk_03 converted to complaint");
+
+            assert.strictEqual(errors.length, 0, "Runtime errors detected:\n" + errors.join("\n"));
+            await browser.close();
+            console.log("Playwright smoke check PASSED (mobile 390x844, bidirectional + lifecycle CRUD, 0 errors).");
+          })();
+          EOF
+          kill $SERVER_PID || true
