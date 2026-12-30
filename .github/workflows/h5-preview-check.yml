@@ -188,9 +188,13 @@ jobs:
             const pendingTchBody = await page.textContent('.main-content');
             assert.ok(pendingTchBody.includes("许嘉言") || pendingTchBody.includes("审核工作台"), "Expected jump to 教师管理->审核工作台");
 
-            // 9. Teacher: 我的资料 video link validation + add; 我的学生 补偿试课额度申请 & approve in admin; 收到的申请 accept
+            // 9. Teacher: 我的资料 defaults to read-only 展示模式 -> 编辑资料 -> video HTTPS validation + add -> 保存 returns to 展示模式
             await page.click('[data-role="teacher"]');
             await page.click('.bottom-tabbar [data-subnav="profile"]');
+            assert.strictEqual(await page.locator('#prof-name').count(), 0, "Expected 展示模式 initially (no edit form visible)");
+            assert.strictEqual(await page.locator('#new-video-url').count(), 0, "Expected 展示模式 initially (no video input visible)");
+            await page.click('[data-action="edit-teacher-profile"]');
+            await page.waitForSelector('#prof-name');
             await page.fill('#new-video-title', '测试视频');
             await page.fill('#new-video-url', 'http://invalid.example.com/v');
             await page.click('[data-action="add-teacher-video"]');
@@ -198,7 +202,9 @@ jobs:
             assert.ok(vidErr && vidErr.includes("HTTPS"), "Expected HTTPS validation error on video link");
             await page.fill('#new-video-url', 'https://meeting.tencent.com/demo/test-ok');
             await page.click('[data-action="add-teacher-video"]');
-            assert.ok((await page.textContent('.main-content')).includes('测试视频'), "Expected added video card");
+            await page.click('[data-action="save-teacher-profile"]');
+            assert.strictEqual(await page.locator('#prof-name').count(), 0, "Expected return to 展示模式 after 保存");
+            assert.ok((await page.textContent('.main-content')).includes('测试视频'), "Expected added video card in 展示模式");
 
             await page.click('.bottom-tabbar [data-subnav="students"]');
             await page.click('[data-action="open-comp-req-modal"][data-student-id="stu_05"]');
@@ -219,14 +225,27 @@ jobs:
             const tab4Label = await page.textContent('.bottom-tabbar [data-subnav="complaint"] .tab-label');
             assert.strictEqual(tab4Label.trim(), "回执确认", "Expected student tab 4 renamed to 回执确认");
 
-            // Test all 3 gate states: stu_05 (unconverted) -> disabled; stu_06 (converted, 0 reg) -> disabled; stu_01 (converted, >0 reg) -> enabled
+            // Test 约课 has NO bulky 试课阶梯额度 3-box card + all 3 gate states
             await page.click('.bottom-tabbar [data-subnav="book"]');
+            const bookText = await page.textContent('.main-content');
+            assert.ok(!bookText.includes("试课阶梯额度"), "Expected bulky 试课阶梯额度 card removed from 约课");
             await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
             assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected unconverted student blocked from 预约正课");
             await page.click('[data-action="switch-student-perspective"][data-student-id="stu_06"]');
             assert.ok(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]'), "Expected converted 0-credit student blocked from 预约正课");
             await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
             assert.ok(!(await page.isDisabled('.teacher-showcase [data-credit-type="正课课时"]')), "Expected converted >0-credit student allowed to 预约正课");
+
+            // Test 课程 shows matched teachers with 4 exact metrics, button 约课, and NO 试课预约
+            await page.click('.bottom-tabbar [data-subnav="courses"]');
+            const coursesText = await page.textContent('.main-content');
+            assert.ok(coursesText.includes("课程包总额") && coursesText.includes("赠课余额") && coursesText.includes("已上课时") && coursesText.includes("剩余课时"), "Expected 4 exact metrics on 课程 matched teacher card");
+            assert.ok(!coursesText.includes("试课预约"), "Expected NO 试课预约 option on 课程 page");
+            assert.strictEqual((await page.textContent('.matched-teacher-card [data-action="open-book-modal"]')).trim(), "约课", "Expected button text 约课 on matched teacher card");
+            // Empty state for unmatched student
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
+            assert.ok((await page.textContent('.main-content')).includes("暂无已匹配的正课老师"), "Expected empty state for unmatched student on 课程");
+            await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
 
             await page.click('.bottom-tabbar [data-subnav="replays"]');
             await page.click('.video-card[data-booking-id="bk_02"]');

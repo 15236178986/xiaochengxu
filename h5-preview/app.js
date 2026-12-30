@@ -51,6 +51,7 @@
     selectedReceiptBookingId: null,
     // Teacher sub-tab
     teacherStudentsTab: "list", // list | requests
+    teacherProfileEditing: false,
     // Student perspective switcher (for testing 3 gate states)
     selectedStudentPerspectiveId: null,
     // Student receipt confirmation choice map
@@ -1454,10 +1455,67 @@
     }
 
     const vLinks = t.videoLinks || [];
+    if (!state.teacherProfileEditing) {
+      const themePool = ["theme-math", "theme-eng", "theme-phy"];
+      return `
+        <div class="section-bar">
+          <h3 class="section-heading">我的资料</h3>
+          <button class="btn btn-primary btn-xs" data-action="edit-teacher-profile">编辑资料</button>
+        </div>
+
+        <div class="card profile-hero-card">
+          <div class="profile-hero-top">
+            ${t.avatarUrl
+              ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="教师头像" />`
+              : `<div class="avatar ${esc(t.avatarBg)}" style="width:56px;height:56px;font-size:22px;">${esc(t.name.slice(0, 1))}</div>`}
+            <div class="row-main">
+              <div class="row-title" style="font-size:17px;">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-teal">${esc(t.subject)}</span></div>
+              <div class="row-meta" style="margin-top:3px;">${esc(t.school || "青伴课堂认证教师")}</div>
+            </div>
+          </div>
+
+          ${t.portraitUrl ? `<img class="profile-portrait-showcase" src="${esc(t.portraitUrl)}" alt="教师形象照" />` : ""}
+
+          <div class="tag-row">
+            ${(t.tags || []).map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}
+            ${(t.grades || []).map((g) => `<span class="tag">${esc(g)}</span>`).join("")}
+          </div>
+
+          <div class="profile-bio-box">${esc(t.intro || "暂无教学简介，点击右上角「编辑资料」补充。")}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title">授课视频展示</h3>
+            <span class="section-meta num">${vLinks.length} 条</span>
+          </div>
+          ${vLinks.length > 0 ? `
+            <div class="profile-video-grid">
+              ${vLinks.map((v, idx) => `
+                <div class="profile-video-card">
+                  <div class="video-thumb ${themePool[idx % themePool.length]}">
+                    <div class="video-thumb-top">
+                      <span class="thumb-badge">${esc(t.subject)} · 试讲视频</span>
+                      <span class="thumb-countdown">HTTPS 已校验</span>
+                    </div>
+                    <div class="thumb-play">${ICONS.play}</div>
+                    <div class="thumb-bottom">
+                      <div class="thumb-title">${esc(v.title)}</div>
+                      <div class="thumb-dur">${esc(v.addedAt || TODAY)}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<div class="empty-desc">暂未上传授课视频，点击「编辑资料」添加 HTTPS 试讲链接。</div>`}
+        </div>
+      `;
+    }
+
     return `
       <div class="section-bar">
-        <h3 class="section-heading">我的资料</h3>
-        <span class="section-meta">${esc(t.level)} 级教师</span>
+        <h3 class="section-heading">编辑资料</h3>
+        <button class="btn btn-outline btn-xs" data-action="cancel-teacher-profile">取消</button>
       </div>
 
       <div class="card">
@@ -1515,7 +1573,6 @@
           <label class="form-label">教学简介</label>
           <textarea class="textarea" id="prof-intro">${esc(t.intro || "")}</textarea>
         </div>
-        <button class="btn btn-primary btn-block" data-action="save-teacher-profile">保存个人资料</button>
       </div>
 
       <div class="card">
@@ -1545,6 +1602,11 @@
           <input class="input" id="new-video-url" type="url" placeholder="https://meeting.tencent.com/..." />
         </div>
         <button class="btn btn-soft btn-block" data-action="add-teacher-video">添加授课视频链接</button>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn btn-outline" style="flex:1;" data-action="cancel-teacher-profile">取消</button>
+        <button class="btn btn-primary" style="flex:2;" data-action="save-teacher-profile">保存</button>
       </div>
     `;
   }
@@ -1583,24 +1645,11 @@
 
         ${stuSwitcherBar}
 
-        <div class="card card-tight" style="margin-bottom:10px;">
-          <div class="card-header" style="margin-bottom:4px;">
-            <span style="font-size:13px;font-weight:700;">试课阶梯额度（合计 6 节试课额度）</span>
-            <span class="pill ${creditSum.converted ? "pill-teal" : "pill-amber"}">${creditSum.converted ? "已转化" : "试课阶段"}</span>
+        ${!creditSum.canBookRegular ? `
+          <div class="gate-banner gate-compact" id="regular-gate-banner">
+            ${!creditSum.converted ? "试课阶段：暂未开放正课预约" : "已转化，待教务发放正课额度"}
           </div>
-          <div class="tier-ladder">
-            <div class="tier-step"><div class="tier-step-num">1 节</div><div class="tier-step-lbl">免费体验试课</div></div>
-            <div class="tier-step"><div class="tier-step-num">2 节</div><div class="tier-step-lbl">第一阶梯试课</div></div>
-            <div class="tier-step"><div class="tier-step-num">3 节</div><div class="tier-step-lbl">第二阶梯试课</div></div>
-          </div>
-          <div class="row-meta num" style="margin-top:7px;">当前剩余：试课额度 ${creditSum.trial} 节 · 补偿试课额度 ${creditSum.comp} 节 · 正课课时 ${creditSum.regular} 节</div>
-        </div>
-
-        <div class="gate-banner ${creditSum.canBookRegular ? "ready" : ""}" id="regular-gate-banner">
-          ${creditSum.canBookRegular
-            ? `已满足正课预约条件（已转化成功且正课课时 ${creditSum.regular} 节），可自由预约试课或正课。`
-            : esc(creditSum.gateReason)}
-        </div>
+        ` : ""}
 
         <div class="chip-row">
           ${subjects.map((sb) => `<button class="chip ${state.studentSubjectFilter === sb ? "active" : ""}" data-subject-filter="${sb}">${sb}</button>`).join("")}
@@ -1630,34 +1679,56 @@
     }
 
     if (sub === "courses") {
-      // Student view: total credits ONLY, NEVER expose admin append logs!
+      // Student view: matched regular-course teachers ONLY, 4 exact metrics, NO 试课预约, NEVER expose admin append logs!
+      const matchedPkgs = (s.packages || []).filter((p) => p.teacherId && ((p.totalRegular || 0) > 0 || (p.regularCredits || 0) > 0));
       return `
         <div class="section-bar">
-          <h3 class="section-heading">我的课程与课时</h3>
-          <span class="section-meta">${esc(s.name)}</span>
+          <h3 class="section-heading">我的课程与已匹配老师</h3>
+          <span class="section-meta">${esc(s.name)} · ${esc(s.grade)}</span>
         </div>
 
+        ${stuSwitcherBar}
+
         <div class="list-stack">
-          ${s.packages.map((p) => {
+          ${matchedPkgs.map((p) => {
             const tch = getTeacher(p.teacherId);
+            const matchedRec = tch && (tch.regularRecords || []).find((r) => r.studentId === s.id);
+            const totalPkg = p.totalRegular || 0;
+            const bonusBal = p.compCredits || 0;
+            const usedLessons = matchedRec ? matchedRec.completedCount : Math.max(0, totalPkg - (p.regularCredits || 0));
+            const remainingLessons = p.regularCredits || 0;
             const stLabel = PKG_STATUS_LABEL[p.status] || p.status;
             return `
-              <div class="card card-tight">
+              <div class="card card-tight matched-teacher-card">
                 <div class="card-header" style="margin-bottom:8px;">
-                  <div>
-                    <div class="row-title">${esc(p.subject)} · ${esc(tch ? tch.name : "待分配")}</div>
-                    <div class="row-meta num">有效期至 ${esc(p.validUntil)}</div>
+                  <div class="row-left">
+                    ${tch ? `<div class="avatar ${esc(tch.avatarBg)}">${teacherAvatarInner(tch)}</div>` : ""}
+                    <div class="row-main">
+                      <div class="row-title">${esc(tch ? tch.name : "待分配")} <span class="pill pill-teal">${esc(p.subject)}</span>${tch ? ` <span class="pill pill-blue">${esc(tch.level)} 级</span>` : ""}</div>
+                      <div class="row-meta num">有效期至 ${esc(p.validUntil)} · ${esc(stLabel)}</div>
+                    </div>
                   </div>
-                  <span class="pill ${p.status === "active" ? "pill-teal" : "pill-gray"}">${esc(stLabel)}</span>
                 </div>
-                <div class="stat-strip">
-                  <div class="stat-tile"><div class="stat-num">${p.trialCredits}</div><div class="stat-lbl">试课额度</div></div>
-                  <div class="stat-tile amber"><div class="stat-num">${p.compCredits}</div><div class="stat-lbl">补偿试课额度</div></div>
-                  <div class="stat-tile accent"><div class="stat-num">${p.regularCredits}</div><div class="stat-lbl">正课课时</div></div>
+                <div class="metric-grid-4">
+                  <div class="metric-cell"><div class="metric-val">${totalPkg}</div><div class="metric-lbl">课程包总额</div></div>
+                  <div class="metric-cell amber"><div class="metric-val">${bonusBal}</div><div class="metric-lbl">赠课余额</div></div>
+                  <div class="metric-cell"><div class="metric-val">${usedLessons}</div><div class="metric-lbl">已上课时</div></div>
+                  <div class="metric-cell accent"><div class="metric-val">${remainingLessons}</div><div class="metric-lbl">剩余课时</div></div>
+                </div>
+                <div style="margin-top:10px;">
+                  <button class="btn btn-primary btn-sm btn-block" ${creditSum.canBookRegular ? "" : "disabled"} data-action="open-book-modal" data-teacher-id="${esc(p.teacherId)}" data-credit-type="正课课时">约课</button>
                 </div>
               </div>
             `;
           }).join("")}
+          ${matchedPkgs.length === 0 ? `
+            <div class="card">
+              <div class="empty-state">
+                <div class="empty-title">暂无已匹配的正课老师</div>
+                <div class="empty-desc">${!creditSum.converted ? "当前处于试课阶段，完成试课转化并由教务发放正课课时后，已匹配的老师会显示在这里。" : "已转化成功，等待教务发放正课额度后即可在此直接约课。"}</div>
+              </div>
+            </div>
+          ` : ""}
         </div>
 
         <div class="card">
