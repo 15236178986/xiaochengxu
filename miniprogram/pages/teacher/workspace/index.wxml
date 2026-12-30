@@ -1,23 +1,21 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav">
-    <view class="quick-nav-item quick-nav-active">工作台</view>
-    <view class="quick-nav-item" bindtap="goStudents">我的学生</view>
-    <view class="quick-nav-item" bindtap="goProfile">我的资料</view>
+  <view class="tab-bar">
+    <view class="tab-item {{tab === 'all' ? 'tab-item-active' : ''}}" data-tab="all" bindtap="switchTab">工作台</view>
+    <view class="tab-item {{tab === 'receipts' ? 'tab-item-active' : ''}}" data-tab="receipts" bindtap="switchTab">待回执 ({{pendingReceiptCount}})</view>
   </view>
 
-  <view class="card">
-    <view class="card-title">待回执与收到的申请</view>
+  <view class="card card-compact">
     <view class="muted">回执需完整填写；提交确认后，回放保留 7 天。</view>
   </view>
 
-  <view wx:if="{{bookings.length === 0}}" class="empty-box">暂无待办课程</view>
-  <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
+  <view wx:if="{{filtered.length === 0}}" class="empty-box">暂无{{tab === 'receipts' ? '待回执' : '待办'}}课程</view>
+  <view wx:for="{{filtered}}" wx:key="bookingId" class="card">
     <view class="row-between">
-      <text style="font-weight:700;color:#12263A;">{{item.subject || '课程'}}</text>
-      <text class="pill pill-blue">{{item.status}}</text>
+      <text style="font-weight:700;color:#12263A;">{{item.subject || '课程'}} · {{item.studentName || item.studentId}}</text>
+      <text class="pill {{item.status === 'confirmed' ? 'pill-amber' : 'pill-blue'}}">{{item.statusLabel}}</text>
     </view>
-    <view class="muted" style="margin-top:6rpx;">学生：{{item.studentId}} · 期望时间：{{item.preferredTime || '待定'}}</view>
+    <view class="muted" style="margin-top:6rpx;">期望时间：{{item.preferredTime || '待定'}}</view>
     <view class="row-gap" style="margin-top:12rpx;">
       <button wx:if="{{item.status === 'pending_teacher'}}" class="btn-primary btn-sm" data-id="{{item.bookingId}}" bindtap="acceptReq">接受申请</button>
       <button wx:if="{{item.status === 'pending_teacher'}}" class="btn-danger btn-sm" data-id="{{item.bookingId}}" bindtap="declineReq">婉拒</button>
@@ -40,4 +38,4 @@
     </view>
   </view>
 </view>
-<role-tabbar role="teacher" active="workbench" />
+<role-tabbar role="teacher" active="{{tab === 'receipts' ? 'receipts' : 'workbench'}}" />

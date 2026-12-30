@@ -25,31 +25,31 @@
       <view class="kpi-label">待审批补偿</view>
       <view class="kpi-value kpi-teal">{{stats.pendingCompensations}}</view>
     </view>
-  </view>
-
-  <view class="card card-compact row-between" bindtap="goDataUnclassified">
-    <view>
-      <view style="font-weight:700;color:#12263A;">待处理异常</view>
-      <view class="muted">核对未分类或需要重新归属的数据记录</view>
+    <view class="kpi-card" bindtap="goDataUnclassified">
+      <view class="kpi-label">待处理异常</view>
+      <view class="kpi-value">{{stats.unclassifiedCount}}</view>
     </view>
-    <text class="pill pill-amber num">{{stats.unclassifiedCount}} 条 ›</text>
+    <view class="kpi-card" bindtap="goDataLogs">
+      <view class="kpi-label">操作记录</view>
+      <view class="kpi-value kpi-teal">{{stats.operationLogCount}}</view>
+    </view>
   </view>
 
   <view class="card" bindtap="goAccounts">
     <view class="row-between"><text class="card-title" style="margin:0;">账号管理</text><text class="muted">有效期 / 停用 / 恢复 ›</text></view>
-    <view class="muted">管理老师与学生账号，支持有效期调整与误删恢复</view>
+    <view class="muted">管理老师与学生账号，支持有效期预设调整与误删恢复</view>
   </view>
   <view class="card" bindtap="goTeachersNormal">
     <view class="row-between"><text class="card-title" style="margin:0;">教师管理</text><text class="pill pill-blue">在岗老师 / 待审核</text></view>
-    <view class="muted">切换查看在岗老师、待审核申请以及正课/试课记录</view>
+    <view class="muted">切换查看在岗老师、待审核申请、评级与正课/试课记录</view>
   </view>
   <view class="card" bindtap="goStudents">
     <view class="row-between"><text class="card-title" style="margin:0;">学生管理</text><text class="pill pill-teal">课程包与追加记录</text></view>
-    <view class="muted">按学生 → 老师 → 课程包查看订单详情并管理课时</view>
+    <view class="muted">按学生 → 老师 → 课程包查看详情并管理课时</view>
   </view>
   <view class="card" bindtap="goData">
     <view class="row-between"><text class="card-title" style="margin:0;">数据管理</text><text class="muted">分类迁移 / 补偿审批 / 导出 ›</text></view>
-    <view class="muted">真实数据与演示数据双向迁移、操作记录与 CSV 导出</view>
+    <view class="muted">四类归属双向迁移、操作记录筛选撤销与 CSV 导出</view>
   </view>
 </view>
 <role-tabbar role="admin" active="overview" />

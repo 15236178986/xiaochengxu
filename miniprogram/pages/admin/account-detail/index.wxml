@@ -8,15 +8,13 @@
     <view class="muted" style="margin-top:8rpx;">角色：{{account.role}} · 编号：{{account.accountId}}</view>
     <view class="muted" style="margin-top:4rpx;">当前有效期：{{expiryDisplay}}</view>
 
-    <view class="divider"></view>
-    <text class="form-label">调整有效期（管理员长期有效）</text>
-    <view class="row-gap">
-      <input class="input-box" style="flex:1;" placeholder="输入 YYYY-MM-DD" value="{{expiryInput}}" bindinput="onExpiryInput" />
-      <button class="btn-slate btn-sm" bindtap="saveExpiry">保存有效期</button>
+    <view wx:if="{{account.status !== 'active'}}" class="notice-line" style="margin-top:16rpx;margin-bottom:0;">
+      停用说明：停用期间将冻结关联未完成课程包与新约课入口，已完成课程记录完整保留，恢复账号后可重新启用。
     </view>
 
     <view class="divider"></view>
     <view class="row-gap">
+      <button class="btn-slate btn-sm" bindtap="openExpirySheet">调整有效期</button>
       <button wx:if="{{account.status === 'active'}}" class="btn-danger btn-sm" bindtap="disableAcc">停用账号</button>
       <button wx:else class="btn-primary btn-sm" bindtap="restoreAcc">恢复账号</button>
       <button wx:if="{{!account.isDeleted}}" class="btn-ghost btn-sm" bindtap="deleteAcc">删除账号</button>
@@ -24,5 +22,26 @@
     </view>
   </view>
   <view wx:else class="empty-box">暂无账号信息</view>
+
+  <view wx:if="{{showExpirySheet}}" class="modal-mask" bindtap="closeExpirySheet">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="row-between">
+        <view class="card-title" style="margin:0;">调整有效期</view>
+        <text class="muted" bindtap="closeExpirySheet">关闭</text>
+      </view>
+      <view class="muted" style="margin-top:6rpx;">选择快捷预设或自定义到期日期</view>
+      <view class="row-gap" style="margin:18rpx 0;">
+        <button class="btn-ghost btn-sm" data-days="30" bindtap="pickPreset">+30天</button>
+        <button class="btn-ghost btn-sm" data-days="90" bindtap="pickPreset">+90天</button>
+        <button class="btn-ghost btn-sm" data-days="365" bindtap="pickPreset">+1年</button>
+        <button class="btn-primary btn-sm" data-days="forever" bindtap="pickPreset">长期有效</button>
+      </view>
+      <text class="form-label">指定到期日期</text>
+      <picker mode="date" value="{{expiryInput}}" bindchange="onDateChange">
+        <view class="input-box">{{expiryInput || '点击选择日期'}}</view>
+      </picker>
+      <button class="btn-primary" style="margin-top:24rpx;width:100%;" bindtap="saveExpiry">确认保存</button>
+    </view>
+  </view>
 </view>
 <role-tabbar role="admin" active="accounts" />

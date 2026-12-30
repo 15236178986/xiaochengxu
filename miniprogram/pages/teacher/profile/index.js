@@ -1,76 +1,66 @@
 'use strict';
 const { callCloud } = require('../../../utils/request');
-const h = require('../../../utils/helpers');
-
 Page({
   data: {
-    editing: false,
-    profile: { videos: [], cases: [], highlights: [] },
-    draft: {},
-    draftVideoUrl: ''
+    editing: false, profile: {}, draft: {},
+    draftHighlights: [], newHighlight: '',
+    draftVideos: [], newVideoTitle: '', newVideoUrl: ''
   },
-  onShow() { this.loadProfile(); },
-  goWorkspace() { wx.redirectTo({ url: '/pages/teacher/workspace/index' }); },
-  goStudents() { wx.redirectTo({ url: '/pages/teacher/packages/index' }); },
-  loadProfile() {
-    callCloud('teacherService', { action: 'listTeachers', tab: 'normal' }).then((res) => {
-      if (res && res.ok && res.data && res.data.length > 0) {
-        const p = res.data[0];
+  onShow() { this.load(); },
+  load() {
+    callCloud('teacherService', { action: 'getTeacherDetail', teacherId: 'tch_demo_001' }).then((res) => {
+      if (res && res.ok && res.data) {
+        const p = res.data;
         this.setData({ profile: p });
       }
     });
   },
   enterEdit() {
-    const p = this.data.profile;
+    const p = this.data.profile || {};
     this.setData({
       editing: true,
-      draft: Object.assign({}, p),
-      draftVideoUrl: p.videos && p.videos[0] ? p.videos[0].url : ''
+      draft: { education: p.education || '', experienceSummary: p.experienceSummary || '', teachingStyle: p.teachingStyle || '', availableSlots: p.availableSlots || '' },
+      draftHighlights: (p.highlights || []).slice(),
+      draftVideos: (p.videos || []).slice(),
+      newHighlight: '', newVideoTitle: '', newVideoUrl: ''
     });
   },
   cancelEdit() { this.setData({ editing: false }); },
-  onDraftInput(e) {
-    this.setData({ [`draft.${e.currentTarget.dataset.key}`]: e.detail.value });
+  onDraftInput(e) { this.setData({ ['draft.' + e.currentTarget.dataset.key]: e.detail.value }); },
+  onHighlightInput(e) { this.setData({ newHighlight: e.detail.value }); },
+  addHighlight() {
+    const v = (this.data.newHighlight || '').trim();
+    if (!v) return;
+    this.setData({ draftHighlights: this.data.draftHighlights.concat(v), newHighlight: '' });
   },
-  onVideoUrlInput(e) { this.setData({ draftVideoUrl: e.detail.value }); },
-  pickAvatar() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      success: (res) => {
-        const path = res.tempFiles[0].tempFilePath;
-        this.setData({ 'draft.avatar': path });
-        wx.showToast({ title: '已选择头像', icon: 'none' });
-      }
-    });
+  removeHighlight(e) {
+    const list = this.data.draftHighlights.slice();
+    list.splice(Number(e.currentTarget.dataset.idx), 1);
+    this.setData({ draftHighlights: list });
   },
-  pickPortrait() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      success: (res) => {
-        const path = res.tempFiles[0].tempFilePath;
-        this.setData({ 'draft.portrait': path });
-        wx.showToast({ title: '已选择形象照', icon: 'none' });
-      }
-    });
+  onVideoTitleInput(e) { this.setData({ newVideoTitle: e.detail.value }); },
+  onVideoUrlInput(e) { this.setData({ newVideoUrl: e.detail.value }); },
+  addVideo() {
+    const url = (this.data.newVideoUrl || '').trim();
+    if (!url.startsWith('https://')) { wx.showToast({ title: '需以 https:// 开头', icon: 'none' }); return; }
+    const title = (this.data.newVideoTitle || '试讲视频').trim();
+    this.setData({ draftVideos: this.data.draftVideos.concat({ id: 'vid_' + Date.now(), title, url }), newVideoTitle: '', newVideoUrl: '' });
   },
+  removeVideo(e) {
+    const list = this.data.draftVideos.slice();
+    list.splice(Number(e.currentTarget.dataset.idx), 1);
+    this.setData({ draftVideos: list });
+  },
+  pickAvatar() { wx.chooseMedia({ count: 1, mediaType: ['image'], success: () => wx.showToast({ title: '头像已选择', icon: 'success' }) }); },
+  pickPortrait() { wx.chooseMedia({ count: 1, mediaType: ['image'], success: () => wx.showToast({ title: '形象照已选择', icon: 'success' }) }); },
   saveProfile() {
-    const url = String(this.data.draftVideoUrl || '').trim();
-    if (url && !h.isValidHttpsUrl(url)) {
-      wx.showToast({ title: '视频链接需以 https:// 开头', icon: 'none' });
-      return;
-    }
-    const payload = Object.assign({}, this.data.draft, {
-      videos: url ? [{ id: 'vid_1', title: '试讲视频', url }] : []
+    const profile = Object.assign({}, this.data.draft, {
+      highlights: this.data.draftHighlights,
+      videos: this.data.draftVideos
     });
-    callCloud('teacherService', { action: 'updateTeacherProfile', teacherId: this.data.profile.teacherId, profile: payload }).then((res) => {
-      if (res && res.ok) {
-        this.setData({ profile: res.data || payload, editing: false });
-        wx.showToast({ title: '资料已保存', icon: 'success' });
-      } else {
-        wx.showToast({ title: res.error || '保存失败', icon: 'none' });
-      }
+    callCloud('teacherService', { action: 'updateTeacherProfile', teacherId: this.data.profile.teacherId || 'tch_demo_001', profile }).then(() => {
+      wx.showToast({ title: '资料已保存', icon: 'success' });
+      this.setData({ editing: false }); this.load();
     });
   }
 });

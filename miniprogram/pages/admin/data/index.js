@@ -1,98 +1,83 @@
 'use strict';
 const { callCloud } = require('../../../utils/request');
-const h = require('../../../utils/helpers');
-
 Page({
   data: {
-    dataMode: 'demo',
-    activeTab: 'pools',
-    overview: {},
-    compList: [],
-    logs: []
+    activeTab: 'pools', activePool: 'unclassified',
+    poolList: [], poolCounts: { real: 0, demo: 0, unclassified: 0, archived: 0 },
+    compList: [], logs: [], filteredLogs: [], logKeyword: '', logModule: 'all', expandedLogId: ''
   },
-  onLoad(query) {
-    if (query.tab === 'comp' || query.tab === 'logs') {
-      this.setData({ activeTab: query.tab });
-    }
+  onLoad(opts) {
+    if (opts && opts.tab) this.setData({ activeTab: opts.tab });
+    if (opts && opts.pool) this.setData({ activeTab: 'pools', activePool: opts.pool });
   },
-  onShow() {
-    const app = getApp();
-    this.setData({ dataMode: app.globalData.dataMode || 'demo' });
-    this.refreshAll();
-  },
-  switchTab(e) {
-    this.setData({ activeTab: e.currentTarget.dataset.tab });
-  },
-  switchMode(e) {
-    const mode = e.currentTarget.dataset.mode;
-    const app = getApp();
-    if (app.setDataMode(mode)) {
-      this.setData({ dataMode: mode });
-      this.refreshAll();
-    }
-  },
-  refreshAll() {
-    callCloud('dataService', { action: 'getOverview' }).then((res) => {
-      if (res && res.ok) this.setData({ overview: res });
+  onShow() { this.loadAll(); },
+  switchTab(e) { this.setData({ activeTab: e.currentTarget.dataset.tab }); this.loadAll(); },
+  switchPool(e) { this.setData({ activePool: e.currentTarget.dataset.pool }, () => this.loadPools()); },
+  loadAll() { this.loadPools(); this.loadComp(); this.loadLogs(); },
+  loadPools() {
+    callCloud('dataService', { action: 'listPoolRecords', pool: this.data.activePool }).then((res) => {
+      if (res && res.ok) this.setData({ poolList: res.data || [], poolCounts: res.counts || this.data.poolCounts });
     });
+  },
+  loadComp() {
     callCloud('dataService', { action: 'listCompensationRequests' }).then((res) => {
       if (res && res.ok) this.setData({ compList: res.data || [] });
     });
+  },
+  loadLogs() {
     callCloud('dataService', { action: 'listOperationLogs' }).then((res) => {
-      if (res && res.ok) this.setData({ logs: res.data || [] });
+      if (res && res.ok) this.setData({ logs: res.data || [] }, () => this.filterLogs());
     });
   },
-  scan() {
-    callCloud('dataService', { action: 'scanUnclassified' }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已完成核对' : '核对失败', icon: 'none' });
+  onLogSearch(e) { this.setData({ logKeyword: e.detail.value || '' }, () => this.filterLogs()); },
+  onLogModule(e) { this.setData({ logModule: e.currentTarget.dataset.mod }, () => this.filterLogs()); },
+  filterLogs() {
+    const kw = (this.data.logKeyword || '').trim().toLowerCase();
+    const mod = this.data.logModule;
+    const filteredLogs = this.data.logs.filter((l) => {
+      if (mod !== 'all' && l.module !== mod) return false;
+      if (kw && !String(l.summary || '').toLowerCase().includes(kw) && !String(l.action || '').toLowerCase().includes(kw) && !String(l.targetId || '').toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    this.setData({ filteredLogs });
+  },
+  toggleDiff(e) {
+    const id = e.currentTarget.dataset.id;
+    this.setData({ expandedLogId: this.data.expandedLogId === id ? '' : id });
+  },
+  migratePool(e) {
+    const { id, target } = e.currentTarget.dataset;
+    callCloud('dataService', { action: 'migrateRecordPool', recordId: id, targetPool: target }).then(() => {
+      wx.showToast({ title: '已迁移分类', icon: 'success' }); this.loadPools(); this.loadLogs();
+    });
+  },
+  deletePoolRec(e) {
+    callCloud('dataService', { action: 'deletePoolRecord', recordId: e.currentTarget.dataset.id }).then(() => {
+      wx.showToast({ title: '已删除', icon: 'none' }); this.loadPools(); this.loadLogs();
     });
   },
   approveComp(e) {
-    callCloud('dataService', { action: 'approveCompensationRequest', requestId: e.currentTarget.dataset.id }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已发放补偿试课额度' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.refreshAll();
+    callCloud('dataService', { action: 'approveCompensationRequest', requestId: e.currentTarget.dataset.id }).then(() => {
+      wx.showToast({ title: '已通过并授予额度', icon: 'success' }); this.loadComp(); this.loadLogs();
     });
   },
   rejectComp(e) {
-    callCloud('dataService', { action: 'rejectCompensationRequest', requestId: e.currentTarget.dataset.id, reason: '暂不符合补课条件' }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已驳回申请' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.refreshAll();
+    callCloud('dataService', { action: 'rejectCompensationRequest', requestId: e.currentTarget.dataset.id, reason: '暂不符合补偿条件' }).then(() => {
+      wx.showToast({ title: '已驳回', icon: 'none' }); this.loadComp(); this.loadLogs();
     });
   },
   undoLog(e) {
-    callCloud('dataService', { action: 'undoOperation', logId: e.currentTarget.dataset.id }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已撤销该操作' : (res.error || '撤销失败'), icon: 'none' });
-      if (res && res.ok) this.refreshAll();
+    callCloud('dataService', { action: 'undoOperation', logId: e.currentTarget.dataset.id }).then(() => {
+      wx.showToast({ title: '已撤销操作', icon: 'none' }); this.loadLogs();
     });
   },
   exportCsv() {
-    const headers = ['操作人', '操作类型', '对象类型', '对象编号', '时间'];
-    const rows = (this.data.logs || []).map((l) => [l.actorName, l.action, l.targetType, l.targetId, l.createdAt]);
-    const csv = h.formatCsvWithBom(headers, rows);
-    const fs = wx.getFileSystemManager();
-    const filePath = `${wx.env.USER_DATA_PATH}/qingban-records.csv`;
-    fs.writeFile({
-      filePath,
+    const header = '编号,模块,操作,操作人,摘要\n';
+    const rows = this.data.logs.map(l => [l.logId, l.module || '', l.action || '', l.actorName || '', String(l.summary || '').replace(/,/g, ' ')].join(',')).join('\n');
+    const csv = '﻿' + header + rows;
+    wx.setClipboardData({
       data: csv,
-      encoding: 'utf8',
-      success: () => {
-        if (wx.shareFileMessage) {
-          wx.shareFileMessage({
-            filePath,
-            fail: () => {
-              wx.setClipboardData({ data: csv });
-              wx.showToast({ title: '已复制 CSV 内容', icon: 'none' });
-            }
-          });
-        } else {
-          wx.setClipboardData({ data: csv });
-          wx.showToast({ title: '已复制 CSV 内容', icon: 'none' });
-        }
-      },
-      fail: () => {
-        wx.setClipboardData({ data: csv });
-        wx.showToast({ title: '已复制 CSV 内容', icon: 'none' });
-      }
+      success: () => wx.showToast({ title: '已复制 UTF-8 BOM CSV', icon: 'success' })
     });
   }
 });

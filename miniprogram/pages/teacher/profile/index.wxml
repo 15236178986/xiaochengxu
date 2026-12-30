@@ -1,11 +1,5 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav">
-    <view class="quick-nav-item" bindtap="goWorkspace">工作台</view>
-    <view class="quick-nav-item" bindtap="goStudents">我的学生</view>
-    <view class="quick-nav-item quick-nav-active">我的资料</view>
-  </view>
-
   <view wx:if="{{!editing}}">
     <view class="card">
       <view class="row-between">
@@ -19,13 +13,16 @@
       <view class="muted">{{profile.teachingStyle || '暂无授课风格说明'}}</view>
       <view class="section-title">可约时段</view>
       <view class="muted">{{profile.availableSlots || '暂未设置可约时段'}}</view>
+      <view class="section-title">教学亮点</view>
+      <view wx:if="{{!profile.highlights || profile.highlights.length === 0}}" class="muted">暂无教学亮点</view>
+      <view wx:for="{{profile.highlights}}" wx:key="*this" class="muted" style="margin-bottom:6rpx;">• {{item}}</view>
       <view class="section-title">辅导案例</view>
       <view wx:if="{{!profile.cases || profile.cases.length === 0}}" class="muted">暂无辅导案例</view>
       <view wx:for="{{profile.cases}}" wx:key="studentTag" style="margin-bottom:8rpx;">
         <text class="pill pill-teal">{{item.studentTag}}</text>
         <text class="muted" style="margin-left:10rpx;">{{item.outcome}}</text>
       </view>
-      <view class="section-title">关联试讲视频链接</view>
+      <view class="section-title">试讲视频</view>
       <view wx:if="{{!profile.videos || profile.videos.length === 0}}" class="muted">暂无试讲视频</view>
       <video-card wx:for="{{profile.videos}}" wx:key="id" title="{{item.title}}" url="{{item.url}}" platform-name="试讲视频" />
     </view>
@@ -45,8 +42,28 @@
     <textarea class="textarea-box" value="{{draft.teachingStyle}}" data-key="teachingStyle" bindinput="onDraftInput" />
     <text class="form-label">可约时段</text>
     <input class="input-box" value="{{draft.availableSlots}}" data-key="availableSlots" bindinput="onDraftInput" />
-    <text class="form-label">关联试讲视频链接（需以 https:// 开头）</text>
-    <input class="input-box" value="{{draftVideoUrl}}" bindinput="onVideoUrlInput" placeholder="输入试讲视频地址" />
+
+    <text class="form-label">教学亮点（支持多条增删）</text>
+    <view wx:for="{{draftHighlights}}" wx:key="*this" class="row-between" style="padding:6rpx 0;">
+      <text class="muted">• {{item}}</text>
+      <button class="btn-danger btn-sm" data-idx="{{index}}" bindtap="removeHighlight">删除</button>
+    </view>
+    <view class="row-gap" style="margin-top:8rpx;">
+      <input class="input-box" style="flex:1;" placeholder="输入一条教学亮点" value="{{newHighlight}}" bindinput="onHighlightInput" />
+      <button class="btn-ghost btn-sm" bindtap="addHighlight">添加亮点</button>
+    </view>
+
+    <text class="form-label">关联试讲视频链接（需以 https:// 开头，支持多条）</text>
+    <view wx:for="{{draftVideos}}" wx:key="id" class="row-between" style="padding:6rpx 0;">
+      <text class="muted">{{item.title || '试讲视频'}}</text>
+      <button class="btn-danger btn-sm" data-idx="{{index}}" bindtap="removeVideo">删除</button>
+    </view>
+    <input class="input-box" style="margin-top:8rpx;" placeholder="视频标题" value="{{newVideoTitle}}" bindinput="onVideoTitleInput" />
+    <view class="row-gap" style="margin-top:8rpx;">
+      <input class="input-box" style="flex:1;" placeholder="视频地址（https:// 开头）" value="{{newVideoUrl}}" bindinput="onVideoUrlInput" />
+      <button class="btn-ghost btn-sm" bindtap="addVideo">添加视频</button>
+    </view>
+
     <view class="row-gap" style="margin-top:20rpx;">
       <button class="btn-primary" style="flex:1;" bindtap="saveProfile">保存</button>
       <button class="btn-ghost" style="flex:1;" bindtap="cancelEdit">取消</button>

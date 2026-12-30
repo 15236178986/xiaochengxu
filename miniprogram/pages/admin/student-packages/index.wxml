@@ -1,14 +1,14 @@
 <view-switcher />
 <view class="page-wrap">
   <view class="card">
-    <view class="card-title">课程包管理</view>
-    <view class="muted">按学生 → 老师 → 课程包查看订单详情、追加记录与撤销操作</view>
+    <view class="card-title">新建课程包</view>
+    <view class="muted">同一学生、老师与科目仅允许一个进行中的课程包</view>
     <view class="row-gap" style="margin-top:14rpx;">
-      <input class="input-box" style="flex:1;" placeholder="老师编号" value="{{newPkg.teacherId}}" data-key="teacherId" bindinput="onNewInput" />
+      <input class="input-box" style="flex:1;" placeholder="老师编号（如 tch_demo_001）" value="{{newPkg.teacherId}}" data-key="teacherId" bindinput="onNewInput" />
       <input class="input-box" style="flex:1;" placeholder="科目" value="{{newPkg.subject}}" data-key="subject" bindinput="onNewInput" />
     </view>
     <view class="row-gap" style="margin-top:10rpx;">
-      <input class="input-box" style="flex:1;" type="number" placeholder="初始节数" value="{{newPkg.initialLessons}}" data-key="initialLessons" bindinput="onNewInput" />
+      <input class="input-box" style="flex:1;" type="number" placeholder="初始课时" value="{{newPkg.initialLessons}}" data-key="initialLessons" bindinput="onNewInput" />
       <button class="btn-primary btn-sm" bindtap="createPkg">新建课程包</button>
     </view>
   </view>
@@ -16,18 +16,36 @@
   <view wx:if="{{packages.length === 0}}" class="empty-box">暂无课程包记录</view>
   <view wx:for="{{packages}}" wx:key="packageId" class="card">
     <view class="row-between">
-      <view style="font-weight:700;color:#12263A;">{{item.subject}} · 老师 {{item.teacherId}}</view>
+      <view style="font-weight:700;color:#12263A;">{{item.subject}} · {{item.teacherName || item.teacherId}}</view>
       <text class="pill {{item.frozen ? 'pill-amber' : 'pill-teal'}}">{{item.frozen ? '已冻结' : '进行中'}}</text>
     </view>
-    <view class="muted num" style="margin-top:6rpx;">总课时：{{item.totalLessons}} · 剩余课时：{{item.remainingLessons}}</view>
-    <view class="row-gap" style="margin-top:12rpx;">
-      <button class="btn-ghost btn-sm" data-id="{{item.packageId}}" bindtap="topUpQuick">追加 +2 节</button>
-      <button class="btn-danger btn-sm" data-id="{{item.packageId}}" bindtap="deletePkg">删除课程包</button>
+    <view class="metric-grid-4">
+      <view class="metric-cell"><view class="metric-num">{{item.initialLessons}}</view><view class="metric-label">初始录入</view></view>
+      <view class="metric-cell"><view class="metric-num">{{item.totalLessons}}</view><view class="metric-label">总课时</view></view>
+      <view class="metric-cell"><view class="metric-num">{{item.usedLessons || 0}}</view><view class="metric-label">已上课时</view></view>
+      <view class="metric-cell"><view class="metric-num kpi-teal">{{item.remainingLessons}}</view><view class="metric-label">剩余课时</view></view>
     </view>
-    <view wx:if="{{item.appendRecords && item.appendRecords.length > 0}}" style="margin-top:12rpx;">
-      <view class="muted-2" style="margin-bottom:6rpx;">追加记录</view>
-      <view wx:for="{{item.appendRecords}}" wx:for-item="rec" wx:key="recordId" class="row-between" style="padding:6rpx 0;">
-        <text class="muted num">+{{rec.deltaLessons}} 节 · {{rec.undone ? '已撤销' : '有效'}}</text>
+
+    <view style="background:#F8FAFC;border-radius:16rpx;padding:14rpx 18rpx;margin-bottom:14rpx;">
+      <view class="muted-2">首次建包录入（仅查看）</view>
+      <view class="muted" style="margin-top:4rpx;color:#334155;">{{item.initialNote || ('初始录入 ' + item.initialLessons + ' 课时')}} · {{item.createdBy || '教务老师'}}</view>
+    </view>
+
+    <view class="row-gap">
+      <input class="input-box" style="flex:1;" type="number" placeholder="输入追加课时" value="{{appendInputs[item.packageId] || ''}}" data-id="{{item.packageId}}" bindinput="onAppendInput" />
+      <button class="btn-primary btn-sm" data-id="{{item.packageId}}" bindtap="topUpCustom">追加课时</button>
+      <button class="btn-ghost btn-sm" data-id="{{item.packageId}}" bindtap="topUpQuick">+2节</button>
+      <button class="btn-danger btn-sm" data-id="{{item.packageId}}" bindtap="deletePkg">删包</button>
+    </view>
+
+    <view wx:if="{{item.appendRecords && item.appendRecords.length > 0}}" style="margin-top:16rpx;">
+      <view class="divider"></view>
+      <view class="muted-2" style="margin-bottom:8rpx;">追加时间线</view>
+      <view wx:for="{{item.appendRecords}}" wx:for-item="rec" wx:key="recordId" class="row-between" style="padding:8rpx 0;">
+        <view>
+          <text class="num" style="font-weight:600;color:#12263A;">+{{rec.deltaLessons}} 节</text>
+          <text class="muted" style="margin-left:8rpx;">{{rec.note || '追加课时'}} · {{rec.undone ? '已撤销' : '有效'}}</text>
+        </view>
         <button wx:if="{{!rec.undone}}" class="btn-ghost btn-sm" data-pkg="{{item.packageId}}" data-rec="{{rec.recordId}}" bindtap="undoAppend">撤销该条</button>
       </view>
     </view>

@@ -1,71 +1,55 @@
 'use strict';
 const { callCloud } = require('../../../utils/request');
-
+function fmt(ts) {
+  if (!ts) return '长期有效';
+  const d = new Date(ts);
+  return isNaN(d.getTime()) ? '长期有效' : (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+}
 Page({
-  data: {
-    accountId: '',
-    account: null,
-    expiryDisplay: '长期有效',
-    expiryInput: ''
-  },
-  onLoad(query) {
-    this.setData({ accountId: query.id || query.accountId || '' });
-  },
-  onShow() {
-    if (this.data.accountId) this.loadDetail();
-  },
-  loadDetail() {
+  data: { accountId: '', account: null, expiryDisplay: '长期有效', expiryInput: '', showExpirySheet: false },
+  onLoad(opts) { this.setData({ accountId: (opts && opts.id) || '' }); },
+  onShow() { if (this.data.accountId) this.load(); },
+  load() {
     callCloud('accountService', { action: 'getAccountDetail', accountId: this.data.accountId }).then((res) => {
-      if (res && res.ok && res.data && res.data.account) {
-        const acc = res.data.account;
-        let display = '长期有效';
-        let input = '';
-        if (acc.expiresAt) {
-          const d = new Date(acc.expiresAt);
-          if (!Number.isNaN(d.getTime())) {
-            display = d.toISOString().slice(0, 10);
-            input = display;
-          }
-        }
-        this.setData({ account: acc, expiryDisplay: display, expiryInput: input });
+      if (res && res.ok && res.data) {
+        this.setData({ account: res.data, expiryDisplay: fmt(res.data.expiresAt), expiryInput: res.data.expiresAt ? fmt(res.data.expiresAt) : '2027-06-30' });
       }
     });
   },
-  onExpiryInput(e) {
-    this.setData({ expiryInput: e.detail.value });
+  openExpirySheet() { this.setData({ showExpirySheet: true }); },
+  closeExpirySheet() { this.setData({ showExpirySheet: false }); },
+  noop() {},
+  onDateChange(e) { this.setData({ expiryInput: e.detail.value }); },
+  pickPreset(e) {
+    const val = e.currentTarget.dataset.days;
+    if (val === 'forever') {
+      callCloud('accountService', { action: 'adjustExpiry', accountId: this.data.accountId, expiresAt: null }).then(() => {
+        wx.showToast({ title: '已设为长期有效', icon: 'success' });
+        this.setData({ showExpirySheet: false }); this.load();
+      });
+      return;
+    }
+    const base = (this.data.account && this.data.account.expiresAt && this.data.account.expiresAt > Date.now()) ? this.data.account.expiresAt : Date.now();
+    const next = base + Number(val) * 86400000;
+    this.setData({ expiryInput: fmt(next) });
   },
   saveExpiry() {
-    callCloud('accountService', {
-      action: 'adjustExpiry',
-      accountId: this.data.accountId,
-      expiresAt: this.data.expiryInput || '长期有效'
-    }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已保存有效期' : (res.error || '调整失败'), icon: res && res.ok ? 'success' : 'none' });
-      if (res && res.ok) this.loadDetail();
+    const ts = this.data.expiryInput ? new Date(this.data.expiryInput + 'T23:59:59').getTime() : null;
+    callCloud('accountService', { action: 'adjustExpiry', accountId: this.data.accountId, expiresAt: ts }).then(() => {
+      wx.showToast({ title: '有效期已更新', icon: 'success' });
+      this.setData({ showExpirySheet: false }); this.load();
     });
   },
   disableAcc() {
-    callCloud('accountService', { action: 'disableAccount', accountId: this.data.accountId }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已停用账号' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.loadDetail();
-    });
+    callCloud('accountService', { action: 'disableAccount', accountId: this.data.accountId }).then(() => { wx.showToast({ title: '已停用', icon: 'none' }); this.load(); });
   },
   restoreAcc() {
-    callCloud('accountService', { action: 'restoreAccount', accountId: this.data.accountId }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已恢复账号' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.loadDetail();
-    });
+    callCloud('accountService', { action: 'restoreAccount', accountId: this.data.accountId }).then(() => { wx.showToast({ title: '已恢复', icon: 'success' }); this.load(); });
   },
   deleteAcc() {
-    callCloud('accountService', { action: 'softDeleteAccount', accountId: this.data.accountId }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已删除，可随时撤销' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.loadDetail();
-    });
+    callCloud('accountService', { action: 'softDeleteAccount', accountId: this.data.accountId }).then(() => { wx.showToast({ title: '已删除', icon: 'none' }); this.load(); });
   },
   undoDeleteAcc() {
-    callCloud('accountService', { action: 'restoreDeletedAccount', accountId: this.data.accountId }).then((res) => {
-      wx.showToast({ title: res && res.ok ? '已恢复删除' : (res.error || '操作失败'), icon: 'none' });
-      if (res && res.ok) this.loadDetail();
-    });
+    callCloud('accountService', { action: 'restoreDeletedAccount', accountId: this.data.accountId }).then(() => { wx.showToast({ title: '已撤销删除', icon: 'success' }); this.load(); });
   }
 });

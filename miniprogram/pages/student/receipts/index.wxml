@@ -1,8 +1,6 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav">
-    <view class="quick-nav-item" bindtap="goTeachers">约课</view>
-    <view class="quick-nav-item" bindtap="goCourses">课程</view>
+  <view class="quick-nav-item" bindtap="goCourses">课程
     <view class="quick-nav-item" bindtap="goReplays">回放</view>
     <view class="quick-nav-item quick-nav-active">回执确认</view>
   </view>
