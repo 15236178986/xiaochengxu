@@ -3237,6 +3237,12 @@
       state.modal = null;
       showToast("已婉拒该申请");
       render();
+    } else if (action === "edit-teacher-profile") {
+      state.teacherProfileEditing = true;
+      render();
+    } else if (action === "cancel-teacher-profile") {
+      state.teacherProfileEditing = false;
+      render();
     } else if (action === "save-teacher-profile") {
       const t = currentTeacher();
       if (!t) return;
@@ -3247,6 +3253,7 @@
       const tagsStr = (document.getElementById("prof-tags").value || "").trim();
       if (tagsStr) t.tags = tagsStr.split(/[、,，]+/).filter(Boolean);
       t.intro = (document.getElementById("prof-intro").value || "").trim();
+      state.teacherProfileEditing = false;
       addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "更新个人资料", beforeVal: "旧资料", afterVal: `${t.subject} · ${t.grades.join("/")}`, detail: t.intro });
       showToast("个人资料已保存");
       render();
