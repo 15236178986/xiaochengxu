@@ -1,5 +1,6 @@
 'use strict';
 const { callCloud } = require('../../../utils/request');
+const { roleLabel, statusLabel } = require('../../../utils/labels');
 function fmt(ts) {
   if (!ts) return '长期有效';
   const d = new Date(ts);
@@ -7,12 +8,14 @@ function fmt(ts) {
 }
 Page({
   data: { accountId: '', account: null, expiryDisplay: '长期有效', expiryInput: '', showExpirySheet: false },
-  onLoad(opts) { this.setData({ accountId: (opts && opts.id) || '' }); },
+  onLoad(opts) { this.setData({ accountId: (opts && (opts.accountId || opts.id)) || '' }); },
   onShow() { if (this.data.accountId) this.load(); },
   load() {
     callCloud('accountService', { action: 'getAccountDetail', accountId: this.data.accountId }).then((res) => {
       if (res && res.ok && res.data) {
-        this.setData({ account: res.data, expiryDisplay: fmt(res.data.expiresAt), expiryInput: res.data.expiresAt ? fmt(res.data.expiresAt) : '2027-06-30' });
+        const raw = res.data.account || res.data;
+        const acc = Object.assign({}, raw, { roleLabel: raw.roleLabel || roleLabel(raw.role), statusLabel: raw.statusLabel || statusLabel(raw.status) });
+        this.setData({ account: acc, expiryDisplay: fmt(acc.expiresAt), expiryInput: acc.expiresAt ? fmt(acc.expiresAt) : '2027-06-30' });
       }
     });
   },

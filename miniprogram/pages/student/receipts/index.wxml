@@ -1,11 +1,6 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav-item" bindtap="goCourses">课程
-    <view class="quick-nav-item" bindtap="goReplays">回放</view>
-    <view class="quick-nav-item quick-nav-active">回执确认</view>
-  </view>
-
-  <view class="card row-between">
+<view class="card row-between">
     <view>
       <view class="card-title" style="margin:0;">回执确认</view>
       <view class="muted">核对课堂回执后可选择正常回执或提交投诉建议</view>
@@ -19,7 +14,7 @@
       <text style="font-weight:700;color:#12263A;">{{item.subject || '课程回执'}}</text>
       <text class="pill {{item.status === 'receipt_sent' ? 'pill-amber' : 'pill-teal'}}">{{item.status === 'receipt_sent' ? '待确认' : '已处理'}}</text>
     </view>
-    <view class="muted" style="margin-top:6rpx;">老师：{{item.teacherId}}</view>
+    <view class="muted" style="margin-top:6rpx;">老师：{{item.teacherName || '任课老师'}}</view>
     <view wx:if="{{item.status === 'receipt_sent'}}" class="row-gap" style="margin-top:14rpx;">
       <button class="btn-primary btn-sm" data-item="{{item}}" bindtap="confirmNormal">正常回执</button>
       <button class="btn-danger btn-sm" data-item="{{item}}" bindtap="openComplaint">投诉建议</button>
@@ -30,8 +25,8 @@
   <view wx:if="{{complaints.length === 0}}" class="empty-box">暂无投诉建议记录</view>
   <view wx:for="{{complaints}}" wx:key="complaintId" class="card card-compact">
     <view class="row-between">
-      <text style="font-weight:600;color:#12263A;">课程 {{item.bookingId}}</text>
-      <text class="pill pill-amber">{{item.status}}</text>
+      <text style="font-weight:600;color:#12263A;">{{item.subject || '课堂回执'}} · {{item.teacherName || '任课老师'}}</text>
+      <text class="pill {{item.status === 'resolved' ? 'pill-teal' : 'pill-amber'}}">{{item.statusLabel || '待处理'}}</text>
     </view>
     <view class="muted" style="margin-top:6rpx;">{{item.issueDescription}}</view>
     <button wx:if="{{item.status === 'pending'}}" class="btn-ghost btn-sm" style="margin-top:10rpx;" data-id="{{item.complaintId}}" bindtap="withdrawCmp">撤回</button>
@@ -40,7 +35,7 @@
   <view wx:if="{{complaintModal}}" class="modal-mask" bindtap="closeComplaint">
     <view class="modal-sheet" catchtap="noop">
       <view class="card-title">投诉建议</view>
-      <view class="muted">已自动关联课程 {{complaintModal.bookingId}} 与老师 {{complaintModal.teacherId}}</view>
+      <view class="muted">已自动关联课程「{{complaintModal.subject || '当前课程'}}」与老师「{{complaintModal.teacherName || '任课老师'}}」</view>
       <textarea class="textarea-box" style="margin:16rpx 0;" placeholder="请填写具体问题或建议" bindinput="onCmpInput" />
       <button class="btn-primary" bindtap="submitComplaint">提交投诉建议</button>
     </view>

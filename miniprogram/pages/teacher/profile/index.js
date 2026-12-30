@@ -10,7 +10,7 @@ Page({
   load() {
     callCloud('teacherService', { action: 'getTeacherDetail', teacherId: 'tch_demo_001' }).then((res) => {
       if (res && res.ok && res.data) {
-        const p = res.data;
+        const p = res.data.teacher || res.data;
         this.setData({ profile: p });
       }
     });

@@ -1,5 +1,6 @@
 'use strict';
 const { callCloud } = require('../../../utils/request');
+const { statusLabel } = require('../../../utils/labels');
 
 Page({
   data: { list: [], pendingCount: 0, complaints: [], complaintModal: null, issueDescription: '' },
@@ -16,7 +17,7 @@ Page({
       }
     });
     callCloud('complaintService', { action: 'listComplaints' }).then((res) => {
-      if (res && res.ok) this.setData({ complaints: res.data || [] });
+      if (res && res.ok) this.setData({ complaints: (res.data || []).map((c) => Object.assign({}, c, { statusLabel: c.statusLabel || statusLabel(c.status), teacherName: c.teacherName || '任课老师', subject: c.subject || '课堂回执' })) });
     });
   },
   confirmNormal(e) {

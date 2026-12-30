@@ -1,4 +1,5 @@
 'use strict';
+const { statusLabel, roleLabel } = require('./labels');
 
 const KEY = 'qb_demo_store_v2';
 const DAY = 86400000;
@@ -293,7 +294,10 @@ function handle(name, event = {}) {
     if (act === 'listAccounts') return { ok: true, data: s.accounts.filter(a => !a.isDeleted) };
     if (act === 'getAccountDetail') {
       const a = s.accounts.find(x => x.accountId === event.accountId);
-      return a ? { ok: true, data: a } : { ok: false, error: '账号不存在' };
+      if (!a) return { ok: false, error: '账号不存在' };
+      const pkgs = s.packages.filter(p => !p.isDeleted && (a.role === 'teacher' ? p.teacherId === a.accountId : p.studentId === a.accountId));
+      const bkgs = s.bookings.filter(b => !b.isDeleted && (a.role === 'teacher' ? b.teacherId === a.accountId : b.studentId === a.accountId));
+      return { ok: true, data: { account: Object.assign({}, a, { roleLabel: roleLabel(a.role), statusLabel: statusLabel(a.status) }), packages: pkgs, bookings: bkgs } };
     }
     if (act === 'adjustExpiry' || act === 'renewAccount') {
       const a = s.accounts.find(x => x.accountId === event.accountId);
@@ -329,7 +333,10 @@ function handle(name, event = {}) {
     }
     if (act === 'getTeacherDetail') {
       const t = s.teachers.find(x => x.teacherId === event.teacherId) || s.teachers[0];
-      return { ok: true, data: enrichTeacher(t, s.bookings) };
+      if (!t) return { ok: false, error: '未找到老师' };
+      const bkgs = s.bookings.filter(b => !b.isDeleted && b.teacherId === t.teacherId).map(b => Object.assign({}, b, { teacherName: b.teacherName || t.name, statusLabel: statusLabel(b.status) }));
+      const rcps = bkgs.filter(b => b.status === 'receipt_sent' || b.status === 'completed' || b.status === 'disputed').map(b => Object.assign({}, b, { receiptId: 'rcp_' + b.bookingId }));
+      return { ok: true, data: { teacher: enrichTeacher(t, s.bookings), bookings: bkgs, receipts: rcps } };
     }
     if (act === 'updateTeacherLevel') {
       const t = s.teachers.find(x => x.teacherId === event.teacherId);
@@ -403,8 +410,11 @@ function handle(name, event = {}) {
     }
     if (act === 'getStudentDetail') {
       const stu = s.students.find(x => x.studentId === event.studentId) || s.students[0];
+      if (!stu) return { ok: false, error: '未找到学生' };
       const pkgs = s.packages.filter(p => !p.isDeleted && p.studentId === stu.studentId);
-      return { ok: true, data: Object.assign({}, stu, { packages: pkgs }) };
+      const bkgs = s.bookings.filter(b => !b.isDeleted && b.studentId === stu.studentId).map(b => { const tt = s.teachers.find(x => x.teacherId === b.teacherId) || {}; return Object.assign({}, b, { teacherName: b.teacherName || tt.name || '任课老师', statusLabel: statusLabel(b.status) }); });
+      const cmps = s.complaints.filter(c => !c.isDeleted && c.studentId === stu.studentId).map(c => { const b = s.bookings.find(x => x.bookingId === c.bookingId) || {}; const tt = s.teachers.find(x => x.teacherId === c.teacherId) || {}; return Object.assign({}, c, { teacherName: c.teacherName || tt.name || '任课老师', subject: c.subject || b.subject || '课堂回执', statusLabel: statusLabel(c.status) }); });
+      return { ok: true, data: { student: stu, packages: pkgs, bookings: bkgs, complaints: cmps } };
     }
     if (act === 'topUpPackage') {
       const p = s.packages.find(x => x.packageId === event.packageId);
@@ -491,7 +501,20 @@ function handle(name, event = {}) {
   }
 
   if (name === 'complaintService') {
-    if (act === 'listComplaints') return { ok: true, data: s.complaints.filter(c => !c.isDeleted) };
+    if (act === 'listComplaints') {
+      return {
+        ok: true,
+        data: s.complaints.filter(c => !c.isDeleted).map(c => {
+          const b = s.bookings.find(x => x.bookingId === c.bookingId) || {};
+          const t = s.teachers.find(x => x.teacherId === c.teacherId) || {};
+          return Object.assign({}, c, {
+            teacherName: c.teacherName || t.name || '任课老师',
+            subject: c.subject || b.subject || '课堂回执',
+            statusLabel: statusLabel(c.status)
+          });
+        })
+      };
+    }
     if (act === 'submitComplaint') {
       const nc = {
         complaintId: 'cmp_' + nowMs(), studentId: 'stu_demo_001', studentName: '王乐乐',

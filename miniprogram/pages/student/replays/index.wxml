@@ -1,11 +1,6 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav-item" bindtap="goCourses">课程
-    <view class="quick-nav-item quick-nav-active">回放</view>
-    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
-  </view>
-
-  <view class="card">
+<view class="card">
     <view class="card-title">课堂回放</view>
     <view class="muted">回放保留 7 天，点击封面卡片获取观看链接与提取码。</view>
   </view>

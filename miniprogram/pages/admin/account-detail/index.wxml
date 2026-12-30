@@ -5,7 +5,7 @@
       <view class="card-title" style="margin:0;">{{account.name || '账号详情'}}</view>
       <text class="pill {{account.status === 'active' ? 'pill-teal' : 'pill-amber'}}">{{account.status === 'active' ? '正常使用' : '已停用'}}</text>
     </view>
-    <view class="muted" style="margin-top:8rpx;">角色：{{account.role}} · 编号：{{account.accountId}}</view>
+    <view class="muted" style="margin-top:8rpx;">角色：{{account.roleLabel || '用户'}} · 有效期：{{expiryDisplay}}</view>
     <view class="muted" style="margin-top:4rpx;">当前有效期：{{expiryDisplay}}</view>
 
     <view wx:if="{{account.status !== 'active'}}" class="notice-line" style="margin-top:16rpx;margin-bottom:0;">

@@ -1,11 +1,6 @@
 <view-switcher />
 <view class="page-wrap">
-  <view class="quick-nav-item" bindtap="goCourses">课程
-    <view class="quick-nav-item" bindtap="goReplays">回放</view>
-    <view class="quick-nav-item" bindtap="goReceipts">回执确认</view>
-  </view>
-
-  <view wx:if="{{!trialUnlocked}}" class="notice-line">当前尚无可预约试课额度，可联系教务开通后再预约。</view>
+<view wx:if="{{!trialUnlocked}}" class="notice-line">当前尚无可预约试课额度，可联系教务开通后再预约。</view>
 
   <view class="card card-compact">
     <input placeholder="搜索老师姓名或院校" bindinput="onSearch" />
