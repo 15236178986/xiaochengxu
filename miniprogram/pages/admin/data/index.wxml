@@ -1,9 +1,11 @@
 <view-switcher />
 <view class="page-wrap">
   <view class="tab-bar">
-    <view class="tab-item {{activeTab === 'pools' ? 'tab-item-active' : ''}}" data-tab="pools" bindtap="switchTab">分类管理</view>
-    <view class="tab-item {{activeTab === 'comp' ? 'tab-item-active' : ''}}" data-tab="comp" bindtap="switchTab">补偿审批</view>
-    <view class="tab-item {{activeTab === 'logs' ? 'tab-item-active' : ''}}" data-tab="logs" bindtap="switchTab">操作记录</view>
+    <view class="tab-item {{activeTab === 'pools' ? 'tab-item-active' : ''}}" data-tab="pools" bindtap="switchTab">分类</view>
+    <view class="tab-item {{activeTab === 'comp' ? 'tab-item-active' : ''}}" data-tab="comp" bindtap="switchTab">补偿</view>
+    <view class="tab-item {{activeTab === 'complaints' ? 'tab-item-active' : ''}}" data-tab="complaints" bindtap="switchTab">反馈</view>
+    <view class="tab-item {{activeTab === 'logs' ? 'tab-item-active' : ''}}" data-tab="logs" bindtap="switchTab">日志</view>
+    <view class="tab-item {{activeTab === 'config' ? 'tab-item-active' : ''}}" data-tab="config" bindtap="switchTab">配置</view>
   </view>
 
   <view wx:if="{{activeTab === 'pools'}}">
@@ -38,7 +40,7 @@
       <view class="row-between">
         <view>
           <view style="font-weight:700;color:#12263A;">导出数据报表</view>
-          <view class="muted">生成带 UTF-8 BOM 的 CSV，兼容 Excel 中文显示</view>
+          <view class="muted">生成带 UTF-8 BOM 的 CSV 内容并复制到剪贴板</view>
         </view>
         <button class="btn-slate btn-sm" bindtap="exportCsv">导出表格</button>
       </view>
@@ -53,6 +55,7 @@
         <text class="pill {{item.status === 'pending' ? 'pill-amber' : 'pill-teal'}}">{{item.status === 'pending' ? '待审批' : (item.status === 'approved' ? '已通过' : '已驳回')}}</text>
       </view>
       <view class="muted" style="margin-top:6rpx;">学生：{{item.studentName || item.studentId}} · 原因：{{item.reason}}</view>
+      <view wx:if="{{item.rejectReason}}" class="muted">驳回原因：{{item.rejectReason}}</view>
       <view wx:if="{{item.status === 'pending'}}" class="row-gap" style="margin-top:12rpx;">
         <button class="btn-primary btn-sm" data-id="{{item.requestId}}" bindtap="approveComp">通过并授予额度</button>
         <button class="btn-danger btn-sm" data-id="{{item.requestId}}" bindtap="rejectComp">驳回</button>
@@ -60,15 +63,32 @@
     </view>
   </view>
 
+  <view wx:if="{{activeTab === 'complaints'}}">
+    <view wx:if="{{complaints.length === 0}}" class="empty-box">暂无学生反馈记录</view>
+    <view wx:for="{{complaints}}" wx:key="complaintId" class="card card-compact">
+      <view class="row-between">
+        <text style="font-weight:700;color:#12263A;">{{item.studentName || item.studentId}} · {{item.subject || '课堂反馈'}}</text>
+        <text class="pill {{item.status === 'resolved' ? 'pill-teal' : 'pill-amber'}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="muted" style="margin-top:6rpx;">关联老师：{{item.teacherName || item.teacherId}}</view>
+      <view style="margin-top:6rpx;">{{item.issueDescription}}</view>
+      <view wx:if="{{item.adminReply}}" class="muted" style="margin-top:6rpx;">回复：{{item.adminReply}}</view>
+      <button wx:if="{{item.status === 'pending'}}" class="btn-primary btn-sm" style="margin-top:10rpx;" data-id="{{item.complaintId}}" bindtap="openReplyModal">填写回复并办结</button>
+    </view>
+  </view>
+
   <view wx:if="{{activeTab === 'logs'}}">
     <view class="card card-compact">
       <input class="input-box" placeholder="搜索操作摘要或目标编号" value="{{logKeyword}}" bindinput="onLogSearch" />
-      <view class="row-gap" style="margin-top:12rpx;">
+      <view class="row-gap" style="margin-top:12rpx;flex-wrap:wrap;">
         <text class="pill {{logModule === 'all' ? 'pill-teal' : 'pill-gray'}}" data-mod="all" bindtap="onLogModule">全部</text>
         <text class="pill {{logModule === '课程包' ? 'pill-teal' : 'pill-gray'}}" data-mod="课程包" bindtap="onLogModule">课程包</text>
         <text class="pill {{logModule === '老师管理' ? 'pill-teal' : 'pill-gray'}}" data-mod="老师管理" bindtap="onLogModule">老师管理</text>
+        <text class="pill {{logModule === '学生管理' ? 'pill-teal' : 'pill-gray'}}" data-mod="学生管理" bindtap="onLogModule">学生管理</text>
+        <text class="pill {{logModule === '账号管理' ? 'pill-teal' : 'pill-gray'}}" data-mod="账号管理" bindtap="onLogModule">账号管理</text>
         <text class="pill {{logModule === '数据管理' ? 'pill-teal' : 'pill-gray'}}" data-mod="数据管理" bindtap="onLogModule">数据管理</text>
         <text class="pill {{logModule === '补偿审批' ? 'pill-teal' : 'pill-gray'}}" data-mod="补偿审批" bindtap="onLogModule">补偿审批</text>
+        <text class="pill {{logModule === '投诉处理' ? 'pill-teal' : 'pill-gray'}}" data-mod="投诉处理" bindtap="onLogModule">投诉处理</text>
       </view>
     </view>
 
@@ -76,7 +96,7 @@
     <view wx:for="{{filteredLogs}}" wx:key="logId" class="card card-compact">
       <view class="row-between">
         <view>
-          <text style="font-weight:700;color:#12263A;">{{item.action}}</text>
+          <text style="font-weight:700;color:#12263A;">{{item.actionLabel || item.action}}</text>
           <text class="muted" style="margin-left:8rpx;">{{item.actorName}}</text>
         </view>
         <view class="row-gap">
@@ -92,6 +112,44 @@
             {{d.field}}：{{d.before}} → {{d.after}}
           </view>
         </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{activeTab === 'config'}}" class="card">
+    <view class="card-title">系统配置</view>
+    <view class="muted" style="margin-bottom:16rpx;">调整全局业务参数（实时同步至演示或真实环境）</view>
+    <text class="form-label">回执自动确认时长（小时）</text>
+    <input class="input-box" type="number" value="{{config.autoConfirmHours}}" data-key="autoConfirmHours" bindinput="onConfigInput" />
+    <text class="form-label">免费取消阈值（小时）</text>
+    <input class="input-box" type="number" value="{{config.cancelThresholdHours}}" data-key="cancelThresholdHours" bindinput="onConfigInput" />
+    <text class="form-label">老师单次礼遇赠课上限（小时）</text>
+    <input class="input-box" type="number" value="{{config.courtesyLimitHours}}" data-key="courtesyLimitHours" bindinput="onConfigInput" />
+    <text class="form-label">累计试课次数上限（次）</text>
+    <input class="input-box" type="number" value="{{config.trialCap}}" data-key="trialCap" bindinput="onConfigInput" />
+    <text class="form-label">教务企微二维码链接（https://）</text>
+    <input class="input-box" value="{{config.wecomQrUrl}}" data-key="wecomQrUrl" placeholder="https://..." bindinput="onConfigInput" />
+    <button class="btn-primary" style="margin-top:20rpx;width:100%;" bindtap="saveConfig">保存系统配置</button>
+  </view>
+
+  <view wx:if="{{rejectModal}}" class="modal-mask" bindtap="closeReject">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">驳回补偿申请</view>
+      <textarea class="textarea-box" style="margin:14rpx 0;" placeholder="请填写驳回原因（必填）" value="{{rejectReason}}" bindinput="onRejectInput" />
+      <view class="row-gap">
+        <button class="btn-danger" style="flex:1;" bindtap="confirmRejectComp">确认驳回</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeReject">取消</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{replyModal}}" class="modal-mask" bindtap="closeReplyModal">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">回复并办结反馈</view>
+      <textarea class="textarea-box" style="margin:14rpx 0;" placeholder="请输入处理结果或回复内容（必填）" value="{{replyText}}" bindinput="onReplyText" />
+      <view class="row-gap">
+        <button class="btn-primary" style="flex:1;" bindtap="confirmReplyComplaint">确认办结</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeReplyModal">取消</button>
       </view>
     </view>
   </view>

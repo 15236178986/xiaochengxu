@@ -8,11 +8,15 @@ function fmtDate(ts) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 Page({
-  data: { list: [], filtered: [], keyword: '', roleFilter: 'all' },
+  data: { list: [], filtered: [], keyword: '', roleFilter: 'all', lastInviteCode: '' },
   onShow() { this.load(); },
   load() {
     callCloud('accountService', { action: 'listAccounts' }).then((res) => {
-      const list = ((res && res.data) || []).map((a) => Object.assign({}, a, {
+      if (!res || !res.ok) {
+        wx.showToast({ title: (res && res.error) || '加载失败', icon: 'none' });
+        return;
+      }
+      const list = (res.data || []).map((a) => Object.assign({}, a, {
         roleLabel: ROLE_MAP[a.role] || a.role,
         expiryLabel: a.role === 'admin' ? '长期有效' : ('至 ' + fmtDate(a.expiresAt))
       }));
@@ -31,6 +35,25 @@ Page({
       return true;
     });
     this.setData({ filtered });
+  },
+  issueInvite(e) {
+    const targetRole = e.currentTarget.dataset.role === 'teacher' ? 'teacher' : 'student';
+    callCloud('authService', { action: 'issueInviteCode', targetRole, validDays: 7 }).then((res) => {
+      if (!res || !res.ok) {
+        wx.showToast({ title: (res && res.error) || '签发失败', icon: 'none' });
+        return;
+      }
+      const code = (res.data && res.data.code) || '';
+      this.setData({ lastInviteCode: code });
+      wx.showToast({ title: '已签发：' + code, icon: 'none' });
+    });
+  },
+  copyInviteCode() {
+    if (!this.data.lastInviteCode) return;
+    wx.setClipboardData({
+      data: this.data.lastInviteCode,
+      success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' })
+    });
   },
   openDetail(e) { wx.navigateTo({ url: '/pages/admin/account-detail/index?id=' + e.currentTarget.dataset.id }); }
 });

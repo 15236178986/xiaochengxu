@@ -31,7 +31,9 @@
   <view wx:else class="card">
     <view class="card-title">编辑资料</view>
     <view class="row-gap" style="margin-bottom:12rpx;">
+      <image wx:if="{{draft.avatarUrl}}" src="{{draft.avatarUrl}}" mode="aspectFill" style="width:88rpx;height:88rpx;border-radius:50%;" />
       <button class="btn-ghost btn-sm" bindtap="pickAvatar">上传头像</button>
+      <image wx:if="{{draft.portraitUrl}}" src="{{draft.portraitUrl}}" mode="aspectFill" style="width:88rpx;height:88rpx;border-radius:12rpx;" />
       <button class="btn-ghost btn-sm" bindtap="pickPortrait">上传形象照</button>
     </view>
     <text class="form-label">学历背景</text>

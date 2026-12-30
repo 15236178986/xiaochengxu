@@ -7,13 +7,13 @@
         <text class="vs-ver">管理小程序 v1.0.0</text>
       </view>
     </view>
-    <view class="vs-segment">
+    <view wx:if="{{isRealAdmin || mode === 'demo'}}" class="vs-segment">
       <text class="vs-pill {{activeRole === 'admin' ? 'vs-pill-active' : ''}}" data-role="admin" bindtap="onSwitch">管理端</text>
       <text class="vs-pill {{activeRole === 'teacher' ? 'vs-pill-active' : ''}}" data-role="teacher" bindtap="onSwitch">老师端</text>
       <text class="vs-pill {{activeRole === 'student' ? 'vs-pill-active' : ''}}" data-role="student" bindtap="onSwitch">学生端</text>
     </view>
   </view>
-  <view wx:if="{{!isoDismissed}}" class="vs-iso {{mode === 'real' ? 'vs-iso-real' : ''}}">
+  <view wx:if="{{!isoDismissed && (isRealAdmin || mode === 'demo')}}" class="vs-iso {{mode === 'real' ? 'vs-iso-real' : ''}}">
     <view class="vs-iso-left">
       <text class="vs-dot {{mode === 'real' ? 'vs-dot-real' : ''}}"></text>
       <text>{{mode === 'real' ? '当前：真实数据（独立运行）' : '当前：演示数据（独立运行）'}}</text>

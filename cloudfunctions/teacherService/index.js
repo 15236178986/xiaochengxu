@@ -15,7 +15,11 @@ exports.main = async (event = {}) => {
     if (action === 'listTeachers') {
       const tab = event.tab === 'review' ? 'review' : 'normal';
       const query = h.buildDataModeQuery({}, dataMode);
-      const res = await db.collection('teachers').where(query).get();
+      const [res, bkgRes] = await Promise.all([
+        db.collection('teachers').where(query).get(),
+        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get()
+      ]);
+      const allBookings = (bkgRes.data || []).filter((b) => b.isDeleted !== true);
       let list = res.data || [];
       if (caller.role === h.ROLES.STUDENT) {
         list = list.filter((t) => t.status === 'published' && t.listed !== false);
@@ -37,6 +41,7 @@ exports.main = async (event = {}) => {
         data: h.sanitizeListForClient(list, caller.role).map((t) => Object.assign({}, t, {
           level: t.level || t.internalLevel || 'B',
           giftQuota: t.giftQuota !== undefined ? t.giftQuota : (t.giftQuotaHours || 0),
+          pendingReceipts: allBookings.filter((b) => b.teacherId === t.teacherId && b.status === 'confirmed').length,
           videoStrategy: h.resolveVideoJumpStrategy(t.trialVideoUrl || (t.videos && t.videos[0] && t.videos[0].url)),
           avatarFallback: h.buildEmptyStatePrompt('avatar', t.name),
           wecomEmpty: h.buildEmptyStatePrompt('wecom_qr')
@@ -52,7 +57,7 @@ exports.main = async (event = {}) => {
       if (!hasStatus && !hasListed) {
         return { ok: false, error: '缺少要更新的状态或上架字段' };
       }
-      if (hasStatus && !['published', 'hidden', 'disabled', 'pending_review'].includes(event.status)) {
+      if (hasStatus && !['published', 'hidden', 'disabled', 'pending_review', 'rejected'].includes(event.status)) {
         return { ok: false, error: '无效的教师状态' };
       }
       const res = await db.collection('teachers').where(h.buildDataModeQuery({ teacherId }, dataMode)).limit(1).get();

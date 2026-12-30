@@ -282,18 +282,22 @@ exports.main = async (event = {}) => {
 
     if (action === 'getReplayAccess') {
       const receiptId = String(event.receiptId || '').trim();
-      const res = await db.collection('receipts').where(h.buildDataModeQuery({ receiptId }, dataMode)).limit(1).get();
+      const bookingId = String(event.bookingId || '').trim();
+      const query = receiptId ? { receiptId } : { bookingId };
+      const res = await db.collection('receipts').where(h.buildDataModeQuery(query, dataMode)).limit(1).get();
       if (!res.data || res.data.length === 0) return { ok: false, error: '未找到回执记录' };
       const rcp = res.data[0];
       const access = h.isReplayAccessible(rcp);
       if (!access.accessible) {
-        return { ok: true, data: { accessible: false, reason: access.reason, expiresAt: access.expiresAt } };
+        return { ok: true, data: { accessible: false, expired: true, reason: access.reason, expiresAt: access.expiresAt, url: '', extractCode: '' } };
       }
       return {
         ok: true,
         data: {
           accessible: true,
+          expired: false,
           expiresAt: access.expiresAt,
+          url: rcp.replayUrl || '',
           videoStrategy: h.resolveVideoJumpStrategy(rcp.replayUrl),
           extractCode: rcp.replayExtractCode || ''
         }

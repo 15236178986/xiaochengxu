@@ -1,27 +1,53 @@
 <view-switcher />
 <view class="page-wrap">
-
   <view class="tab-bar">
     <view class="tab-item {{tab === 'list' ? 'tab-item-active' : ''}}" data-tab="list" bindtap="switchTab">学生列表</view>
     <view class="tab-item {{tab === 'ops' ? 'tab-item-active' : ''}}" data-tab="ops" bindtap="switchTab">操作数据页</view>
   </view>
+
   <block wx:if="{{tab === 'list'}}">
+    <view wx:if="{{list.length === 0}}" class="empty-box">暂无学生记录</view>
     <view wx:for="{{list}}" wx:key="studentId" class="card" bindtap="openModal" data-item="{{item}}">
       <view class="row-between">
         <view>
-          <view class="card-title" style="margin:0;">{{item.name}}（{{item.gradeLevel}}）</view>
-          <view class="muted">试课额度 {{item.trialQuotaRemaining}} · 补偿试课额度 {{item.compensationTrialRemaining}} · 正课课时 {{item.regularHoursRemaining}}</view>
+          <view class="card-title" style="margin:0;">{{item.name}}（{{item.gradeLevel || item.grade || '—'}}）</view>
+          <view class="muted">试课额度 {{item.trialQuotaRemaining || 0}} · 补偿试课 {{item.compensationTrialRemaining || 0}} · 正课课时 {{item.regularHoursRemaining || 0}}</view>
         </view>
         <text wx:if="{{item.pendingComplaintCount > 0 || item.pendingConfirmCount > 0}}" class="badge">待处理</text>
       </view>
     </view>
   </block>
+
   <block wx:else>
-    <view class="card">
-      <view class="card-title">学生操作数据概览</view>
-      <view class="muted">在册学生数：{{list.length}} · 支持筛选、排序、续期、追加课时与删除</view>
+    <view class="card card-compact">
+      <input class="input-box" placeholder="搜索学生姓名或编号" value="{{keyword}}" bindinput="onSearch" />
+      <view class="row-between" style="margin-top:12rpx;">
+        <view class="row-gap">
+          <text class="pill {{statusFilter === 'all' ? 'pill-teal' : 'pill-gray'}}" data-status="all" bindtap="onStatusFilter">全部</text>
+          <text class="pill {{statusFilter === 'converted' ? 'pill-teal' : 'pill-gray'}}" data-status="converted" bindtap="onStatusFilter">正式</text>
+          <text class="pill {{statusFilter === 'trial' ? 'pill-amber' : 'pill-gray'}}" data-status="trial" bindtap="onStatusFilter">试课</text>
+          <text class="pill {{statusFilter === 'pending' ? 'pill-amber' : 'pill-gray'}}" data-status="pending" bindtap="onStatusFilter">待处理</text>
+        </view>
+        <button class="btn-ghost btn-sm" bindtap="toggleSort">{{sortBy === 'hours_desc' ? '按课时↓' : (sortBy === 'pending_desc' ? '按待办↓' : '默认排序')}}</button>
+      </view>
+    </view>
+    <view wx:if="{{filtered.length === 0}}" class="empty-box">暂无匹配学生</view>
+    <view wx:for="{{filtered}}" wx:key="studentId" class="card card-compact">
+      <view class="row-between">
+        <view>
+          <view style="font-weight:700;color:#12263A;">{{item.name}}（{{item.gradeLevel || item.grade || '—'}}）</view>
+          <view class="muted">剩余正课 {{item.regularHoursRemaining || 0}} 节 · 试课余 {{item.trialQuotaRemaining || 0}} · 补偿 {{item.compensationTrialRemaining || 0}}</view>
+        </view>
+        <text class="pill {{item.converted ? 'pill-teal' : 'pill-amber'}}">{{item.converted ? '正式' : '试课'}}</text>
+      </view>
+      <view class="row-gap" style="margin-top:10rpx;">
+        <button class="btn-slate btn-sm" data-id="{{item.studentId}}" bindtap="quickRenew">续期 +30天</button>
+        <button class="btn-primary btn-sm" data-id="{{item.studentId}}" bindtap="quickPackages">追加课时</button>
+        <button class="btn-danger btn-sm" data-id="{{item.studentId}}" data-name="{{item.name}}" bindtap="quickDelete">删除</button>
+      </view>
     </view>
   </block>
+
   <view wx:if="{{selected}}" class="modal-mask" bindtap="closeModal">
     <view class="modal-sheet" catchtap="noop">
       <view class="card-title">{{selected.name}} · 学生管理</view>
@@ -33,6 +59,5 @@
       <button class="btn-danger" bindtap="regretDelete">删除</button>
     </view>
   </view>
-
 </view>
 <role-tabbar role="admin" active="students" />

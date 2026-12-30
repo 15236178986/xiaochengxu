@@ -1,4 +1,4 @@
-const { getDemoBadges } = require('../../utils/request');
+const { callCloud, getDemoBadges } = require('../../utils/request');
 
 const TAB_DEFS = {
   admin: [
@@ -31,19 +31,34 @@ Component({
   lifetimes: { attached() { this.buildTabs(); } },
   pageLifetimes: { show() { this.buildTabs(); } },
   methods: {
-    buildTabs() {
-      const r = this.properties.role || (getApp().globalData.activeViewRole || 'admin');
-      const badges = getDemoBadges ? getDemoBadges() : {};
+    applyBadges(r, badges) {
+      const b = badges || {};
       const list = (TAB_DEFS[r] || TAB_DEFS.admin).map((it) => {
         let badge = 0;
-        if (r === 'admin' && it.key === 'teachers') badge = badges.pendingTeachers || 0;
-        if (r === 'admin' && it.key === 'data') badge = badges.anomalies || 0;
-        if (r === 'teacher' && it.key === 'receipts') badge = badges.pendingReceipts || 0;
-        if (r === 'teacher' && it.key === 'students') badge = badges.pendingBookingReqs || 0;
-        if (r === 'student' && it.key === 'complaint') badge = badges.pendingConfirms || 0;
+        if (r === 'admin' && it.key === 'teachers') badge = b.pendingTeachers || 0;
+        if (r === 'admin' && it.key === 'data') badge = b.anomalies || 0;
+        if (r === 'teacher' && it.key === 'receipts') badge = b.pendingReceipts || 0;
+        if (r === 'teacher' && it.key === 'students') badge = b.pendingBookingReqs || 0;
+        if (r === 'student' && it.key === 'complaint') badge = b.pendingConfirms || 0;
         return Object.assign({}, it, { badge });
       });
       this.setData({ tabs: list });
+    },
+    buildTabs() {
+      const app = getApp();
+      const gd = (app && app.globalData) || {};
+      const r = this.properties.role || (gd.activeViewRole || 'admin');
+      const mode = gd.dataMode || 'demo';
+      if (mode === 'demo') {
+        this.applyBadges(r, getDemoBadges ? getDemoBadges() : {});
+        return;
+      }
+      this.applyBadges(r, {});
+      callCloud('dataService', { action: 'getBadges' }).then((res) => {
+        if (res && res.ok && res.data) {
+          this.applyBadges(r, res.data);
+        }
+      });
     },
     onTapTab(e) {
       const url = e.currentTarget.dataset.url;

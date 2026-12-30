@@ -400,6 +400,139 @@ async function runRealModeTests() {
     assert.strictEqual(lvRes.data.level, 'A');
     assert.strictEqual(lvRes.data.internalLevel, 'A');
   });
+
+  await test('REAL P0: decline booking without reason fails, with reason succeeds', async () => {
+    const bReq = await bookingSvc.main({
+      action: 'requestBooking',
+      teacherId: 'tch_1',
+      subject: '数学',
+      type: 'trial',
+      preferredTime: '周三 18:00',
+      __testCaller: studentCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(bReq.ok, true);
+    const bId = bReq.data.bookingId;
+
+    const badDecline = await bookingSvc.main({
+      action: 'respondBookingRequest',
+      bookingId: bId,
+      accept: false,
+      decision: 'decline',
+      reason: '',
+      __testCaller: teacherCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(badDecline.ok, false);
+
+    const goodDecline = await bookingSvc.main({
+      action: 'respondBookingRequest',
+      bookingId: bId,
+      accept: false,
+      decision: 'decline',
+      reason: '时间冲突',
+      __testCaller: teacherCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(goodDecline.ok, true);
+  });
+
+  await test('REAL P0: listOperationLogs returns Chinese module & summary and filters by moduleFilter', async () => {
+    const allLogs = await dataSvc.main({
+      action: 'listOperationLogs',
+      __testCaller: adminCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(allLogs.ok, true);
+    assert.ok(allLogs.data.length > 0);
+    assert.ok(allLogs.data.every((l) => l.module && l.summary && l.actionLabel));
+
+    const cmpLogs = await dataSvc.main({
+      action: 'listOperationLogs',
+      moduleFilter: '投诉处理',
+      __testCaller: adminCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(cmpLogs.ok, true);
+    assert.ok(cmpLogs.data.every((l) => l.module === '投诉处理'));
+  });
+
+  await test('REAL P0: getReplayAccess distinguishes active vs expired (+7d)', async () => {
+    const oldSentAt = Date.now() - 10 * 24 * 3600 * 1000;
+    const oldExpiresAt = oldSentAt + 7 * 24 * 3600 * 1000;
+    await db.collection('receipts').add({
+      data: {
+        receiptId: 'rcp_exp_test',
+        bookingId: 'bkg_exp_test', isDeleted: false,
+        dataMode: 'real',
+        replayUrl: 'https://meeting.tencent.com/expired',
+        replayExtractCode: 'ABCD',
+        confirmedSentAt: oldSentAt,
+        replayExpiresAt: oldExpiresAt
+      }
+    });
+    const expRes = await bookingSvc.main({
+      action: 'getReplayAccess',
+      receiptId: 'rcp_exp_test',
+      __testCaller: studentCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(expRes.ok, true);
+    assert.strictEqual(expRes.data.accessible, false);
+    assert.strictEqual(expRes.data.expired, true);
+
+    await db.collection('receipts').add({
+      data: {
+        receiptId: 'rcp_act_test',
+        bookingId: 'bkg_act_test', isDeleted: false,
+        dataMode: 'real',
+        replayUrl: 'https://meeting.tencent.com/active',
+        replayExtractCode: '1234',
+        confirmedSentAt: Date.now() - 1000,
+        replayExpiresAt: Date.now() + 6 * 24 * 3600 * 1000
+      }
+    });
+    const actRes = await bookingSvc.main({
+      action: 'getReplayAccess',
+      receiptId: 'rcp_act_test',
+      __testCaller: studentCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(actRes.ok, true);
+    assert.strictEqual(actRes.data.accessible, true);
+    assert.strictEqual(actRes.data.expired, false);
+    assert.strictEqual(actRes.data.extractCode, '1234');
+  });
+
+  await test('REAL P0: getConfig / updateConfig and HTTPS check on wecomQrUrl', async () => {
+    const get1 = await dataSvc.main({
+      action: 'getConfig',
+      __testCaller: adminCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(get1.ok, true);
+    assert.ok(get1.data.trialCap > 0);
+
+    const badUrl = await dataSvc.main({
+      action: 'updateConfig',
+      wecomQrUrl: 'http://insecure.example.com/qr.png',
+      __testCaller: adminCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(badUrl.ok, false);
+
+    const upd = await dataSvc.main({
+      action: 'updateConfig',
+      trialCap: 8,
+      autoConfirmHours: 48,
+      wecomQrUrl: 'https://example.com/qr.png',
+      __testCaller: adminCaller,
+      dataMode: 'real'
+    });
+    assert.strictEqual(upd.ok, true);
+    assert.strictEqual(upd.data.trialCap, 8);
+    assert.strictEqual(upd.data.autoConfirmHours, 48);
+  });
 }
 
 async function runDemoModeTests() {
@@ -510,6 +643,45 @@ async function runDemoModeTests() {
 
     const afterUndo = ds.handle('dataService', { action: 'listPoolRecords', pool: 'unclassified' }).data;
     assert.ok(afterUndo.some((r) => r.recordId === 'pr_unc_001'));
+  });
+
+  await test('DEMO P0: decline booking without reason fails, with reason succeeds', () => {
+    const req = ds.handle('bookingService', { action: 'requestBooking', teacherId: 'tch_demo_001', subject: '数学', type: 'trial', preferredTime: '周四' });
+    assert.strictEqual(req.ok, true);
+    const bad = ds.handle('bookingService', { action: 'respondBookingRequest', bookingId: req.data.bookingId, accept: false, decision: 'decline', reason: '' });
+    assert.strictEqual(bad.ok, false);
+    const ok = ds.handle('bookingService', { action: 'respondBookingRequest', bookingId: req.data.bookingId, accept: false, decision: 'decline', reason: '临时有事' });
+    assert.strictEqual(ok.ok, true);
+  });
+
+  await test('DEMO P0: listOperationLogs filters by Chinese moduleFilter', () => {
+    const all = ds.handle('dataService', { action: 'listOperationLogs' });
+    assert.strictEqual(all.ok, true);
+    assert.ok(all.data.length > 0);
+    const filtered = ds.handle('dataService', { action: 'listOperationLogs', moduleFilter: '数据管理' });
+    assert.strictEqual(filtered.ok, true);
+    assert.ok(filtered.data.every((l) => l.module === '数据管理'));
+  });
+
+  await test('DEMO P0: getReplayAccess returns active vs expired state', () => {
+    const list = ds.handle('bookingService', { action: 'listReceipts' }).data;
+    if (list && list.length > 0) {
+      const r = list[0];
+      const res = ds.handle('bookingService', { action: 'getReplayAccess', receiptId: r.receiptId || r.bookingId, bookingId: r.bookingId });
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(typeof res.data.accessible, 'boolean');
+      assert.strictEqual(typeof res.data.expired, 'boolean');
+    }
+  });
+
+  await test('DEMO P0: getConfig / updateConfig enforces HTTPS wecomQrUrl', () => {
+    const c1 = ds.handle('dataService', { action: 'getConfig' });
+    assert.strictEqual(c1.ok, true);
+    const bad = ds.handle('dataService', { action: 'updateConfig', wecomQrUrl: 'http://bad.example/qr.png' });
+    assert.strictEqual(bad.ok, false);
+    const good = ds.handle('dataService', { action: 'updateConfig', trialCap: 7, wecomQrUrl: 'https://good.example/qr.png' });
+    assert.strictEqual(good.ok, true);
+    assert.strictEqual(good.data.trialCap, 7);
   });
 }
 

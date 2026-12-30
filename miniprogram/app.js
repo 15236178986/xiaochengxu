@@ -7,6 +7,13 @@ App({
     isRealAdmin: false,
     userRole: 'student',
     userName: '',
+    userId: '',
+    accountId: '',
+    teacherId: '',
+    studentId: '',
+    accountStatus: 'active',
+    expiresAt: null,
+    loginAllowed: true,
     sessionReady: false,
     isoDismissed: false
   },
@@ -38,6 +45,13 @@ App({
         this.globalData.isRealAdmin = !!r.isRealAdmin;
         this.globalData.userRole = r.role || 'student';
         this.globalData.userName = r.name || '';
+        this.globalData.userId = r.userId || r.accountId || '';
+        this.globalData.accountId = r.accountId || r.userId || '';
+        this.globalData.teacherId = r.teacherId || (r.role === 'teacher' ? (r.userId || r.accountId || '') : '');
+        this.globalData.studentId = r.studentId || (r.role === 'student' ? (r.userId || r.accountId || '') : '');
+        this.globalData.accountStatus = r.status || 'active';
+        this.globalData.expiresAt = r.expiresAt || null;
+        this.globalData.loginAllowed = r.loginAllowed !== false;
       }
       this.globalData.sessionReady = true;
       return this.globalData;

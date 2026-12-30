@@ -19,6 +19,84 @@ const MODULE_LABEL_MAP = {
   inviteCodes: '邀请码'
 };
 
+const LOG_MODULE_MAP = {
+  lessonPackage: '课程包',
+  lessonPackages: '课程包',
+  teacher: '老师管理',
+  teachers: '老师管理',
+  student: '学生管理',
+  students: '学生管理',
+  account: '账号管理',
+  accounts: '账号管理',
+  compensationRequest: '补偿审批',
+  compensationRequests: '补偿审批',
+  complaint: '投诉处理',
+  complaints: '投诉处理',
+  inviteCode: '账号管理',
+  inviteCodes: '账号管理',
+  booking: '数据管理',
+  bookings: '数据管理',
+  receipt: '数据管理',
+  receipts: '数据管理',
+  conversion: '老师管理',
+  systemConfig: '系统配置',
+  record: '数据管理'
+};
+
+const LOG_ACTION_LABEL_MAP = {
+  package_create: '创建课程包',
+  package_top_up: '追加课时',
+  package_append_undo: '撤销追加课时',
+  package_modify_remaining: '修改剩余课时',
+  package_delete: '删除课程包',
+  teacher_status_published: '审核老师通过',
+  teacher_status_hidden: '隐藏老师',
+  teacher_status_disabled: '停用老师',
+  teacher_status_pending_review: '退回待审核',
+  teacher_status_rejected: '驳回老师申请',
+  teacher_listed_update: '调整上架状态',
+  teacher_level_update: '调整老师等级',
+  teacher_gift_quota_update: '调整赠课额度',
+  teacher_profile_update: '更新老师资料',
+  teacher_mark_converted: '标记学员已转化',
+  teacher_unmark_converted: '撤销学员转化',
+  teacher_delete: '删除老师',
+  student_delete: '删除学生',
+  account_disable: '停用账号',
+  account_restore: '恢复账号',
+  account_adjust_expiry: '调整账号有效期',
+  account_renew: '续期账号',
+  account_delete: '删除账号',
+  account_restore_deleted: '恢复已删账号',
+  compensation_submit: '提交补课申请',
+  compensation_approve: '通过补偿申请',
+  compensation_reject: '驳回补偿申请',
+  compensation_withdraw: '撤回补偿申请',
+  complaint_submit: '提交投诉建议',
+  complaint_withdraw: '撤回投诉建议',
+  complaint_handle: '处理投诉建议',
+  booking_request: '发起约课申请',
+  booking_accept: '接受约课申请',
+  booking_decline: '婉拒约课申请',
+  receipt_confirm_send: '发送课堂回执',
+  receipt_confirm_normal: '确认正常回执',
+  receipt_confirm_complaint: '回执发起投诉',
+  invite_issue: '签发邀请码',
+  invite_void_reissue: '作废重发邀请码',
+  record_pool_migrate: '迁移数据归属',
+  record_pool_delete: '删除数据记录',
+  operation_undo: '撤销操作',
+  config_update: '更新系统配置'
+};
+
+const DEFAULT_CONFIG = {
+  autoConfirmHours: 48,
+  cancelThresholdHours: 24,
+  courtesyLimitHours: 2,
+  trialCap: 6,
+  wecomQrUrl: ''
+};
+
 function inferPool(doc) {
   if (doc && doc.classificationPool && Object.values(h.CLASSIFICATION_POOLS).includes(doc.classificationPool)) {
     return doc.classificationPool;
@@ -67,7 +145,86 @@ exports.main = async (event = {}) => {
   const dataMode = h.normalizeDataMode(event.dataMode, caller);
 
   try {
+    if (action === 'getBadges') {
+      const [tchRes, bkgRes, cmpRes, compRes] = await Promise.all([
+        db.collection('teachers').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('complaints').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('compensationRequests').where(h.buildDataModeQuery({}, dataMode)).get()
+      ]);
+      const teachers = (tchRes.data || []).filter((t) => t.isDeleted !== true);
+      const bookings = (bkgRes.data || []).filter((b) => b.isDeleted !== true);
+      const complaints = (cmpRes.data || []).filter((c) => c.isDeleted !== true);
+      const comps = (compRes.data || []).filter((c) => c.isDeleted !== true);
+      const myBookings = caller.role === h.ROLES.TEACHER
+        ? bookings.filter((b) => b.teacherId === caller.accountId)
+        : (caller.role === h.ROLES.STUDENT ? bookings.filter((b) => b.studentId === caller.accountId) : bookings);
+      return {
+        ok: true,
+        dataMode,
+        data: {
+          pendingTeachers: teachers.filter((t) => t.status === 'pending_review' || t.reviewStatus === 'pending').length,
+          anomalies: complaints.filter((c) => c.status === 'pending').length + comps.filter((c) => c.status === h.COMPENSATION_STATUS.PENDING).length,
+          pendingReceipts: myBookings.filter((b) => b.status === 'confirmed').length,
+          pendingBookingReqs: myBookings.filter((b) => b.status === 'pending_teacher').length,
+          pendingConfirms: myBookings.filter((b) => b.status === 'receipt_sent').length
+        }
+      };
+    }
+
     h.assertRealAdmin(caller);
+
+    if (action === 'getConfig') {
+      const res = await db.collection('systemConfig').where({ configKey: 'global' }).limit(1).get();
+      const doc = (res.data && res.data[0]) || {};
+      return {
+        ok: true,
+        dataMode,
+        data: Object.assign({}, DEFAULT_CONFIG, {
+          autoConfirmHours: Number(doc.autoConfirmHours !== undefined ? doc.autoConfirmHours : DEFAULT_CONFIG.autoConfirmHours),
+          cancelThresholdHours: Number(doc.cancelThresholdHours !== undefined ? doc.cancelThresholdHours : DEFAULT_CONFIG.cancelThresholdHours),
+          courtesyLimitHours: Number(doc.courtesyLimitHours !== undefined ? doc.courtesyLimitHours : DEFAULT_CONFIG.courtesyLimitHours),
+          trialCap: Number(doc.trialCap !== undefined ? doc.trialCap : DEFAULT_CONFIG.trialCap),
+          wecomQrUrl: String(doc.wecomQrUrl || '')
+        })
+      };
+    }
+
+    if (action === 'updateConfig') {
+      const cfg = event.config && typeof event.config === 'object' ? event.config : event;
+      const next = {
+        configKey: 'global',
+        autoConfirmHours: Math.max(1, Number(cfg.autoConfirmHours !== undefined ? cfg.autoConfirmHours : DEFAULT_CONFIG.autoConfirmHours)),
+        cancelThresholdHours: Math.max(0, Number(cfg.cancelThresholdHours !== undefined ? cfg.cancelThresholdHours : DEFAULT_CONFIG.cancelThresholdHours)),
+        courtesyLimitHours: Math.max(0, Number(cfg.courtesyLimitHours !== undefined ? cfg.courtesyLimitHours : DEFAULT_CONFIG.courtesyLimitHours)),
+        trialCap: Math.max(1, Number(cfg.trialCap !== undefined ? cfg.trialCap : DEFAULT_CONFIG.trialCap)),
+        wecomQrUrl: String(cfg.wecomQrUrl || '').trim(),
+        updatedAt: Date.now()
+      };
+      if (next.wecomQrUrl && !next.wecomQrUrl.startsWith('https://')) {
+        return { ok: false, error: '企微二维码链接需以 https:// 开头' };
+      }
+      const existing = await db.collection('systemConfig').where({ configKey: 'global' }).limit(1).get();
+      const before = (existing.data && existing.data[0]) || DEFAULT_CONFIG;
+      if (existing.data && existing.data.length > 0) {
+        await db.collection('systemConfig').doc(existing.data[0]._id).update({ data: next });
+      } else {
+        await db.collection('systemConfig').add({ data: next });
+      }
+      await db.collection('operationHistory').add({
+        data: h.buildOperationLog({
+          actor: caller,
+          action: 'config_update',
+          targetType: 'systemConfig',
+          targetId: 'global',
+          dataMode,
+          before: { trialCap: before.trialCap, autoConfirmHours: before.autoConfirmHours },
+          after: { trialCap: next.trialCap, autoConfirmHours: next.autoConfirmHours },
+          undoable: false
+        })
+      });
+      return { ok: true, data: next };
+    }
 
     if (action === 'getOverview') {
       const [tchRes, pkgRes, bkgRes, cmpRes, compRes, logRes] = await Promise.all([
@@ -78,13 +235,13 @@ exports.main = async (event = {}) => {
         db.collection('compensationRequests').where(h.buildDataModeQuery({}, dataMode)).get(),
         db.collection('operationHistory').where({ dataMode }).get()
       ]);
-      const teachers = tchRes.data || [];
-      const packages = pkgRes.data || [];
-      const bookings = bkgRes.data || [];
-      const activeTeachers = teachers.filter((t) => t.status !== 'pending_review').length;
+      const teachers = (tchRes.data || []).filter((t) => t.isDeleted !== true);
+      const packages = (pkgRes.data || []).filter((p) => p.isDeleted !== true);
+      const bookings = (bkgRes.data || []).filter((b) => b.isDeleted !== true);
+      const activeTeachers = teachers.filter((t) => t.status === 'published' && t.listed !== false).length;
       const pendingReviewTeachers = teachers.filter((t) => t.status === 'pending_review' || t.reviewStatus === 'pending').length;
-      const pendingComplaints = (cmpRes.data || []).filter((c) => c.status === 'pending').length;
-      const pendingCompensations = (compRes.data || []).filter((c) => c.status === h.COMPENSATION_STATUS.PENDING).length;
+      const pendingComplaints = (cmpRes.data || []).filter((c) => c.isDeleted !== true && c.status === 'pending').length;
+      const pendingCompensations = (compRes.data || []).filter((c) => c.isDeleted !== true && c.status === h.COMPENSATION_STATUS.PENDING).length;
       const unclassifiedCount = [...teachers, ...packages, ...bookings].filter((r) => inferPool(r) === h.CLASSIFICATION_POOLS.UNCLASSIFIED).length;
 
       return {
@@ -294,20 +451,30 @@ exports.main = async (event = {}) => {
     if (action === 'listOperationLogs') {
       const filter = event.actionFilter ? { dataMode, action: event.actionFilter } : { dataMode };
       const res = await db.collection('operationHistory').where(filter).limit(200).get();
-      const logs = (res.data || []).map((row) => ({
-        logId: row.logId,
-        actorName: row.actorName,
-        actorRole: row.actorRole,
-        action: row.action,
-        targetType: row.targetType,
-        targetId: row.targetId,
-        beforeSummary: row.beforeSummary || null,
-        afterSummary: row.afterSummary || null,
-        changeDiff: row.changeDiff || h.buildChangeDiff(row.beforeSummary, row.afterSummary),
-        undoable: Boolean(row.undoable && !row.undone),
-        undone: Boolean(row.undone),
-        createdAt: row.createdAt
-      }));
+      const moduleFilter = String(event.moduleFilter || '').trim();
+      const logs = (res.data || []).map((row) => {
+        const mappedModule = row.module || LOG_MODULE_MAP[row.targetType] || '数据管理';
+        const actionLabel = LOG_ACTION_LABEL_MAP[row.action] || row.action || '操作';
+        const diff = row.changeDiff || h.buildChangeDiff(row.beforeSummary, row.afterSummary);
+        const summary = row.summary || (actionLabel + ' · ' + (row.targetId || '') + (diff && diff.length ? '（' + diff.map((d) => d.field + ':' + d.before + '→' + d.after).join('，') + '）' : ''));
+        return {
+          logId: row.logId,
+          actorName: row.actorName,
+          actorRole: row.actorRole,
+          action: row.action,
+          actionLabel,
+          module: mappedModule,
+          summary,
+          targetType: row.targetType,
+          targetId: row.targetId,
+          beforeSummary: row.beforeSummary || null,
+          afterSummary: row.afterSummary || null,
+          changeDiff: diff,
+          undoable: Boolean(row.undoable && !row.undone),
+          undone: Boolean(row.undone),
+          createdAt: row.createdAt
+        };
+      }).filter((l) => !moduleFilter || moduleFilter === 'all' || l.module === moduleFilter);
       return { ok: true, dataMode, data: logs };
     }
 

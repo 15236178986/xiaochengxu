@@ -5,6 +5,10 @@
     <view class="tab-item {{tab === 'review' ? 'tab-item-active' : ''}}" data-tab="review" bindtap="switchTab">待审核</view>
   </view>
 
+  <view class="card card-compact">
+    <input class="input-box" placeholder="搜索老师姓名或院校" value="{{keyword}}" bindinput="onSearch" />
+  </view>
+
   <view wx:if="{{list.length === 0}}" class="empty-box">暂无{{tab === 'review' ? '待审核' : '在岗'}}老师</view>
   <view wx:for="{{list}}" wx:key="teacherId" class="card">
     <view class="row-between">
@@ -49,6 +53,7 @@
       <view class="divider"></view>
       <view class="row-gap">
         <button wx:if="{{selected.status === 'pending_review'}}" class="btn-primary btn-sm" bindtap="approveTeacher">通过审核</button>
+        <button wx:if="{{selected.status === 'pending_review'}}" class="btn-danger btn-sm" bindtap="rejectTeacher">驳回申请</button>
         <button wx:if="{{selected.status === 'published'}}" class="btn-ghost btn-sm" bindtap="toggleListed">{{selected.listed ? '下架展示' : '恢复上架'}}</button>
         <button class="btn-danger btn-sm" bindtap="deleteTeacher">删除老师</button>
       </view>

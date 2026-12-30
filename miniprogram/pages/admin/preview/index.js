@@ -6,7 +6,13 @@ Page({
     stats: { activeTeachers: 0, pendingReviewTeachers: 0, pendingComplaints: 0, pendingCompensations: 0, unclassifiedCount: 0, operationLogCount: 0 }
   },
   onShow() {
-    this.setData({ dataMode: getApp().globalData.dataMode || 'demo' });
+    const app = getApp();
+    const gd = (app && app.globalData) || {};
+    if (gd.dataMode === 'real' && gd.sessionReady && gd.loginAllowed === false && !gd.isRealAdmin) {
+      wx.reLaunch({ url: '/pages/auth/index' });
+      return;
+    }
+    this.setData({ dataMode: gd.dataMode || 'demo' });
     this.loadStats();
   },
   loadStats() {
@@ -29,6 +35,7 @@ Page({
   goTeachersNormal() { wx.navigateTo({ url: '/pages/admin/teachers/index?tab=normal' }); },
   goTeachersReview() { wx.navigateTo({ url: '/pages/admin/teachers/index?tab=review' }); },
   goStudents() { wx.navigateTo({ url: '/pages/admin/students/index' }); },
+  goComplaints() { wx.navigateTo({ url: '/pages/admin/data/index?tab=complaints' }); },
   goData() { wx.navigateTo({ url: '/pages/admin/data/index' }); },
   goDataComp() { wx.navigateTo({ url: '/pages/admin/data/index?tab=comp' }); },
   goDataLogs() { wx.navigateTo({ url: '/pages/admin/data/index?tab=logs' }); },

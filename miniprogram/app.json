@@ -19,7 +19,8 @@
     "pages/student/teacher-detail/index",
     "pages/student/bookings/index",
     "pages/student/replays/index",
-    "pages/student/receipts/index"
+    "pages/student/receipts/index",
+    "pages/auth/index"
   ],
   "window": {
     "backgroundTextStyle": "dark",

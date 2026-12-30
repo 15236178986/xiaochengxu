@@ -24,6 +24,12 @@ exports.main = async (event = {}) => {
         isRealAdmin: caller.isRealAdmin,
         role: caller.role,
         name: caller.name,
+        userId: caller.accountId || '',
+        accountId: caller.accountId || '',
+        teacherId: caller.teacherId || (caller.role === h.ROLES.TEACHER ? caller.accountId : ''),
+        studentId: caller.studentId || (caller.role === h.ROLES.STUDENT ? caller.accountId : ''),
+        status: caller.status || 'active',
+        expiresAt: caller.expiresAt || null,
         loginAllowed: h.isAccountLoginAllowed(caller),
         videoPlatformAllowlist: h.VIDEO_PLATFORM_ALLOWLIST
       };

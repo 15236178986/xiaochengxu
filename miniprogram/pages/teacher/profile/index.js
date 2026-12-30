@@ -8,21 +8,40 @@ Page({
     draftVideos: [], newVideoTitle: '', newVideoUrl: ''
   },
   onShow() { this.load(); },
-  load() {
+  resolveTeacherId() {
     const app = getApp();
-    const tid = (app && app.globalData && app.globalData.userId) || 'tch_demo_001';
+    const gd = (app && app.globalData) || {};
+    const tid = gd.teacherId || (gd.userRole === 'teacher' ? gd.userId : '') || gd.userId || '';
+    if (tid) return tid;
+    return gd.dataMode === 'demo' ? 'tch_demo_001' : '';
+  },
+  load() {
+    const tid = this.resolveTeacherId();
+    if (!tid) {
+      wx.showToast({ title: '未获取到老师身份，请先激活账号', icon: 'none' });
+      return;
+    }
     callCloud('teacherService', { action: 'getTeacherDetail', teacherId: tid }).then((res) => {
-      if (res && res.ok && res.data) {
-        const p = res.data.teacher || res.data;
-        this.setData({ profile: p });
+      if (!res || !res.ok || !res.data) {
+        wx.showToast({ title: (res && res.error) || '加载失败', icon: 'none' });
+        return;
       }
+      const p = res.data.teacher || res.data;
+      this.setData({ profile: p });
     });
   },
   enterEdit() {
     const p = this.data.profile || {};
     this.setData({
       editing: true,
-      draft: { education: p.education || '', experienceSummary: p.experienceSummary || '', teachingStyle: p.teachingStyle || '', availableSlots: p.availableSlots || '' },
+      draft: {
+        avatarUrl: p.avatarUrl || p.avatar || '',
+        portraitUrl: p.portraitUrl || '',
+        education: p.education || '',
+        experienceSummary: p.experienceSummary || '',
+        teachingStyle: p.teachingStyle || '',
+        availableSlots: p.availableSlots || ''
+      },
       draftHighlights: (p.highlights || []).slice(),
       draftCases: (p.cases || []).map((c) => Object.assign({}, c)),
       draftVideos: (p.videos || []).slice(),
@@ -68,15 +87,51 @@ Page({
     list.splice(Number(e.currentTarget.dataset.idx), 1);
     this.setData({ draftVideos: list });
   },
-  pickAvatar() { wx.chooseMedia({ count: 1, mediaType: ['image'], success: () => wx.showToast({ title: '头像已选择', icon: 'success' }) }); },
-  pickPortrait() { wx.chooseMedia({ count: 1, mediaType: ['image'], success: () => wx.showToast({ title: '形象照已选择', icon: 'success' }) }); },
+  uploadImage(field, label) {
+    const app = getApp();
+    const mode = (app && app.globalData && app.globalData.dataMode) || 'demo';
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      success: (res) => {
+        const tempFilePath = res && res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!tempFilePath) { wx.showToast({ title: '未获取到图片路径', icon: 'none' }); return; }
+        if (mode === 'real' && wx.cloud && wx.cloud.uploadFile) {
+          const ext = tempFilePath.split('.').pop() || 'png';
+          const cloudPath = 'teachers/' + (this.data.profile.teacherId || 'tch') + '/' + field + '_' + Date.now() + '.' + ext;
+          wx.showLoading({ title: '上传中...' });
+          wx.cloud.uploadFile({
+            cloudPath,
+            filePath: tempFilePath,
+            success: (up) => {
+              wx.hideLoading();
+              this.setData({ ['draft.' + field]: up.fileID });
+              wx.showToast({ title: label + '已上传', icon: 'success' });
+            },
+            fail: () => {
+              wx.hideLoading();
+              wx.showToast({ title: label + '上传失败', icon: 'none' });
+            }
+          });
+        } else {
+          this.setData({ ['draft.' + field]: tempFilePath });
+          wx.showToast({ title: label + '已选择', icon: 'success' });
+        }
+      }
+    });
+  },
+  pickAvatar() { this.uploadImage('avatarUrl', '头像'); },
+  pickPortrait() { this.uploadImage('portraitUrl', '形象照'); },
   saveProfile() {
+    const tid = (this.data.profile && this.data.profile.teacherId) || this.resolveTeacherId();
+    if (!tid) { wx.showToast({ title: '缺少老师编号，无法保存', icon: 'none' }); return; }
     const profile = Object.assign({}, this.data.draft, {
       highlights: this.data.draftHighlights,
       cases: this.data.draftCases,
       videos: this.data.draftVideos
     });
-    callCloud('teacherService', { action: 'updateTeacherProfile', teacherId: this.data.profile.teacherId || 'tch_demo_001', profile }).then(() => {
+    callCloud('teacherService', { action: 'updateTeacherProfile', teacherId: tid, profile }).then((res) => {
+      if (!res || !res.ok) { wx.showToast({ title: (res && res.error) || '保存失败', icon: 'none' }); return; }
       wx.showToast({ title: '资料已保存', icon: 'success' });
       this.setData({ editing: false }); this.load();
     });

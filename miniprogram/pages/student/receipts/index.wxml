@@ -1,6 +1,6 @@
 <view-switcher />
 <view class="page-wrap">
-<view class="card row-between">
+  <view class="card row-between">
     <view>
       <view class="card-title" style="margin:0;">回执确认</view>
       <view class="muted">核对课堂回执后可选择正常回执或提交投诉建议</view>
@@ -15,6 +15,13 @@
       <text class="pill {{item.status === 'receipt_sent' ? 'pill-amber' : 'pill-teal'}}">{{item.status === 'receipt_sent' ? '待确认' : '已处理'}}</text>
     </view>
     <view class="muted" style="margin-top:6rpx;">老师：{{item.teacherName || '任课老师'}}</view>
+    <view style="background:#F8FAFC;border-radius:12rpx;padding:14rpx;margin-top:10rpx;">
+      <view class="muted">上课日期：{{item.classDate || '—'}} · 时长：{{item.durationMinutes || 0}} 分钟</view>
+      <view class="muted" style="margin-top:4rpx;">课堂内容：{{item.classInfo || '—'}}</view>
+      <view class="muted" style="margin-top:4rpx;">课堂反馈：{{item.classFeedback || '—'}}</view>
+      <view class="muted" style="margin-top:4rpx;">学生表现：{{item.studentPerformance || '—'}}</view>
+      <view class="muted" style="margin-top:4rpx;">课后作业：{{item.homework || '—'}}</view>
+    </view>
     <view wx:if="{{item.status === 'receipt_sent'}}" class="row-gap" style="margin-top:14rpx;">
       <button class="btn-primary btn-sm" data-item="{{item}}" bindtap="confirmNormal">正常回执</button>
       <button class="btn-danger btn-sm" data-item="{{item}}" bindtap="openComplaint">投诉建议</button>

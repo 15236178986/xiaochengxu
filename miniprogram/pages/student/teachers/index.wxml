@@ -1,13 +1,26 @@
 <view-switcher />
 <view class="page-wrap">
-<view wx:if="{{!trialUnlocked}}" class="notice-line">当前尚无可预约试课额度，可联系教务开通后再预约。</view>
+  <view wx:if="{{!trialUnlocked}}" class="notice-line">当前尚无可预约试课额度，可联系教务开通后再预约。</view>
 
   <view class="card card-compact">
-    <input placeholder="搜索老师姓名或院校" bindinput="onSearch" />
+    <input class="input-box" placeholder="搜索老师姓名或院校" value="{{keyword}}" bindinput="onSearch" />
+    <view class="row-gap" style="margin-top:12rpx;flex-wrap:wrap;">
+      <text class="pill {{subjectFilter === 'all' ? 'pill-teal' : 'pill-gray'}}" data-val="all" bindtap="onSubjectFilter">全部科目</text>
+      <text class="pill {{subjectFilter === '数学' ? 'pill-teal' : 'pill-gray'}}" data-val="数学" bindtap="onSubjectFilter">数学</text>
+      <text class="pill {{subjectFilter === '英语' ? 'pill-teal' : 'pill-gray'}}" data-val="英语" bindtap="onSubjectFilter">英语</text>
+      <text class="pill {{subjectFilter === '物理' ? 'pill-teal' : 'pill-gray'}}" data-val="物理" bindtap="onSubjectFilter">物理</text>
+      <text class="pill {{subjectFilter === '化学' ? 'pill-teal' : 'pill-gray'}}" data-val="化学" bindtap="onSubjectFilter">化学</text>
+    </view>
+    <view class="row-gap" style="margin-top:10rpx;flex-wrap:wrap;">
+      <text class="pill {{gradeFilter === 'all' ? 'pill-blue' : 'pill-gray'}}" data-val="all" bindtap="onGradeFilter">全部学段</text>
+      <text class="pill {{gradeFilter === '小学' ? 'pill-blue' : 'pill-gray'}}" data-val="小学" bindtap="onGradeFilter">小学</text>
+      <text class="pill {{gradeFilter === '初中' ? 'pill-blue' : 'pill-gray'}}" data-val="初中" bindtap="onGradeFilter">初中</text>
+      <text class="pill {{gradeFilter === '高中' ? 'pill-blue' : 'pill-gray'}}" data-val="高中" bindtap="onGradeFilter">高中</text>
+    </view>
   </view>
 
-  <view wx:if="{{list.length === 0}}" class="empty-box">暂无可选老师</view>
-  <view wx:for="{{list}}" wx:key="teacherId" class="card" bindtap="openTeacher" data-id="{{item.teacherId}}">
+  <view wx:if="{{filtered.length === 0}}" class="empty-box">暂无匹配老师</view>
+  <view wx:for="{{filtered}}" wx:key="teacherId" class="card" bindtap="openTeacher" data-id="{{item.teacherId}}">
     <view class="row-gap">
       <avatar-empty src="{{item.avatar || item.avatarUrl}}" name="{{item.name}}" />
       <view style="flex:1;">

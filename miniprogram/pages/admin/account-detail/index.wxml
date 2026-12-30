@@ -6,7 +6,7 @@
       <text class="pill {{account.status === 'active' ? 'pill-teal' : 'pill-amber'}}">{{account.status === 'active' ? '正常使用' : '已停用'}}</text>
     </view>
     <view class="muted" style="margin-top:8rpx;">角色：{{account.roleLabel || '用户'}} · 有效期：{{expiryDisplay}}</view>
-    <view class="muted" style="margin-top:4rpx;">当前有效期：{{expiryDisplay}}</view>
+    <view wx:if="{{account.inviteCode}}" class="muted" style="margin-top:4rpx;">当前邀请码：{{account.inviteCode}}</view>
 
     <view wx:if="{{account.status !== 'active'}}" class="notice-line" style="margin-top:16rpx;margin-bottom:0;">
       停用说明：停用期间将冻结关联未完成课程包与新约课入口，已完成课程记录完整保留，恢复账号后可重新启用。
@@ -15,6 +15,8 @@
     <view class="divider"></view>
     <view class="row-gap">
       <button class="btn-slate btn-sm" bindtap="openExpirySheet">调整有效期</button>
+      <button wx:if="{{account.role !== 'admin' && !account.inviteCode}}" class="btn-ghost btn-sm" bindtap="issueInvite">签发邀请码</button>
+      <button wx:if="{{account.role !== 'admin' && account.inviteCode}}" class="btn-ghost btn-sm" bindtap="reissueInvite">作废重发邀请码</button>
       <button wx:if="{{account.status === 'active'}}" class="btn-danger btn-sm" bindtap="disableAcc">停用账号</button>
       <button wx:else class="btn-primary btn-sm" bindtap="restoreAcc">恢复账号</button>
       <button wx:if="{{!account.isDeleted}}" class="btn-ghost btn-sm" bindtap="deleteAcc">删除账号</button>

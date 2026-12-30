@@ -30,5 +30,30 @@
       <button class="btn-ghost btn-sm" data-id="{{item.studentId}}" data-name="{{item.name}}" bindtap="applyComp">申请补课</button>
     </view>
   </view>
+
+  <view wx:if="{{declineModal}}" class="modal-mask" bindtap="closeDecline">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">婉拒约课申请</view>
+      <textarea class="textarea-box" style="margin:14rpx 0;" placeholder="请填写婉拒原因（必填）" value="{{declineReason}}" bindinput="onDeclineInput" />
+      <view class="row-gap">
+        <button class="btn-danger" style="flex:1;" bindtap="confirmDecline">确认婉拒</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeDecline">取消</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{compModal}}" class="modal-mask" bindtap="closeComp">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">申请补课 · {{compModal.studentName}}</view>
+      <text class="form-label">申请课时数</text>
+      <input class="input-box" type="number" value="{{compHours}}" bindinput="onCompHours" />
+      <text class="form-label">申请原因（必填）</text>
+      <textarea class="textarea-box" style="margin:10rpx 0 14rpx;" placeholder="请说明补课原因" value="{{compReason}}" bindinput="onCompReason" />
+      <view class="row-gap">
+        <button class="btn-primary" style="flex:1;" bindtap="submitComp">提交申请</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeComp">取消</button>
+      </view>
+    </view>
+  </view>
 </view>
 <role-tabbar role="teacher" active="students" />

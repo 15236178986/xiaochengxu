@@ -1,0 +1,28 @@
+<view class="auth-wrap">
+  <view class="auth-hero">
+    <view class="auth-title">青伴课堂</view>
+    <view class="auth-sub">账号验证、邀请码激活与角色工作区入口</view>
+  </view>
+
+  <view wx:if="{{gateBlocked}}" class="auth-warn">
+    {{gateReason}}
+  </view>
+
+  <view class="auth-card">
+    <view class="card-title">邀请码激活</view>
+    <view class="muted">输入教务签发的邀请码，激活或切换对应身份工作区。</view>
+    <input class="auth-input" placeholder="例如 QB-TCH-XXXXXX" value="{{inviteCode}}" bindinput="onCodeInput" />
+    <button class="btn-primary" bindtap="redeemCode" disabled="{{submitting}}">{{submitting ? '验证中...' : '激活并进入'}}</button>
+  </view>
+
+  <view class="auth-card" wx:if="{{sessionLoaded && !gateBlocked}}">
+    <view class="card-title">当前会话</view>
+    <view class="muted">身份：{{roleLabel}} · 状态：{{statusLabel}}</view>
+    <button class="btn-slate" style="margin-top:16rpx;" bindtap="enterByRole">进入我的工作区</button>
+  </view>
+
+  <view class="auth-card" wx:if="{{dataMode === 'demo'}}">
+    <view class="muted" style="margin-bottom:12rpx;">演示模式可直接预览管理端与三端视角：</view>
+    <button class="btn-ghost" bindtap="enterDemoPreview">进入演示预览</button>
+  </view>
+</view>

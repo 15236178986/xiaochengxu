@@ -1,17 +1,30 @@
 <view-switcher />
 <view class="page-wrap">
-
   <view class="card"><view class="card-title">约课记录（{{bookings.length}}）</view></view>
+  <view wx:if="{{bookings.length === 0}}" class="empty-box">暂无约课记录</view>
   <view wx:for="{{bookings}}" wx:key="bookingId" class="card">
     <view class="row-between"><text>{{item.subject}}</text><text class="badge badge-info">{{item.statusLabel || '待处理'}}</text></view>
   </view>
+
   <view class="card"><view class="card-title">独立投诉登记记录（{{complaints.length}}）</view></view>
+  <view wx:if="{{complaints.length === 0}}" class="empty-box">暂无投诉建议记录</view>
   <view wx:for="{{complaints}}" wx:key="complaintId" class="card">
     <view class="row-between"><text>关联课程：{{item.subject || '课程记录'}}</text><text class="badge">{{item.statusLabel || '待处理'}}</text></view>
     <view class="muted">关联老师：{{item.teacherName || '任课老师'}}</view>
     <view style="margin-top:6rpx;">问题：{{item.issueDescription}}</view>
+    <view wx:if="{{item.adminReply}}" class="muted" style="margin-top:6rpx;">处理回复：{{item.adminReply}}</view>
     <button wx:if="{{item.status !== 'resolved'}}" class="btn-primary" style="margin-top:12rpx;" bindtap="resolve" data-id="{{item.complaintId}}">标记已处理</button>
   </view>
 
+  <view wx:if="{{resolveModal}}" class="modal-mask" bindtap="closeResolve">
+    <view class="modal-sheet" catchtap="noop">
+      <view class="card-title">填写处理回复</view>
+      <textarea class="textarea-box" style="margin:14rpx 0;" placeholder="请输入处理结果或沟通回复（必填）" value="{{replyInput}}" bindinput="onReplyInput" />
+      <view class="row-gap">
+        <button class="btn-primary" style="flex:1;" bindtap="confirmResolve">确认完成</button>
+        <button class="btn-ghost" style="flex:1;" bindtap="closeResolve">取消</button>
+      </view>
+    </view>
+  </view>
 </view>
 <role-tabbar role="admin" active="students" />

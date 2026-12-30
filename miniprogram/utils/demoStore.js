@@ -8,6 +8,13 @@ function nowMs() { return Date.now(); }
 function seed() {
   const t = nowMs();
   return {
+    config: {
+      autoConfirmHours: 48,
+      cancelThresholdHours: 24,
+      courtesyLimitHours: 2,
+      trialCap: 6,
+      wecomQrUrl: ''
+    },
     accounts: [
       { accountId: 'adm_demo_001', name: '演示管理员', role: 'admin', isRealAdmin: true, status: 'active', expiresAt: null, dataMode: 'demo', classificationPool: 'demo', inviteCode: 'QB-ADMIN', createdAt: t - 30 * DAY, isDeleted: false },
       { accountId: 'tch_demo_001', name: '林知夏', role: 'teacher', status: 'active', expiresAt: t + 90 * DAY, dataMode: 'demo', classificationPool: 'demo', inviteCode: 'QB-TCH-101', createdAt: t - 25 * DAY, isDeleted: false },
@@ -207,17 +214,52 @@ function handle(name, event = {}) {
 
   if (name === 'authService') {
     if (act === 'getSession') {
-      return { ok: true, version: '1.0.0', dataMode: 'demo', isRealAdmin: true, role: 'admin', name: '演示管理员', loginAllowed: true };
+      return { ok: true, version: '1.0.0', dataMode: 'demo', isRealAdmin: true, role: 'admin', name: '演示管理员', userId: 'adm_demo_001', accountId: 'adm_demo_001', teacherId: 'tch_demo_001', studentId: 'stu_demo_001', status: 'active', expiresAt: null, loginAllowed: true };
     }
     if (act === 'switchView') return { ok: true, activeViewRole: event.viewRole || 'admin' };
     if (act === 'issueInviteCode' || act === 'voidAndReissueInviteCode') {
       const code = 'QB-' + (event.targetRole === 'teacher' ? 'TCH' : 'STU') + '-' + nowMs().toString(36).toUpperCase().slice(-5);
-      return { ok: true, data: { code, targetRole: event.targetRole || 'student', status: 'active' } };
+      const targetAcc = event.targetAccountId ? s.accounts.find(a => a.accountId === event.targetAccountId) : null;
+      if (targetAcc) { targetAcc.inviteCode = code; save(s); }
+      return { ok: true, data: { code, targetRole: event.targetRole || 'student', status: 'active', expiresAt: nowMs() + 7 * DAY } };
+    }
+    if (act === 'redeemInviteCode') {
+      const code = String(event.code || '').trim().toUpperCase();
+      if (!code) return { ok: false, error: '请输入邀请码' };
+      const acc = s.accounts.find(a => String(a.inviteCode || '').toUpperCase() === code && !a.isDeleted);
+      if (!acc) return { ok: false, error: '邀请码不存在或已失效' };
+      if (acc.status !== 'active') return { ok: false, error: '账号已停用' };
+      return { ok: true, data: { targetRole: acc.role, accountId: acc.accountId, name: acc.name, code } };
     }
     return { ok: false, error: '未知操作: ' + act };
   }
 
   if (name === 'dataService') {
+    if (act === 'getBadges') {
+      return { ok: true, data: getBadges() };
+    }
+    if (act === 'getConfig') {
+      const cfg = s.config || { autoConfirmHours: 48, cancelThresholdHours: 24, courtesyLimitHours: 2, trialCap: 6, wecomQrUrl: '' };
+      return { ok: true, data: Object.assign({}, cfg) };
+    }
+    if (act === 'updateConfig') {
+      const cfg = event.config && typeof event.config === 'object' ? event.config : event;
+      const wecomQrUrl = String(cfg.wecomQrUrl || '').trim();
+      if (wecomQrUrl && !wecomQrUrl.startsWith('https://')) {
+        return { ok: false, error: '企微二维码链接需以 https:// 开头' };
+      }
+      const before = Object.assign({}, s.config || {});
+      s.config = {
+        autoConfirmHours: Math.max(1, Number(cfg.autoConfirmHours !== undefined ? cfg.autoConfirmHours : (before.autoConfirmHours || 48))),
+        cancelThresholdHours: Math.max(0, Number(cfg.cancelThresholdHours !== undefined ? cfg.cancelThresholdHours : (before.cancelThresholdHours || 24))),
+        courtesyLimitHours: Math.max(0, Number(cfg.courtesyLimitHours !== undefined ? cfg.courtesyLimitHours : (before.courtesyLimitHours || 2))),
+        trialCap: Math.max(1, Number(cfg.trialCap !== undefined ? cfg.trialCap : (before.trialCap || 6))),
+        wecomQrUrl
+      };
+      pushLog(s, '更新系统配置', '系统配置', 'systemConfig', 'global', '调整试课上限为 ' + s.config.trialCap + ' 次，自动确认 ' + s.config.autoConfirmHours + ' 小时', [], false);
+      save(s);
+      return { ok: true, data: s.config };
+    }
     if (act === 'getOverview') {
       return {
         ok: true, dataMode: 'demo',
@@ -279,13 +321,19 @@ function handle(name, event = {}) {
       return { ok: true, data: Object.assign({}, r, { compensationCredits: nextCredits, updatedPackageId, giftCredits: nextGiftCredits }) };
     }
     if (act === 'rejectCompensationRequest') {
+      const reason = String(event.reason || '').trim();
+      if (!reason) return { ok: false, error: '驳回时请填写原因' };
       const r = s.compensationRequests.find(x => x.requestId === event.requestId);
       if (!r) return { ok: false, error: '未找到补课申请' };
-      r.status = 'rejected'; r.rejectReason = event.reason || '';
-      pushLog(s, '驳回补偿申请', '补偿审批', 'compensation', r.requestId, '驳回 ' + r.studentName, [{ field: '状态', before: '待审批', after: '已驳回' }], false);
+      r.status = 'rejected'; r.rejectReason = reason;
+      pushLog(s, '驳回补偿申请', '补偿审批', 'compensation', r.requestId, '驳回 ' + r.studentName + '：' + reason, [{ field: '状态', before: '待审批', after: '已驳回' }], false);
       save(s); return { ok: true, data: r };
     }
-    if (act === 'listOperationLogs') return { ok: true, data: s.logs };
+    if (act === 'listOperationLogs') {
+      const mod = String(event.moduleFilter || '').trim();
+      const filtered = (!mod || mod === 'all') ? s.logs : s.logs.filter(l => l.module === mod);
+      return { ok: true, data: filtered };
+    }
     if (act === 'scanUnclassified') return { ok: true, data: s.poolRecords.filter(u => u.classificationPool === 'unclassified') };
     if (act === 'migrateRecordPool') {
       const recId = event.recordId || event.docId;
@@ -513,19 +561,33 @@ function handle(name, event = {}) {
 
   if (name === 'studentService') {
     if (act === 'listStudents') {
+      const trialCap = (s.config && Number(s.config.trialCap)) || 6;
       return {
         ok: true,
         data: s.students.filter(x => !x.isDeleted).map(st => {
           const pkgs = s.packages.filter(p => !p.isDeleted && p.studentId === st.studentId);
+          const stuBkgs = s.bookings.filter(b => !b.isDeleted && b.studentId === st.studentId);
+          const usedTrialCount = stuBkgs.filter(b => (b.type || b.courseType) === 'trial').length;
+          const regularHoursRemaining = pkgs.reduce((sum, p) => sum + Number(p.remainingLessons || 0), 0);
+          const compensationCredits = Number(st.compensationCredits || 0);
           return Object.assign({}, st, {
+            gradeLevel: st.gradeLevel || st.grade || '',
             totalLessons: pkgs.reduce((sum, p) => sum + Number(p.totalLessons || 0), 0),
             packageCount: pkgs.length,
-            compensationCredits: Number(st.compensationCredits || 0)
+            usedTrialCount,
+            trialCap,
+            trialQuotaRemaining: Math.max(0, trialCap - usedTrialCount),
+            compensationTrialRemaining: compensationCredits,
+            regularHoursRemaining,
+            pendingComplaintCount: s.complaints.filter(c => !c.isDeleted && c.studentId === st.studentId && c.status === 'pending').length,
+            pendingConfirmCount: stuBkgs.filter(b => b.status === 'receipt_sent').length,
+            compensationCredits
           });
         })
       };
     }
     if (act === 'getStudentDetail') {
+      const trialCap = (s.config && Number(s.config.trialCap)) || 6;
       const stu = s.students.find(x => x.studentId === event.studentId) || s.students[0];
       if (!stu) return { ok: false, error: '未找到学生' };
       const pkgs = s.packages.filter(p => !p.isDeleted && p.studentId === stu.studentId).map(p => Object.assign({}, p, {
@@ -533,7 +595,17 @@ function handle(name, event = {}) {
       }));
       const bkgs = s.bookings.filter(b => !b.isDeleted && b.studentId === stu.studentId).map(b => { const tt = s.teachers.find(x => x.teacherId === b.teacherId) || {}; return Object.assign({}, b, { teacherName: b.teacherName || tt.name || '任课老师', statusLabel: statusLabel(b.status) }); });
       const cmps = s.complaints.filter(c => !c.isDeleted && c.studentId === stu.studentId).map(c => { const b = s.bookings.find(x => x.bookingId === c.bookingId) || {}; const tt = s.teachers.find(x => x.teacherId === c.teacherId) || {}; return Object.assign({}, c, { teacherName: c.teacherName || tt.name || '任课老师', subject: c.subject || b.subject || '课堂回执', statusLabel: statusLabel(c.status) }); });
-      return { ok: true, data: { student: stu, packages: pkgs, bookings: bkgs, complaints: cmps } };
+      const usedTrialCount = bkgs.filter(b => (b.type || b.courseType) === 'trial').length;
+      const regularHoursRemaining = pkgs.reduce((sum, p) => sum + Number(p.remainingLessons || 0), 0);
+      const enrichedStu = Object.assign({}, stu, {
+        gradeLevel: stu.gradeLevel || stu.grade || '',
+        usedTrialCount,
+        trialCap,
+        trialQuotaRemaining: Math.max(0, trialCap - usedTrialCount),
+        compensationTrialRemaining: Number(stu.compensationCredits || 0),
+        regularHoursRemaining
+      });
+      return { ok: true, data: { student: enrichedStu, packages: pkgs, bookings: bkgs, complaints: cmps } };
     }
     if (act === 'topUpPackage') {
       const p = s.packages.find(x => x.packageId === event.packageId);
@@ -605,9 +677,10 @@ function handle(name, event = {}) {
           return { ok: false, code: 'REGULAR_CREDITS_EMPTY', error: '当前正课课时余额不足，暂不可预约正课' };
         }
       } else {
+        const trialCap = (s.config && Number(s.config.trialCap)) || 6;
         const trialCount = s.bookings.filter(b => !b.isDeleted && b.studentId === studentId && (b.type || b.courseType) === 'trial').length;
-        if (trialCount >= 6) {
-          return { ok: false, code: 'TRIAL_CAP_REACHED', error: '已达累计 6 次试课上限' };
+        if (trialCount >= trialCap) {
+          return { ok: false, code: 'TRIAL_CAP_REACHED', error: '已达累计 ' + trialCap + ' 次试课上限' };
         }
       }
       const nb = {
@@ -624,7 +697,10 @@ function handle(name, event = {}) {
       const b = s.bookings.find(x => x.bookingId === event.bookingId);
       if (!b) return { ok: false, error: '未找到约课申请' };
       const accepted = event.decision ? event.decision === 'accept' : Boolean(event.accept);
+      const reason = String(event.reason || '').trim();
+      if (!accepted && !reason) return { ok: false, error: '婉拒时请填写原因' };
       b.status = accepted ? 'confirmed' : 'declined';
+      b.declineReason = accepted ? '' : reason;
       save(s); return { ok: true, data: b };
     }
     if (act === 'submitReceipt') {
@@ -692,7 +768,20 @@ function handle(name, event = {}) {
     }
     if (act === 'getReplayAccess') {
       const b = s.bookings.find(x => x.bookingId === event.bookingId || (event.receiptId && x.receiptId === event.receiptId));
-      return { ok: true, data: { url: (b && b.replayUrl) || '', extractCode: (b && b.replayExtractCode) || '', expired: false } };
+      if (!b) return { ok: false, error: '未找到回执记录' };
+      const expiresAt = b.replayExpiresAt || (b.confirmedSentAt ? b.confirmedSentAt + 7 * DAY : 0);
+      const expired = Boolean(expiresAt && nowMs() > expiresAt);
+      return {
+        ok: true,
+        data: {
+          accessible: !expired && Boolean(b.replayUrl),
+          expired,
+          expiresAt,
+          reason: expired ? '回放已超过 7 天保留期' : '',
+          url: expired ? '' : (b.replayUrl || ''),
+          extractCode: expired ? '' : (b.replayExtractCode || '')
+        }
+      };
     }
     return { ok: false, error: '未知操作: ' + act };
   }

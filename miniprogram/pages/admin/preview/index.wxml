@@ -17,7 +17,7 @@
       <view class="kpi-label">待审核</view>
       <view class="kpi-value kpi-teal">{{stats.pendingReviewTeachers}}</view>
     </view>
-    <view class="kpi-card" bindtap="goStudents">
+    <view class="kpi-card" bindtap="goComplaints">
       <view class="kpi-label">待处理反馈</view>
       <view class="kpi-value">{{stats.pendingComplaints}}</view>
     </view>

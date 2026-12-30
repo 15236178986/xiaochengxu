@@ -14,15 +14,18 @@ exports.main = async (event = {}) => {
   try {
     if (action === 'listStudents') {
       h.assertRole(caller, [h.ROLES.TEACHER, h.ROLES.ADMIN]);
-      const [stuRes, pkgRes, convRes, bkgRes] = await Promise.all([
+      const [stuRes, pkgRes, convRes, bkgRes, cmpRes] = await Promise.all([
         db.collection('students').where(h.buildDataModeQuery({}, dataMode)).get(),
         db.collection('lessonPackages').where(h.buildDataModeQuery({}, dataMode)).get(),
         db.collection('trialConversions').where(h.buildDataModeQuery({}, dataMode)).get(),
-        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get()
+        db.collection('bookings').where(h.buildDataModeQuery({}, dataMode)).get(),
+        db.collection('complaints').where(h.buildDataModeQuery({}, dataMode)).get()
       ]);
-      const allPkgs = pkgRes.data || [];
+      const allPkgs = (pkgRes.data || []).filter((p) => p.isDeleted !== true);
       const allConvs = convRes.data || [];
-      const allBkgs = bkgRes.data || [];
+      const allBkgs = (bkgRes.data || []).filter((b) => b.isDeleted !== true);
+      const allCmps = (cmpRes.data || []).filter((c) => c.isDeleted !== true);
+      const trialCap = 6;
       let list = stuRes.data || [];
 
       if (caller.role === h.ROLES.TEACHER) {
@@ -46,11 +49,25 @@ exports.main = async (event = {}) => {
         const convMatch = caller.role === h.ROLES.TEACHER
           ? allConvs.find((c) => c.studentId === s.studentId && c.teacherId === caller.accountId)
           : allConvs.find((c) => c.studentId === s.studentId && c.converted === true);
+        const stuBkgs = allBkgs.filter((b) => b.studentId === s.studentId);
+        const usedTrialCount = stuBkgs.filter((b) => (b.type || b.courseType) === 'trial').length;
+        const pendingComplaintCount = allCmps.filter((c) => c.studentId === s.studentId && c.status === 'pending').length;
+        const pendingConfirmCount = stuBkgs.filter((b) => b.status === 'receipt_sent').length;
+        const regularHoursRemaining = pkgs.reduce((sum, p) => sum + Number(p.remainingLessons || 0), 0);
+        const compensationCredits = Number(s.compensationCredits || 0);
         return Object.assign({}, h.sanitizeForClient(s, caller.role), {
+          gradeLevel: s.gradeLevel || s.grade || '',
           totalLessons: pkgs.reduce((sum, p) => sum + Number(p.totalLessons || 0), 0),
           packageCount: pkgs.length,
+          usedTrialCount,
+          trialCap,
+          trialQuotaRemaining: Math.max(0, trialCap - usedTrialCount),
+          compensationTrialRemaining: compensationCredits,
+          regularHoursRemaining,
+          pendingComplaintCount,
+          pendingConfirmCount,
           converted: convMatch ? Boolean(convMatch.converted) : Boolean(s.converted),
-          compensationCredits: Number(s.compensationCredits || 0)
+          compensationCredits
         });
       });
 
