@@ -202,9 +202,13 @@ jobs:
             assert.ok(vidErr && vidErr.includes("HTTPS"), "Expected HTTPS validation error on video link");
             await page.fill('#new-video-url', 'https://meeting.tencent.com/demo/test-ok');
             await page.click('[data-action="add-teacher-video"]');
+            await page.fill('#new-highlight-text', '每节课后附赠思维导图总结');
+            await page.click('[data-action="add-teacher-highlight"]');
+            await page.fill('#prof-teaching-style', '苏格拉底式启发引导，适合冲刺高分的八年级学生');
             await page.click('[data-action="save-teacher-profile"]');
             assert.strictEqual(await page.locator('#prof-name').count(), 0, "Expected return to 展示模式 after 保存");
-            assert.ok((await page.textContent('.main-content')).includes('测试视频'), "Expected added video card in 展示模式");
+            const profShowText = await page.textContent('.main-content');
+            assert.ok(profShowText.includes('测试视频') && profShowText.includes('每节课后附赠思维导图总结') && profShowText.includes('苏格拉底式启发引导'), "Expected saved video, highlight, and teachingStyle in 展示模式");
 
             await page.click('.bottom-tabbar [data-subnav="students"]');
             await page.click('[data-action="open-comp-req-modal"][data-student-id="stu_05"]');
@@ -246,6 +250,15 @@ jobs:
             await page.click('[data-action="switch-student-perspective"][data-student-id="stu_05"]');
             assert.ok((await page.textContent('.main-content')).includes("暂无已匹配的正课老师"), "Expected empty state for unmatched student on 课程");
             await page.click('[data-action="switch-student-perspective"][data-student-id="stu_01"]');
+
+            // Test 约课 -> 查看主页 live-bound enriched teacher showcase sheet
+            await page.click('.bottom-tabbar [data-subnav="book"]');
+            await page.click('[data-teacher-card="tch_01"] [data-action="open-teacher-showcase"]');
+            await page.waitForSelector('.showcase-sheet');
+            const sheetText = await page.textContent('.showcase-sheet');
+            assert.ok(sheetText.includes("北京师范大学") && sheetText.includes("代表辅导案例") && sheetText.includes("可预约时段偏好") && sheetText.includes("测试视频"), "Expected enriched showcase fields (education, cases, slots, videos)");
+            assert.ok(sheetText.includes("每节课后附赠思维导图总结") && sheetText.includes("苏格拉底式启发引导"), "Expected live-synced highlight and teachingStyle from teacher profile edits");
+            await page.click('[data-action="close-modal"]');
 
             await page.click('.bottom-tabbar [data-subnav="replays"]');
             await page.click('.video-card[data-booking-id="bk_02"]');

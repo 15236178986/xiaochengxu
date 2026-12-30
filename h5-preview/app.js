@@ -1455,59 +1455,15 @@
     }
 
     const vLinks = t.videoLinks || [];
+    const highlights = t.highlights || [];
     if (!state.teacherProfileEditing) {
-      const themePool = ["theme-math", "theme-eng", "theme-phy"];
       return `
         <div class="section-bar">
           <h3 class="section-heading">我的资料</h3>
           <button class="btn btn-primary btn-xs" data-action="edit-teacher-profile">编辑资料</button>
         </div>
-
         <div class="card profile-hero-card">
-          <div class="profile-hero-top">
-            ${t.avatarUrl
-              ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="教师头像" />`
-              : `<div class="avatar ${esc(t.avatarBg)}" style="width:56px;height:56px;font-size:22px;">${esc(t.name.slice(0, 1))}</div>`}
-            <div class="row-main">
-              <div class="row-title" style="font-size:17px;">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-teal">${esc(t.subject)}</span></div>
-              <div class="row-meta" style="margin-top:3px;">${esc(t.school || "青伴课堂认证教师")}</div>
-            </div>
-          </div>
-
-          ${t.portraitUrl ? `<img class="profile-portrait-showcase" src="${esc(t.portraitUrl)}" alt="教师形象照" />` : ""}
-
-          <div class="tag-row">
-            ${(t.tags || []).map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}
-            ${(t.grades || []).map((g) => `<span class="tag">${esc(g)}</span>`).join("")}
-          </div>
-
-          <div class="profile-bio-box">${esc(t.intro || "暂无教学简介，点击右上角「编辑资料」补充。")}</div>
-        </div>
-
-        <div class="card">
-          <div class="card-header" style="margin-bottom:8px;">
-            <h3 class="card-title">授课视频展示</h3>
-            <span class="section-meta num">${vLinks.length} 条</span>
-          </div>
-          ${vLinks.length > 0 ? `
-            <div class="profile-video-grid">
-              ${vLinks.map((v, idx) => `
-                <div class="profile-video-card">
-                  <div class="video-thumb ${themePool[idx % themePool.length]}">
-                    <div class="video-thumb-top">
-                      <span class="thumb-badge">${esc(t.subject)} · 试讲视频</span>
-                      <span class="thumb-countdown">HTTPS 已校验</span>
-                    </div>
-                    <div class="thumb-play">${ICONS.play}</div>
-                    <div class="thumb-bottom">
-                      <div class="thumb-title">${esc(v.title)}</div>
-                      <div class="thumb-dur">${esc(v.addedAt || TODAY)}</div>
-                    </div>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          ` : `<div class="empty-desc">暂未上传授课视频，点击「编辑资料」添加 HTTPS 试讲链接。</div>`}
+          ${renderTeacherShowcaseBody(t)}
         </div>
       `;
     }
@@ -1525,24 +1481,14 @@
         </div>
         <div class="upload-row">
           <div class="upload-box">
-            ${t.avatarUrl
-              ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="头像预览" />`
-              : `<div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>`}
+            ${t.avatarUrl ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="头像预览" />` : `<div class="avatar ${esc(t.avatarBg)}">${esc(t.name.slice(0, 1))}</div>`}
             <div style="font-size:12px;font-weight:600;">头像</div>
-            <label class="btn btn-soft btn-xs" style="cursor:pointer;">
-              上传头像
-              <input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-avatar-input" />
-            </label>
+            <label class="btn btn-soft btn-xs" style="cursor:pointer;">上传头像<input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-avatar-input" /></label>
           </div>
           <div class="upload-box">
-            ${t.portraitUrl
-              ? `<img class="upload-preview-portrait" src="${esc(t.portraitUrl)}" alt="形象照预览" />`
-              : `<div class="upload-preview-portrait" style="display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11.5px;background:#fff;">未上传形象照</div>`}
+            ${t.portraitUrl ? `<img class="upload-preview-portrait" src="${esc(t.portraitUrl)}" alt="形象照预览" />` : `<div class="upload-preview-portrait" style="display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11.5px;background:#fff;">未上传形象照</div>`}
             <div style="font-size:12px;font-weight:600;">形象照</div>
-            <label class="btn btn-soft btn-xs" style="cursor:pointer;">
-              上传形象照
-              <input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-portrait-input" />
-            </label>
+            <label class="btn btn-soft btn-xs" style="cursor:pointer;">上传形象照<input class="upload-file-input" type="file" accept="image/png,image/jpeg,image/webp" id="tch-portrait-input" /></label>
           </div>
         </div>
         <div class="field-error" id="tch-upload-error"></div>
@@ -1550,57 +1496,39 @@
 
       <div class="card">
         <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title">个人资料编辑</h3>
+          <h3 class="card-title">基础与背景信息</h3>
           <span class="pill pill-blue">${esc(t.level)} 级</span>
         </div>
-        <div class="form-group">
-          <label class="form-label">教师姓名</label>
-          <input class="input" id="prof-name" type="text" value="${esc(t.name)}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">主授科目</label>
-          <input class="input" id="prof-subject" type="text" value="${esc(t.subject)}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">授课年级（斜杠或逗号分隔）</label>
-          <input class="input" id="prof-grades" type="text" value="${esc((t.grades || []).join("、"))}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">优势标签（逗号分隔）</label>
-          <input class="input" id="prof-tags" type="text" value="${esc((t.tags || []).join("、"))}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">教学简介</label>
-          <textarea class="textarea" id="prof-intro">${esc(t.intro || "")}</textarea>
-        </div>
+        <div class="form-group"><label class="form-label">教师姓名</label><input class="input" id="prof-name" type="text" value="${esc(t.name)}" /></div>
+        <div class="form-group"><label class="form-label">主授科目</label><input class="input" id="prof-subject" type="text" value="${esc(t.subject)}" /></div>
+        <div class="form-group"><label class="form-label">院校专业与学历</label><input class="input" id="prof-education" type="text" value="${esc(t.education || "")}" /></div>
+        <div class="form-group"><label class="form-label">教龄与累计辅导概览</label><input class="input" id="prof-experience" type="text" value="${esc(t.experienceSummary || "")}" /></div>
+        <div class="form-group"><label class="form-label">授课年级（斜杠或逗号分隔）</label><input class="input" id="prof-grades" type="text" value="${esc((t.grades || []).join("、"))}" /></div>
+        <div class="form-group"><label class="form-label">优势标签（逗号分隔）</label><input class="input" id="prof-tags" type="text" value="${esc((t.tags || []).join("、"))}" /></div>
+        <div class="form-group"><label class="form-label">个人简介</label><textarea class="textarea" id="prof-intro">${esc(t.intro || "")}</textarea></div>
+        <div class="form-group"><label class="form-label">教学风格与适合学生画像</label><textarea class="textarea" id="prof-teaching-style">${esc(t.teachingStyle || "")}</textarea></div>
+        <div class="form-group"><label class="form-label">可预约时段偏好</label><input class="input" id="prof-available-slots" type="text" value="${esc(t.availableSlots || "")}" /></div>
       </div>
 
       <div class="card">
-        <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title">授课视频链接</h3>
-          <span class="section-meta num">${vLinks.length} 条</span>
-        </div>
+        <div class="card-header" style="margin-bottom:8px;"><h3 class="card-title">核心优势亮点</h3><span class="section-meta num">${highlights.length} 条</span></div>
         <div class="list-stack" style="margin-bottom:10px;">
-          ${vLinks.map((v) => `
-            <div class="video-link-card">
-              <div class="video-link-info">
-                <div class="video-link-title">${esc(v.title)}</div>
-                <div class="video-link-meta num">已绑定加密 HTTPS 试讲链接 · ${esc(v.addedAt || TODAY)}</div>
-              </div>
-              <button class="btn btn-danger-soft btn-xs" data-action="delete-teacher-video" data-id="${v.id}">删除</button>
-            </div>
-          `).join("")}
+          ${highlights.map((h, idx) => `<div class="editable-row-item"><span>${esc(h)}</span><button class="btn btn-danger-soft btn-xs" data-action="delete-teacher-highlight" data-idx="${idx}">删除</button></div>`).join("")}
+          ${highlights.length === 0 ? `<div class="empty-desc">暂无核心优势亮点，请在下方添加。</div>` : ""}
+        </div>
+        <div class="form-group" style="margin-bottom:8px;"><input class="input" id="new-highlight-text" type="text" placeholder="例如：每节课输出专属错题复盘清单" /></div>
+        <button class="btn btn-soft btn-block" data-action="add-teacher-highlight">添加优势亮点</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;"><h3 class="card-title">授课视频链接</h3><span class="section-meta num">${vLinks.length} 条</span></div>
+        <div class="list-stack" style="margin-bottom:10px;">
+          ${vLinks.map((v) => `<div class="video-link-card"><div class="video-link-info"><div class="video-link-title">${esc(v.title)}</div><div class="video-link-meta num">已绑定加密 HTTPS 试讲链接 · ${esc(v.addedAt || TODAY)}</div></div><button class="btn btn-danger-soft btn-xs" data-action="delete-teacher-video" data-id="${v.id}">删除</button></div>`).join("")}
           ${vLinks.length === 0 ? `<div class="empty-desc">暂无授课视频链接，请在下方添加。</div>` : ""}
         </div>
         <div class="field-error" id="tch-video-error"></div>
-        <div class="form-group">
-          <label class="form-label">视频标题<span class="req-star">*</span></label>
-          <input class="input" id="new-video-title" type="text" placeholder="例如：二次函数压轴题 8 分钟试讲" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">HTTPS 试讲视频链接<span class="req-star">*</span></label>
-          <input class="input" id="new-video-url" type="url" placeholder="https://meeting.tencent.com/..." />
-        </div>
+        <div class="form-group"><label class="form-label">视频标题<span class="req-star">*</span></label><input class="input" id="new-video-title" type="text" placeholder="例如：二次函数压轴题 8 分钟试讲" /></div>
+        <div class="form-group"><label class="form-label">HTTPS 试讲视频链接<span class="req-star">*</span></label><input class="input" id="new-video-url" type="url" placeholder="https://meeting.tencent.com/..." /></div>
         <button class="btn btn-soft btn-block" data-action="add-teacher-video">添加授课视频链接</button>
       </div>
 
@@ -1608,6 +1536,41 @@
         <button class="btn btn-outline" style="flex:1;" data-action="cancel-teacher-profile">取消</button>
         <button class="btn btn-primary" style="flex:2;" data-action="save-teacher-profile">保存</button>
       </div>
+    `;
+  }
+
+  function renderTeacherShowcaseBody(t) {
+    const vLinks = t.videoLinks || [];
+    const highlights = t.highlights || [];
+    const cases = t.cases || [];
+    const themePool = ["theme-math", "theme-eng", "theme-phy"];
+    return `
+      <div class="profile-hero-top">
+        ${t.avatarUrl
+          ? `<img class="upload-preview-avatar" src="${esc(t.avatarUrl)}" alt="教师头像" />`
+          : `<div class="avatar ${esc(t.avatarBg)}" style="width:56px;height:56px;font-size:22px;">${esc(t.name.slice(0, 1))}</div>`}
+        <div class="row-main">
+          <div class="row-title" style="font-size:17px;">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-teal">${esc(t.subject)}</span></div>
+          <div class="row-meta" style="margin-top:3px;">${esc(t.school || "青伴课堂认证教师")}</div>
+        </div>
+      </div>
+      ${t.portraitUrl ? `<img class="profile-portrait-showcase" src="${esc(t.portraitUrl)}" alt="教师形象照" style="margin-top:10px;" />` : ""}
+      <div class="showcase-meta-strip" style="margin-top:10px;">
+        ${t.education ? `<div class="showcase-meta-line"><span class="showcase-meta-k">学历</span><span>${esc(t.education)}</span></div>` : ""}
+        ${t.experienceSummary ? `<div class="showcase-meta-line"><span class="showcase-meta-k">履历</span><span>${esc(t.experienceSummary)}</span></div>` : ""}
+      </div>
+      <div class="tag-row" style="margin-top:10px;">
+        ${(t.tags || []).map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}
+        ${(t.grades || []).map((g) => `<span class="tag">${esc(g)}</span>`).join("")}
+      </div>
+      <div class="showcase-section-lbl">个人简介</div>
+      <div class="profile-bio-box">${esc(t.intro || "暂无教学简介。")}</div>
+      ${t.teachingStyle ? `<div class="showcase-section-lbl">教学风格与适合学生</div><div class="profile-bio-box">${esc(t.teachingStyle)}</div>` : ""}
+      ${highlights.length > 0 ? `<div class="showcase-section-lbl">核心优势亮点 <span class="section-meta num">${highlights.length} 条</span></div><div class="highlight-list">${highlights.map((h) => `<div class="highlight-item"><span class="highlight-dot"></span><span>${esc(h)}</span></div>`).join("")}</div>` : ""}
+      ${cases.length > 0 ? `<div class="showcase-section-lbl">代表辅导案例（脱敏）</div><div class="list-stack">${cases.map((c) => `<div class="case-card"><div class="case-top"><span>${esc(c.studentTag)}</span><span class="pill pill-gray">${esc(c.period)}</span></div><div class="case-outcome">${esc(c.outcome)}</div></div>`).join("")}</div>` : ""}
+      ${t.availableSlots ? `<div class="showcase-section-lbl">可预约时段偏好</div><div class="slot-banner">${esc(t.availableSlots)}</div>` : ""}
+      <div class="showcase-section-lbl">授课视频展示 <span class="section-meta num">${vLinks.length} 条</span></div>
+      ${vLinks.length > 0 ? `<div class="profile-video-grid">${vLinks.map((v, idx) => `<button class="profile-video-card" style="text-align:left;padding:0;cursor:pointer;" data-action="copy-teacher-video" data-title="${esc(v.title)}" data-url="${esc(v.url)}"><div class="video-thumb ${themePool[idx % themePool.length]}"><div class="video-thumb-top"><span class="thumb-badge">${esc(t.subject)} · 试讲视频</span><span class="thumb-countdown">点击复制链接</span></div><div class="thumb-play">${ICONS.play}</div><div class="thumb-bottom"><div class="thumb-title">${esc(v.title)}</div><div class="thumb-dur">${esc(v.addedAt || TODAY)}</div></div></div></button>`).join("")}</div>` : `<div class="empty-desc">暂未上传授课视频。</div>`}
     `;
   }
 
@@ -1657,16 +1620,17 @@
 
         <div class="list-stack">
           ${list.map((t) => `
-            <div class="teacher-showcase">
-              <div class="row-left">
+            <div class="teacher-showcase" data-teacher-card="${t.id}">
+              <div class="row-left" style="cursor:pointer;" data-action="open-teacher-showcase" data-teacher-id="${t.id}">
                 <div class="avatar ${esc(t.avatarBg)}">${teacherAvatarInner(t)}</div>
                 <div class="row-main">
                   <div class="row-title">${esc(t.name)} <span class="pill pill-blue">${esc(t.level)} 级</span> <span class="pill pill-teal">${esc(t.subject)}</span></div>
                   <div class="row-meta">${esc(t.school)}</div>
                 </div>
+                <button class="btn btn-outline btn-xs" style="flex-shrink:0;" data-action="open-teacher-showcase" data-teacher-id="${t.id}">查看主页</button>
               </div>
               <div class="row-meta" style="color:var(--text-2);font-size:12.5px;">${esc(t.intro)}</div>
-              <div class="tag-row">${t.tags.map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}${t.grades.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
+              <div class="tag-row">${t.tags.map((tg) => `<span class="tag">${esc(tg)}</span>`).join("")}${t.grades.slice(0, 2).map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
               <div class="btn-row">
                 <button class="btn btn-soft btn-sm" data-action="open-book-modal" data-teacher-id="${t.id}" data-credit-type="试课额度">预约试课</button>
                 <button class="btn btn-primary btn-sm" ${creditSum.canBookRegular ? "" : "disabled"} data-action="open-book-modal" data-teacher-id="${t.id}" data-credit-type="正课课时">预约正课</button>
@@ -2320,6 +2284,28 @@
         </div>
         <button class="btn btn-danger btn-block" data-action="confirm-decline-booking-req" data-id="${m.reqId}">确认婉拒</button>
       `;
+    } else if (m.type === "teacher-showcase-modal") {
+      const tch = getTeacher(m.teacherId);
+      const stu = currentStudent();
+      const cs = stu ? studentCreditSummary(stu) : { canBookRegular: false };
+      if (!tch) { root.innerHTML = ""; return; }
+      root.innerHTML = `
+        <div class="modal-backdrop" data-action="close-modal-backdrop">
+          <div class="modal-sheet showcase-sheet">
+            <div class="modal-handle"></div>
+            <div class="modal-header" style="flex-shrink:0;">
+              <h3 class="modal-title">老师展示主页</h3>
+              <button class="modal-close" data-action="close-modal" aria-label="关闭">×</button>
+            </div>
+            <div class="showcase-scroll">${renderTeacherShowcaseBody(tch)}</div>
+            <div class="showcase-sticky-footer">
+              <button class="btn btn-soft btn-sm" style="flex:1;" data-action="open-book-modal" data-teacher-id="${tch.id}" data-credit-type="试课额度">预约试课</button>
+              <button class="btn btn-primary btn-sm" style="flex:1;" ${cs.canBookRegular ? "" : "disabled"} data-action="open-book-modal" data-teacher-id="${tch.id}" data-credit-type="正课课时">预约正课</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
     }
 
     root.innerHTML = `
@@ -3252,6 +3238,14 @@
       if (gradesStr) t.grades = gradesStr.split(/[、,，/\s]+/).filter(Boolean);
       const tagsStr = (document.getElementById("prof-tags").value || "").trim();
       if (tagsStr) t.tags = tagsStr.split(/[、,，]+/).filter(Boolean);
+      const eduEl = document.getElementById("prof-education");
+      if (eduEl) t.education = (eduEl.value || "").trim();
+      const expEl = document.getElementById("prof-experience");
+      if (expEl) t.experienceSummary = (expEl.value || "").trim();
+      const styleEl = document.getElementById("prof-teaching-style");
+      if (styleEl) t.teachingStyle = (styleEl.value || "").trim();
+      const slotEl = document.getElementById("prof-available-slots");
+      if (slotEl) t.availableSlots = (slotEl.value || "").trim();
       t.intro = (document.getElementById("prof-intro").value || "").trim();
       state.teacherProfileEditing = false;
       addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "更新个人资料", beforeVal: "旧资料", afterVal: `${t.subject} · ${t.grades.join("/")}`, detail: t.intro });
@@ -3279,6 +3273,35 @@
       addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "添加授课视频链接", beforeVal: "旧列表", afterVal: title, detail: "已通过 HTTPS 链接校验" });
       showToast("已添加授课视频链接");
       render();
+    } else if (action === "open-teacher-showcase") {
+      state.modal = { type: "teacher-showcase-modal", teacherId: el.dataset.teacherId };
+      renderModal();
+    } else if (action === "copy-teacher-video") {
+      const url = el.dataset.url || "";
+      const title = el.dataset.title || "授课视频";
+      if (navigator.clipboard && navigator.clipboard.writeText && url) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      showToast(`已复制「${title}」加密链接`);
+    } else if (action === "add-teacher-highlight") {
+      const t = currentTeacher();
+      const inp = document.getElementById("new-highlight-text");
+      const val = inp ? (inp.value || "").trim() : "";
+      if (!t || !val) { showToast("请输入核心优势亮点内容"); return; }
+      t.highlights = t.highlights || [];
+      t.highlights.push(val);
+      addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "添加优势亮点", beforeVal: "旧列表", afterVal: val, detail: "老师端编辑资料" });
+      showToast("已添加优势亮点");
+      render();
+    } else if (action === "delete-teacher-highlight") {
+      const t = currentTeacher();
+      const idx = parseInt(el.dataset.idx, 10);
+      if (t && t.highlights && idx >= 0 && idx < t.highlights.length) {
+        const removed = t.highlights.splice(idx, 1)[0];
+        addAuditLog({ module: "老师", dataMode: t.dataMode, target: t.name, action: "删除优势亮点", beforeVal: removed, afterVal: "已删除", detail: "老师端编辑资料" });
+        showToast("已删除该亮点");
+        render();
+      }
     } else if (action === "delete-teacher-video") {
       const t = currentTeacher();
       if (!t || !t.videoLinks) return;

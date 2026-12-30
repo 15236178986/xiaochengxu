@@ -176,6 +176,19 @@ window.QINGBAN_DEMO_DATA = {
       giftCredits: 3,
       intro: "擅长几何压轴拆解与函数图像建模，注重课后错题闭环。",
       tags: ["几何压轴", "函数专项", "错题复盘"],
+      education: "北京师范大学 · 数学与应用数学（本科）",
+      experienceSummary: "4 年初中数学一对一辅导 · 累计带教 60+ 学员",
+      teachingStyle: "逻辑拆解清晰、节奏稳健，先建思维导图再练母题；适合希望梳理知识框架并突破几何/函数压轴的学生。",
+      highlights: [
+        "每节课输出 1 页错题复盘与思路卡片",
+        "总结初中几何 18 类常用辅助线模型",
+        "坚持先问思路再点拨，培养独立解题习惯"
+      ],
+      cases: [
+        { studentTag: "八年级 · 王同学（脱敏）", period: "辅导 12 节", outcome: "从畏惧函数综合题，逐步能独立完成前两问并规范书写步骤" },
+        { studentTag: "九年级 · 李同学（脱敏）", period: "辅导 16 节", outcome: "期中几何证明失分明显减少，作图与辅助线思路更清晰" }
+      ],
+      availableSlots: "周二 / 周四晚 19:00–21:30 · 周六全天",
       avatarUrl: "",
       portraitUrl: "",
       videoLinks: [
@@ -247,6 +260,22 @@ window.QINGBAN_DEMO_DATA = {
       giftCredits: 2,
       intro: "聚焦阅读理解定位法、完形语义网络与中考写作框架。",
       tags: ["阅读技巧", "写作框架", "词汇记忆"],
+      education: "上海外国语大学 · 英语语言文学（本科）",
+      experienceSummary: "3 年初中英语专项辅导 · 累计授课 520+ 小时",
+      teachingStyle: "语境带入强、板书条理清楚，重视阅读定位与句型迁移；适合词汇量尚可但阅读易丢分、写作缺乏结构的学生。",
+      highlights: [
+        "原创阅读三步定位法，减少通篇盲读耗时",
+        "中考写作高频连接句型与段落框架模板",
+        "课后搭配轻量词根梳理与跟读打卡建议"
+      ],
+      cases: [
+        { studentTag: "八年级 · 王同学（脱敏）", period: "辅导 8 节", outcome: "阅读理解主旨题定位更准，单篇做题时间缩短约 4 分钟" },
+        { studentTag: "七年级 · 赵同学（脱敏）", period: "辅导 10 节", outcome: "一般现在时与过去时混淆情况大幅减少，课堂主动开口增加" }
+      ],
+      availableSlots: "周一 / 周三晚 19:00–21:00 · 周日下午",
+      videoLinks: [
+        { id: "vl_21", title: "阅读主旨题定位排除法 8 分钟试讲", url: "https://meeting.tencent.com/demo/zhou-eng-01", addedAt: "2026-12-22" }
+      ],
       regularRecords: [
         {
           studentId: "stu_01",
@@ -294,6 +323,21 @@ window.QINGBAN_DEMO_DATA = {
       giftCredits: 4,
       intro: "擅长力学受力分析与电学实验题建模，步骤清晰易复现。",
       tags: ["力学受力", "电学实验", "图像题"],
+      education: "南京大学 · 应用物理学（硕士在读）",
+      experienceSummary: "5 年初中物理实验与压轴辅导 · 注重原理建模",
+      teachingStyle: "生活化类比深入浅出，重视画图分析与实验因果链；适合对公式死记硬背、一换题型就卡壳的学生。",
+      highlights: [
+        "力学受力分析统一三步画图规范",
+        "动态电路极值题模块化拆解思路",
+        "结合仿真示意图讲透电学实验故障判断"
+      ],
+      cases: [
+        { studentTag: "九年级 · 李同学（脱敏）", period: "辅导 11 节", outcome: "能独立画清等效电路图，动态电路题步骤分拿得更稳" }
+      ],
+      availableSlots: "周五晚 19:00–21:30 · 周六上午 / 周日全天",
+      videoLinks: [
+        { id: "vl_31", title: "动态电路极值分析入门试讲", url: "https://meeting.tencent.com/demo/su-phy-01", addedAt: "2026-12-23" }
+      ],
       regularRecords: [
         {
           studentId: "stu_02",
@@ -367,6 +411,21 @@ window.QINGBAN_DEMO_DATA = {
       giftCredits: 3,
       intro: "真实库授课老师，聚焦中考压轴函数与几何综合。",
       tags: ["中考压轴", "几何建模"],
+      education: "武汉大学 · 应用数学（本科）",
+      experienceSummary: "6 年初三数学综合冲刺 · 累计辅导 80+ 学员",
+      teachingStyle: "沉稳细致、直击易错本质，善于通过一题多解拓宽思维；适合目标明确、希望稳步提升综合题规范度的学生。",
+      highlights: [
+        "聚焦中考动点与圆综合高频考点",
+        "课后提供精简版变式巩固题单",
+        "阶段性回顾错因分布并动态调整讲练比例"
+      ],
+      cases: [
+        { studentTag: "九年级 · 林同学（脱敏）", period: "辅导 6 节", outcome: "圆切线证明逻辑链条完整度提升，书写更简洁规范" }
+      ],
+      availableSlots: "周三 / 周五晚 19:30–21:30 · 周六下午",
+      videoLinks: [
+        { id: "rvl_01", title: "圆综合与动点问题拆解试讲", url: "https://meeting.tencent.com/demo/gu-math-01", addedAt: "2026-12-25" }
+      ],
       regularRecords: [
         {
           studentId: "rstu_01",
